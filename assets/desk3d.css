@@ -1,0 +1,82 @@
+/* Thinking desk - depth and craft layers for the hero and the brief card.
+   All of this is additive: remove the file and the page falls back to what it is today. */
+
+.hero { isolation: isolate; }
+
+/* copper pool of light on the desk */
+.hero:before {
+  content: '';
+  position: absolute;
+  inset: -12% -6% auto -6%;
+  height: 130%;
+  background: radial-gradient(58% 52% at 17% 38%, rgba(232, 161, 109, .17), rgba(232, 161, 109, 0) 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* paper grain over the whole hero, for print texture */
+.hero:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: .06;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+  background-size: 140px 140px;
+}
+
+.desk3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  display: block;
+  opacity: 0;
+  transition: opacity 1.1s ease;
+}
+
+.desk3d.on { opacity: 1; }
+
+.hero .shell { position: relative; z-index: 2; }
+.hero-meta { position: relative; z-index: 4; }
+
+@media (max-width: 899px) {
+  .desk3d { display: none; }
+  .hero:before { background: radial-gradient(70% 50% at 25% 45%, rgba(232, 161, 109, .12), rgba(232, 161, 109, 0) 72%); }
+}
+
+/* the brief sheet lifts off the desk when you point at it */
+@media (hover: hover) and (pointer: fine) {
+  .desk {
+    transition: transform .3s cubic-bezier(.2, .7, .2, 1), box-shadow .3s cubic-bezier(.2, .7, .2, 1);
+    transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) rotate(-1deg);
+    will-change: transform;
+  }
+  .desk.is-tilting { box-shadow: 16px 18px 0 #30302e, 0 26px 60px -20px #0009; }
+}
+
+/* proof cards get a little depth instead of a flat zoom */
+@media (hover: hover) and (pointer: fine) {
+  .evidence .image-wrap { transition: transform .35s cubic-bezier(.2, .7, .2, 1), box-shadow .35s; }
+  .evidence:hover .image-wrap { transform: translateY(-4px) rotate(-.5deg); box-shadow: 0 16px 30px -18px #000c; }
+}
+
+/* scroll-driven section headings, native CSS only, where the browser supports it */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .section-heading .title h2,
+    .section-heading p {
+      animation: deskRise linear both;
+      animation-timeline: view();
+      animation-range: entry 8% cover 32%;
+    }
+    @keyframes deskRise {
+      from { opacity: .25; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
+}
