@@ -72,3 +72,9 @@ body{background:var(--ground);color:var(--ink)}.hero{background:#20231f;color:va
 .mo .evidence-strip.rv.in .stamp{transform:rotate(-2deg)}
 .metric .cnt{font-variant-numeric:tabular-nums}
 @media(max-width:720px){.mo .rv{transform:translateY(14px)}.mo .comparison .arrow{animation:none}}
+
+/* CV download button */
+.cv-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff38;color:var(--ink);padding:9px 14px;border-radius:100px;font-size:13px;min-height:36px;white-space:nowrap}
+.cv-btn:hover{border-color:var(--accent);color:var(--accent)}
+.cv-short{display:none}
+@media(max-width:700px){.cv-btn{font-size:11px;padding:8px 9px;min-height:34px}.cv-long{display:none}.cv-short{display:inline}}
