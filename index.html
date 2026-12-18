@@ -1475,7 +1475,7 @@
         min-width: 0;
       }
       .brand-title {
-        font-size: 12px;
+        font-size: 11.5px;
         white-space: nowrap;
       }
       .brand-sub,
@@ -1489,8 +1489,24 @@
       }
       .pill-btn {
         height: 32px;
-        padding: 0 9px;
+        padding: 0 8px;
         font-size: 11.5px;
+      }
+      #autoCruiseBtn {
+        width: 32px;
+        padding: 0;
+        justify-content: center;
+      }
+      #autoCruiseBtn #cruiseLabel {
+        font-size: 0;
+      }
+      #autoCruiseBtn #cruiseLabel::before {
+        content: '▶';
+        font-size: 12px;
+      }
+      #autoCruiseBtn.active #cruiseLabel::before {
+        content: '⏸';
+        font-size: 12px;
       }
       .hire-btn {
         height: 32px;
