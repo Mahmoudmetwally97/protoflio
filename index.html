@@ -1460,7 +1460,26 @@
       }
     }
 
+    /* Sleek 2px Film Preload Bar */
+    #filmLoader {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 65;
+      transition: opacity 0.4s ease;
+    }
+    #filmLoader.done {
+      opacity: 0;
+      pointer-events: none;
+    }
+
     @media (max-width: 640px) {
+      .scroll-world {
+        height: 420vh;
+      }
       #topbar {
         height: 52px;
         padding: 0 10px;
@@ -1565,6 +1584,7 @@
 <body>
   <!-- Real 1:1 Mouse-Tracking Multiplayer Cursor -->
   <div id="youCursor" aria-hidden="true"><span>أنت · صاحب البيزنس</span></div>
+  <div id="filmLoader" aria-hidden="true"></div>
   <!-- Studio Dark-Cinematic Soundtrack (Mixkit Free License — Cyberpunk City) -->
   <audio id="bgScore" src="assets/scroll_world/score.mp3" loop preload="none"></audio>
 
@@ -2338,12 +2358,43 @@
         stillFallback.classList.add('visible');
       });
 
-      // In-memory Blob preload for instant bidirectional seeking
-      const FILM_URL = 'assets/scroll_world/mahmoud_scroll_film.mp4';
+      // Auto-select ultra-light 4.6MB mobile film on phones vs 720p desktop film
+      const isMobile = window.innerWidth <= 768;
+      const filmLoader = document.getElementById('filmLoader');
+      const FILM_URL = isMobile
+        ? 'assets/scroll_world/mahmoud_scroll_film_mobile.mp4'
+        : 'assets/scroll_world/mahmoud_scroll_film.mp4';
+
       fetch(FILM_URL)
-        .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-        .then((blob) => { video.src = URL.createObjectURL(blob); video.load(); })
-        .catch(() => { video.src = FILM_URL; video.load(); });
+        .then(async (r) => {
+          if (!r.ok) throw new Error(r.status);
+          const total = parseInt(r.headers.get('content-length') || '0', 10);
+          if (!r.body || !total) return r.blob();
+          const reader = r.body.getReader();
+          const chunks = [];
+          let loaded = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.length;
+            if (filmLoader) filmLoader.style.width = Math.min(100, (loaded / total) * 100).toFixed(1) + '%';
+          }
+          return new Blob(chunks, { type: 'video/mp4' });
+        })
+        .then((blob) => {
+          if (filmLoader) {
+            filmLoader.style.width = '100%';
+            filmLoader.classList.add('done');
+          }
+          video.src = URL.createObjectURL(blob);
+          video.load();
+        })
+        .catch(() => {
+          if (filmLoader) filmLoader.classList.add('done');
+          video.src = FILM_URL;
+          video.load();
+        });
 
       function getTargetProgress() {
         const rect = scrollWorld.getBoundingClientRect();
@@ -2497,7 +2548,7 @@
 
         targetProgress = getTargetProgress();
         const delta = targetProgress - currentProgress;
-        currentProgress += delta * 0.095;
+        currentProgress += delta * (isMobile ? 0.22 : 0.095);
         if (Math.abs(delta) < 0.00015) currentProgress = targetProgress;
 
         const pct = (currentProgress * 100).toFixed(2) + '%';
@@ -2514,9 +2565,15 @@
           ? `SCROLL TO WELD · 00.00s / ${duration.toFixed(2)}s`
           : `SEAM ${t.toFixed(2).padStart(5, '0')}s / ${duration.toFixed(2)}s`;
 
-        if (!videoFailed && videoReady && !video.seeking && now - lastSync > 20) {
-          if (Math.abs(video.currentTime - t) > 0.025) {
-            video.currentTime = t;
+        const syncGap = isMobile ? 28 : 20;
+        const timeEps = isMobile ? 0.045 : 0.025;
+        if (!videoFailed && videoReady && !video.seeking && now - lastSync > syncGap) {
+          if (Math.abs(video.currentTime - t) > timeEps) {
+            if (isMobile && typeof video.fastSeek === 'function') {
+              video.fastSeek(t);
+            } else {
+              video.currentTime = t;
+            }
             lastSync = now;
           }
         }
