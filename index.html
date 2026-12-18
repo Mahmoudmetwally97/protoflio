@@ -1488,6 +1488,8 @@
 <body>
   <!-- Real 1:1 Mouse-Tracking Multiplayer Cursor -->
   <div id="youCursor" aria-hidden="true"><span>أنت · صاحب البيزنس</span></div>
+  <!-- Studio Dark-Cinematic Soundtrack (Mixkit Free License — Cyberpunk City) -->
+  <audio id="bgScore" src="assets/scroll_world/score.mp3" loop preload="none"></audio>
 
   <!-- Top 54px Studio Bar -->
   <header id="topbar">
@@ -2285,7 +2287,6 @@
         mcursor.style.left = ch.cursorLeft;
         mcursor.style.top = ch.cursorTop;
         if (videoFailed) stillFallback.src = ch.poster;
-        if (activeIdx >= 0) playChapterChime();
       }
 
       function jumpToProgress(p) {
@@ -2319,127 +2320,36 @@
         }, { passive: true });
       });
 
-      // Cinematic Dark-Heist Adaptive Score (Web Audio API — Zero External Audio Files Needed)
-      let audioCtx = null, masterGain = null, padFilter = null, audioOn = false;
-      let padOscs = [], pulseTimer = null, chordStep = 0;
+      // Studio Dark-Cinematic Soundtrack (Mixkit — Cyberpunk City) with Smooth Fade In/Out
+      const bgScore = document.getElementById('bgScore');
+      let audioOn = false, fadeRaf = null;
 
-      // D minor cinematic heist progression (D -> Bb -> F -> C/A)
-      const CHORDS = [
-        [73.42, 146.83, 220.00, 293.66, 349.23], // Dm
-        [58.27, 116.54, 174.61, 233.08, 293.66], // Bbmaj7
-        [87.31, 174.61, 220.00, 261.63, 329.63], // Fmaj7
-        [65.41, 130.81, 196.00, 246.94, 329.63]  // C/A tension
-      ];
-
-      function playChapterChime() {
-        if (!audioOn || !audioCtx || !masterGain) return;
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(587.33, now); // D5
-        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14); // A5
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.08, now + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-        osc.connect(g);
-        g.connect(masterGain);
-        osc.start(now);
-        osc.stop(now + 0.6);
-      }
-
-      function playHeistPulse(step) {
-        if (!audioOn || !audioCtx || !masterGain) return;
-        const now = audioCtx.currentTime;
-        // Soft muffled sub-tick like a strategy room clockwork pulse
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        const f = audioCtx.createBiquadFilter();
-        f.type = 'bandpass';
-        f.frequency.value = step % 4 === 0 ? 140 : 620;
-        f.Q.value = 3;
-        osc.type = step % 4 === 0 ? 'sine' : 'triangle';
-        osc.frequency.setValueAtTime(step % 4 === 0 ? 92 : 1200, now);
-        osc.frequency.exponentialRampToValueAtTime(step % 4 === 0 ? 42 : 400, now + 0.08);
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(step % 4 === 0 ? 0.16 : 0.032, now + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-        osc.connect(f);
-        f.connect(g);
-        g.connect(masterGain);
-        osc.start(now);
-        osc.stop(now + 0.13);
-      }
-
-      function initAudio() {
-        if (audioCtx) return;
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        audioCtx = new AC();
-        masterGain = audioCtx.createGain();
-        masterGain.gain.value = 0.0001;
-
-        padFilter = audioCtx.createBiquadFilter();
-        padFilter.type = 'lowpass';
-        padFilter.frequency.value = 340;
-        padFilter.Q.value = 1.4;
-
-        // Subtle warm stereo-like delay for cinema depth
-        const delay = audioCtx.createDelay();
-        delay.delayTime.value = 0.28;
-        const delayFb = audioCtx.createGain();
-        delayFb.gain.value = 0.26;
-        const delayWet = audioCtx.createGain();
-        delayWet.gain.value = 0.22;
-
-        padFilter.connect(masterGain);
-        padFilter.connect(delay);
-        delay.connect(delayFb);
-        delayFb.connect(delay);
-        delay.connect(delayWet);
-        delayWet.connect(masterGain);
-        masterGain.connect(audioCtx.destination);
-
-        const initial = CHORDS[0];
-        padOscs = initial.map((freq, idx) => {
-          const osc = audioCtx.createOscillator();
-          const g = audioCtx.createGain();
-          osc.type = idx === 0 ? 'sine' : (idx % 2 === 0 ? 'triangle' : 'sawtooth');
-          osc.frequency.value = freq;
-          osc.detune.value = idx === 0 ? 0 : (idx % 2 === 0 ? 4 : -4);
-          g.gain.value = idx === 0 ? 0.24 : (idx === 1 ? 0.11 : 0.045);
-          osc.connect(g);
-          g.connect(padFilter);
-          osc.start();
-          return osc;
-        });
-
-        let beat = 0;
-        pulseTimer = setInterval(() => {
-          if (!audioOn || !audioCtx) return;
-          playHeistPulse(beat);
-          beat++;
-          if (beat % 8 === 0) {
-            chordStep = (chordStep + 1) % CHORDS.length;
-            const targetChord = CHORDS[chordStep];
-            const now = audioCtx.currentTime;
-            padOscs.forEach((osc, i) => {
-              osc.frequency.setTargetAtTime(targetChord[i], now, 0.45);
-            });
+      function fadeScoreTo(targetVol, onDone) {
+        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        function step() {
+          const diff = targetVol - bgScore.volume;
+          if (Math.abs(diff) < 0.015) {
+            bgScore.volume = targetVol;
+            if (onDone) onDone();
+            return;
           }
-        }, 420);
+          bgScore.volume = Math.max(0, Math.min(1, bgScore.volume + diff * 0.14));
+          fadeRaf = requestAnimationFrame(step);
+        }
+        fadeRaf = requestAnimationFrame(step);
       }
 
       audioToggle.addEventListener('click', () => {
-        initAudio();
-        if (!audioCtx) return;
-        if (audioCtx.state === 'suspended') audioCtx.resume();
         audioOn = !audioOn;
         audioToggle.classList.toggle('active', audioOn);
         audioToggle.setAttribute('aria-pressed', String(audioOn));
         audioLabel.textContent = audioOn ? 'Score on' : 'Score off';
-        masterGain.gain.setTargetAtTime(audioOn ? 0.24 : 0.0001, audioCtx.currentTime, 0.3);
-        if (audioOn) playChapterChime();
+        if (audioOn) {
+          bgScore.volume = 0;
+          bgScore.play().then(() => fadeScoreTo(0.45)).catch(() => {});
+        } else {
+          fadeScoreTo(0, () => bgScore.pause());
+        }
       });
 
       // Copy Lab Tabs
@@ -2522,10 +2432,10 @@
           }
         }
 
-        if (audioOn && padFilter && audioCtx) {
-          const v = Math.min(1, Math.abs(delta) * 32);
-          const stageLift = currentProgress * 320;
-          padFilter.frequency.setTargetAtTime(280 + stageLift + v * 920, audioCtx.currentTime, 0.12);
+        // Keep subtle volume swell while scrolling when Score is active
+        if (audioOn && !bgScore.paused) {
+          const boost = Math.min(0.18, Math.abs(delta) * 2.4);
+          bgScore.volume = Math.min(0.65, 0.44 + boost);
         }
 
         let idx = 0;
