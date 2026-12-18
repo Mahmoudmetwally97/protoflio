@@ -2533,9 +2533,32 @@
       lb.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('open'); });
       window.addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.classList.remove('open'); });
 
+      // Zero-drop All-Intra 24fps Scrub Engine (no fastSeek snapping, chained on seeked)
+      let lastQuantized = -1;
+      let pendingSeek = null;
+
+      function seekToFrame(quantizedTime) {
+        if (Math.abs(quantizedTime - lastQuantized) < 0.001) return;
+        if (video.seeking) {
+          pendingSeek = quantizedTime;
+          return;
+        }
+        lastQuantized = quantizedTime;
+        pendingSeek = null;
+        video.currentTime = quantizedTime;
+      }
+
+      video.addEventListener('seeked', () => {
+        if (pendingSeek !== null && Math.abs(pendingSeek - lastQuantized) >= 0.001) {
+          const next = pendingSeek;
+          pendingSeek = null;
+          lastQuantized = next;
+          video.currentTime = next;
+        }
+      });
+
       // Main 60fps Momentum & Scrubbing Loop
-      let lastSync = 0;
-      function tick(now) {
+      function tick() {
         if (autoCruising) {
           const scrollable = scrollWorld.offsetHeight - window.innerHeight;
           if (window.scrollY < scrollWorld.offsetTop + scrollable - 2) {
@@ -2548,8 +2571,8 @@
 
         targetProgress = getTargetProgress();
         const delta = targetProgress - currentProgress;
-        currentProgress += delta * (isMobile ? 0.22 : 0.095);
-        if (Math.abs(delta) < 0.00015) currentProgress = targetProgress;
+        currentProgress += delta * (isMobile ? 0.16 : 0.11);
+        if (Math.abs(delta) < 0.00012) currentProgress = targetProgress;
 
         const pct = (currentProgress * 100).toFixed(2) + '%';
         railFill.style.transform = `scaleY(${currentProgress.toFixed(4)})`;
@@ -2565,17 +2588,10 @@
           ? `SCROLL TO WELD · 00.00s / ${duration.toFixed(2)}s`
           : `SEAM ${t.toFixed(2).padStart(5, '0')}s / ${duration.toFixed(2)}s`;
 
-        const syncGap = isMobile ? 28 : 20;
-        const timeEps = isMobile ? 0.045 : 0.025;
-        if (!videoFailed && videoReady && !video.seeking && now - lastSync > syncGap) {
-          if (Math.abs(video.currentTime - t) > timeEps) {
-            if (isMobile && typeof video.fastSeek === 'function') {
-              video.fastSeek(t);
-            } else {
-              video.currentTime = t;
-            }
-            lastSync = now;
-          }
+        if (!videoFailed && videoReady) {
+          // Quantize to exact 24fps film frames so decoder never re-decodes duplicate timestamps
+          const qTime = Math.min(duration - 0.04, Math.max(0, Math.round(t * 24) / 24));
+          seekToFrame(qTime);
         }
 
         // Keep subtle volume swell while scrolling when Score is active
