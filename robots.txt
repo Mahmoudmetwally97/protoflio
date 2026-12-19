@@ -1,0 +1,56 @@
+# Robots.txt for Mahmoud Metwally Portfolio
+# https://mahmoudmetwally97.github.io/protoflio/
+
+# 1. Standard Search Engines
+User-agent: *
+Allow: /
+Disallow: /index_old_backup.html
+Disallow: /preview_salma_style.html
+Disallow: /scroll_world_portfolio.html
+Disallow: /social_media_hub.html
+Disallow: /react-portfolio/
+Disallow: /growth-marketing-os-1.0.0/
+
+# 2. AI Search & Retrieval Bots (ALLOWED - cite and link back)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+# 3. AI Training / Scraper Bots (BLOCKED - no model training)
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+# Sitemap
+Sitemap: https://mahmoudmetwally97.github.io/protoflio/sitemap.xml

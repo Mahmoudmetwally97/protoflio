@@ -1,0 +1,2617 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mahmoud Metwally — Creative Strategist & Conversion Copywriter</title>
+  <meta name="description" content="الشياكة تلفت عينك بس الدماغ تفتح محفظة زبونك — Interactive Scroll-World Portfolio for Mahmoud Metwally" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;700;800;900&family=Cairo:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --canvas: #090a0c;
+      --stage: #0A0A0A;
+      --panel: #111317;
+      --panel-2: #16191e;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --accent: #FF6A00;
+      --accent-soft: rgba(255, 106, 0, 0.14);
+      --pink: #ff4fa3;
+      --green: #14ae5c;
+      --purple: #a78bfa;
+      --text: #F7F8F8;
+      --muted: #A1A7B3;
+      --dim: #6B7280;
+      --font-display: 'Alexandria', sans-serif;
+      --font-body: 'Cairo', sans-serif;
+      --font-en: 'Space Grotesk', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--canvas);
+      color: var(--text);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background: var(--canvas);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.7;
+    }
+
+    /* REAL 1:1 MULTIPLAYER MOUSE-TRACKING CURSOR (follows native OS pointer) */
+    #youCursor {
+      position: fixed;
+      z-index: 120;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      will-change: transform;
+    }
+
+    #youCursor.show {
+      opacity: 1;
+    }
+
+    #youCursor span {
+      position: relative;
+      display: inline-block;
+      left: 14px;
+      top: 16px;
+      background: var(--pink);
+      color: #FFFFFF;
+      font-family: var(--font-body);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 4px 10px 10px 10px;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(255, 79, 163, 0.35);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #youCursor.hot span {
+      transform: scale(1.09);
+    }
+
+    /* TOP BAR (Exact 52px Translucent Studio Bar) */
+    #topbar {
+      position: fixed;
+      top: 0;
+      inset-inline: 0;
+      height: 54px;
+      z-index: 60;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(to bottom, rgba(10, 12, 15, 0.84), rgba(10, 12, 15, 0.42));
+      backdrop-filter: blur(14px) saturate(1.2);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .brand-dial {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      display: grid;
+      place-items: center;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .brand-link:hover .brand-dial {
+      transform: rotate(180deg);
+    }
+
+    .brand-dial::after {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .brand-title {
+      font-family: var(--font-en);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    .top-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .top-nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 7px;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .top-nav a:hover {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: rgba(17, 19, 23, 0.72);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--accent);
+      background: rgba(22, 25, 30, 0.95);
+    }
+
+    .pill-btn.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Animated 4-bar Equalizer */
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+
+    .eq i {
+      display: block;
+      width: 2px;
+      height: 4px;
+      background: var(--muted);
+      border-radius: 2px;
+      transition: height 0.2s ease;
+    }
+
+    .pill-btn.active .eq i {
+      background: var(--accent);
+      animation: eqBounce 0.7s ease-in-out infinite alternate;
+    }
+    .pill-btn.active .eq i:nth-child(2) { animation-delay: 0.15s; }
+    .pill-btn.active .eq i:nth-child(3) { animation-delay: 0.3s; }
+    .pill-btn.active .eq i:nth-child(4) { animation-delay: 0.45s; }
+
+    @keyframes eqBounce {
+      from { height: 3px; }
+      to { height: 12px; }
+    }
+
+    .hire-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #0A0A0A;
+      font-family: var(--font-display);
+      font-size: 12.5px;
+      font-weight: 800;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 4px 18px rgba(255, 106, 0, 0.3);
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .hire-btn:hover {
+      background: #ff7e24;
+      transform: translateY(-1px);
+    }
+
+    /* SCROLL-WORLD FILM STAGE */
+    .scroll-world {
+      position: relative;
+      height: 760vh;
+      background: var(--stage);
+    }
+
+    #stage {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--stage);
+    }
+
+    #scrollFilm {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center center;
+      transform: translateZ(0);
+      transition: object-position 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .still-fallback {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .still-fallback.visible {
+      opacity: 1;
+    }
+
+    .stage-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(9, 10, 12, 0.5) 0%, rgba(9, 10, 12, 0) 20%, rgba(9, 10, 12, 0) 60%, rgba(9, 10, 12, 0.82) 100%);
+      z-index: 4;
+    }
+
+    /* Top-Right Frame Label (Editorial Canvas Spec) */
+    .frame-label {
+      position: absolute;
+      top: 68px;
+      right: clamp(16px, 3.8vw, 52px);
+      z-index: 16;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #ff9c54;
+      direction: ltr;
+      pointer-events: none;
+    }
+
+    .frame-dim {
+      color: rgba(255, 255, 255, 0.45);
+      font-size: 11px;
+    }
+
+    /* MAHMOUD'S FLOATING STRATEGIST CURSOR + COMMENT BUBBLE */
+    #mcursor {
+      position: absolute;
+      left: 16%;
+      top: 24%;
+      z-index: 18;
+      pointer-events: none;
+      transition: left 1s cubic-bezier(0.2, 0.7, 0.2, 1), top 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+    }
+
+    .mc-head {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    .mc-arrow {
+      width: 16px;
+      height: 20px;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+    }
+
+    .mc-tag {
+      background: var(--green);
+      color: #FFFFFF;
+      font-family: var(--font-display);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      margin-top: 8px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .mc-bubble {
+      margin-top: 6px;
+      margin-right: 14px;
+      background: #FFFFFF;
+      color: #111317;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 4px 14px 14px 14px;
+      max-width: 248px;
+      line-height: 1.45;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    /* TRANSPARENT SELECTION BOX (Hamada-grade .sel HUD) */
+    .sel {
+      position: relative;
+      outline: 1px solid var(--accent);
+    }
+
+    .sel .h {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      background: #FFFFFF;
+      border: 1px solid var(--accent);
+      z-index: 3;
+    }
+    .sel .h-tl { top: -4px; left: -4px; }
+    .sel .h-tr { top: -4px; right: -4px; }
+    .sel .h-bl { bottom: -4px; left: -4px; }
+    .sel .h-br { bottom: -4px; right: -4px; }
+
+    .sel .dim {
+      position: absolute;
+      bottom: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: #0A0A0A;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 4px;
+      white-space: nowrap;
+      direction: ltr;
+    }
+
+    .scene-copy {
+      position: absolute;
+      bottom: clamp(56px, 9vh, 96px);
+      right: clamp(16px, 3.8vw, 52px);
+      width: min(520px, calc(100vw - 80px));
+      padding: 20px 22px;
+      z-index: 16;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(10, 12, 15, 0.28), rgba(10, 12, 15, 0.58));
+      backdrop-filter: blur(4px);
+    }
+
+    .scene-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.78);
+      margin-bottom: 10px;
+      direction: ltr;
+    }
+
+    .scene-num {
+      background: rgba(255, 106, 0, 0.22);
+      color: #ffb178;
+      border: 1px solid rgba(255, 106, 0, 0.5);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .scene-title {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(24px, 3.4vw, 42px);
+      line-height: 1.22;
+      color: #FFFFFF;
+      margin-bottom: 10px;
+      text-shadow: 0 3px 20px rgba(0, 0, 0, 0.75);
+    }
+
+    .scene-title span {
+      color: var(--accent);
+    }
+
+    .scene-desc {
+      font-size: 15px;
+      color: rgba(240, 243, 248, 0.9);
+      line-height: 1.65;
+      margin-bottom: 14px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .comp-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .comp-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #d8c4ff;
+      background: rgba(151, 71, 255, 0.16);
+      border: 1px solid rgba(151, 71, 255, 0.45);
+      padding: 3px 9px;
+      border-radius: 5px;
+      direction: ltr;
+    }
+
+    /* LEFT PROTOTYPE FLOW RAIL (Dashed Track + Glowing Fill + Tooltip) */
+    #rail {
+      position: absolute;
+      left: clamp(16px, 2.4vw, 34px);
+      top: 94px;
+      bottom: 72px;
+      width: 2px;
+      z-index: 22;
+      background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.24) 0 4px, transparent 4px 9px);
+    }
+
+    #railFill {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--accent);
+      transform-origin: top center;
+      transform: scaleY(0);
+      box-shadow: 0 0 12px rgba(255, 106, 0, 0.7);
+      will-change: transform;
+    }
+
+    #railHead {
+      position: absolute;
+      left: 50%;
+      top: 0%;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid var(--accent);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 14px rgba(255, 106, 0, 0.85);
+      will-change: top;
+      pointer-events: none;
+    }
+
+    .rail-tooltip {
+      position: absolute;
+      left: 22px;
+      top: 0%;
+      transform: translateY(-50%);
+      background: var(--accent);
+      color: #0A0A0A;
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-width: 176px;
+      pointer-events: none;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s ease;
+      will-change: top;
+    }
+
+    #rail:hover .rail-tooltip {
+      opacity: 0;
+    }
+
+    .rt-top {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      display: block;
+      direction: ltr;
+      opacity: 0.82;
+    }
+
+    .rt-name {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      display: block;
+      margin: 1px 0;
+    }
+
+    .rt-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      display: block;
+      direction: ltr;
+      opacity: 0.78;
+    }
+
+    .rail-node {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 14px;
+      height: 10px;
+      border-radius: 2px;
+      background: #14161a;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .rail-node.passed,
+    .rail-node:hover {
+      background: var(--accent);
+      border-color: #FFFFFF;
+    }
+
+    .rail-node-end {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border-color: var(--green);
+      background: rgba(20, 174, 92, 0.25);
+    }
+
+    .rail-node-end:hover {
+      background: var(--green);
+    }
+
+    .rail-node .rn-lbl {
+      position: absolute;
+      left: 22px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(14, 16, 20, 0.92);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+
+    #rail:hover .rail-node .rn-lbl {
+      opacity: 1;
+    }
+
+    /* Bottom-Left Scroll Cue / Timecode */
+    .bottom-meta {
+      position: absolute;
+      bottom: 24px;
+      left: clamp(16px, 2.4vw, 34px);
+      z-index: 16;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(10, 12, 15, 0.62);
+      border: 1px solid var(--line);
+      padding: 6px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      direction: ltr;
+    }
+
+    /* POST-FILM DOT-GRID CANVAS */
+    .canvas {
+      position: relative;
+      z-index: 15;
+      background-color: var(--canvas);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+      background-size: 22px 22px;
+      box-shadow: 0 -60px 80px -20px var(--canvas);
+      border-top: 1px solid var(--line);
+      padding-bottom: 40px;
+    }
+
+    .fig-section {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 96px 24px 0;
+    }
+
+    .fig-frame {
+      position: relative;
+      background: rgba(17, 19, 23, 0.88);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: clamp(24px, 4vw, 48px);
+    }
+
+    .fig-frame-tag {
+      position: absolute;
+      top: -28px;
+      right: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+      direction: ltr;
+    }
+
+    .sec-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(26px, 3.4vw, 42px);
+      line-height: 1.28;
+      margin-bottom: 14px;
+    }
+
+    .sec-title span {
+      color: var(--accent);
+    }
+
+    .sec-lead {
+      font-size: 16.5px;
+      color: var(--muted);
+      max-width: 62ch;
+      margin-bottom: 36px;
+    }
+
+    /* ABOUT SECTION (Hamada-style portrait inside .sel box) */
+    .about-layout {
+      display: grid;
+      grid-template-columns: minmax(260px, 360px) 1fr;
+      gap: clamp(28px, 5vw, 72px);
+      align-items: center;
+    }
+
+    .portrait-box {
+      aspect-ratio: 4 / 5;
+      background: #0A0A0A;
+      overflow: visible;
+    }
+
+    .portrait-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+    }
+
+    .avail-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #6CE9A6;
+      margin-bottom: 14px;
+      direction: ltr;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(20, 174, 92, 0.25);
+    }
+
+    .about-p {
+      font-size: 16px;
+      color: #D2D7E0;
+      margin-bottom: 16px;
+      line-height: 1.85;
+    }
+
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-top: 28px;
+    }
+
+    .stat-cell {
+      background: var(--panel-2);
+      padding: 20px 16px;
+      text-align: center;
+    }
+
+    .stat-cell strong {
+      display: block;
+      font-family: var(--font-en);
+      font-size: clamp(26px, 3vw, 38px);
+      color: var(--accent);
+      line-height: 1.1;
+      direction: ltr;
+    }
+
+    .stat-cell span {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* WORK 2x2 CASE STUDIES GRID (Hover .sel outline) */
+    .work-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 44px 32px;
+    }
+
+    .work-item {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .work-frame-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      direction: ltr;
+    }
+
+    .work-media {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: #0A0A0A;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      cursor: pointer;
+      transition: outline-color 0.2s ease;
+    }
+
+    .work-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center;
+      display: block;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .work-item:hover .work-media {
+      outline: 1.5px solid var(--accent);
+    }
+
+    .work-item:hover .work-media img {
+      transform: scale(1.035);
+    }
+
+    .work-media-placeholder {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at 30% 20%, rgba(255, 106, 0, 0.16), #0A0A0A 70%);
+      text-align: center;
+      gap: 8px;
+    }
+
+    .work-media-placeholder .big-kpi {
+      font-family: var(--font-en);
+      font-size: 54px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+      direction: ltr;
+    }
+
+    .work-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .work-name {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .work-summary {
+      font-size: 14.5px;
+      color: var(--muted);
+      line-height: 1.7;
+    }
+
+    .work-kpi {
+      text-align: left;
+      flex-shrink: 0;
+      direction: ltr;
+    }
+
+    .work-kpi strong {
+      display: block;
+      font-family: var(--font-en);
+      font-size: 30px;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .work-kpi span {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--dim);
+    }
+
+    .brands-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+    }
+
+    .brand-chip {
+      padding: 9px 16px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--line-strong);
+      color: var(--muted);
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .brand-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    /* ALL 12 CERTIFICATES & SOCIAL PROOF WITH FILTER TABS */
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 28px;
+    }
+
+    .filter-tab {
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-tab.active,
+    .filter-tab:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+
+    .certs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .cert-card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .cert-card.hidden {
+      display: none;
+    }
+
+    .cert-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-3px);
+    }
+
+    .cert-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      object-position: top center;
+      background: #0A0A0A;
+      border-bottom: 1px solid var(--line);
+      display: block;
+    }
+
+    .cert-body {
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cert-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--accent);
+      direction: ltr;
+      text-align: right;
+    }
+
+    .cert-title {
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+
+    .cert-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* COPY LAB INTERACTIVE TABS */
+    .lab-panel {
+      display: none;
+    }
+    .lab-panel.active {
+      display: block;
+    }
+
+    .hooks-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .hook-card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hook-angle {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    .hook-quote {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    .script-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .script-table th,
+    .script-table td {
+      padding: 14px 16px;
+      text-align: right;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      vertical-align: top;
+    }
+
+    .script-table th {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      background: rgba(255, 106, 0, 0.08);
+    }
+
+    .ba-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+
+    .ba-card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ba-card.after {
+      border-color: rgba(255, 106, 0, 0.5);
+    }
+
+    .ba-badge {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .ba-card.before .ba-badge { color: #f87171; }
+    .ba-card.after .ba-badge { color: #6CE9A6; }
+
+    /* SERVICES 3-COLUMN GRID */
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .service-card {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      transition: border-color 0.2s ease;
+    }
+
+    .service-card:hover {
+      border-color: var(--accent);
+    }
+
+    .service-code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      direction: ltr;
+      text-align: right;
+    }
+
+    .service-title {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      margin: 6px 0 8px;
+    }
+
+    .service-sub {
+      font-size: 14px;
+      font-weight: 700;
+      color: #D2D7E0;
+      margin-bottom: 8px;
+    }
+
+    .service-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+
+    .service-note {
+      margin-top: 24px;
+      padding: 18px 22px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-right: 3px solid var(--accent);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .pdf-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(255, 106, 0, 0.4);
+      color: #ffb178;
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+      width: fit-content;
+    }
+
+    .pdf-pill:hover {
+      background: var(--accent);
+      color: #0A0A0A;
+    }
+
+    /* SKILLS ASYMMETRIC PANEL (Hamada 1fr 1.25fr) */
+    .skills-split {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 24px;
+    }
+
+    .panel-box {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 26px;
+    }
+
+    .panel-label {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--accent);
+      margin-bottom: 16px;
+      display: block;
+      direction: ltr;
+      text-align: right;
+    }
+
+    .process-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .process-btn {
+      width: 100%;
+      text-align: right;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 13px 16px;
+      color: var(--text);
+      font-family: var(--font-body);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .process-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .process-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    .chips-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .tool-tile {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* CONTACT VAULT CARD */
+    .contact-vault {
+      position: relative;
+      text-align: center;
+      padding: clamp(44px, 6vw, 76px) 24px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 106, 0, 0.5);
+      background: radial-gradient(ellipse at 50% 100%, rgba(255, 106, 0, 0.16), rgba(17, 19, 23, 0.94) 68%);
+      overflow: hidden;
+    }
+
+    .vault-big {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(34px, 6vw, 72px);
+      line-height: 1.15;
+      margin: 12px 0 18px;
+    }
+
+    .vault-big span {
+      color: var(--accent);
+    }
+
+    .vault-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .vault-primary {
+      min-height: 52px;
+      padding: 0 28px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #0A0A0A;
+      font-family: var(--font-display);
+      font-size: 15.5px;
+      font-weight: 800;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 30px rgba(255, 106, 0, 0.35);
+      transition: transform 0.18s ease, background 0.2s ease;
+    }
+
+    .vault-primary:hover {
+      background: #ff7f24;
+      transform: translateY(-2px);
+    }
+
+    .vault-secondary {
+      min-height: 52px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.2s ease;
+    }
+
+    .vault-secondary:hover {
+      border-color: var(--accent);
+    }
+
+    footer {
+      max-width: 1220px;
+      margin: 48px auto 0;
+      padding: 24px 24px 10px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--dim);
+    }
+
+    .replay-btn {
+      background: none;
+      border: 1px solid var(--line-strong);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-family: var(--font-body);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .replay-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* LIGHTBOX MODAL */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: rgba(5, 6, 8, 0.94);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-box {
+      max-width: 980px;
+      width: 100%;
+      background: var(--panel);
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 92vh;
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .lightbox-caption {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .lightbox-close {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .lightbox-box img {
+      width: 100%;
+      max-height: 76vh;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #0A0A0A;
+    }
+
+    @media (max-width: 1040px) {
+      .top-nav,
+      #mcursor,
+      .rail-tooltip {
+        display: none;
+      }
+      .about-layout,
+      .work-grid,
+      .certs-grid,
+      .hooks-list,
+      .ba-grid,
+      .services-grid,
+      .skills-split {
+        grid-template-columns: 1fr;
+      }
+      .portrait-box {
+        max-width: 340px;
+        margin: 0 auto;
+      }
+    }
+
+    /* Sleek 2px Film Preload Bar */
+    #filmLoader {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 65;
+      transition: opacity 0.4s ease;
+    }
+    #filmLoader.done {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      .scroll-world {
+        height: 420vh;
+      }
+      #topbar {
+        height: 52px;
+        padding: 0 10px;
+        gap: 6px;
+      }
+      .brand-dial {
+        width: 18px;
+        height: 18px;
+      }
+      .brand-link {
+        gap: 6px;
+        min-width: 0;
+      }
+      .brand-title {
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      .brand-sub,
+      #audioLabel,
+      .bottom-meta {
+        display: none;
+      }
+      .top-right {
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .pill-btn {
+        height: 32px;
+        padding: 0 8px;
+        font-size: 11.5px;
+      }
+      #autoCruiseBtn {
+        width: 32px;
+        padding: 0;
+        justify-content: center;
+      }
+      #autoCruiseBtn #cruiseLabel {
+        font-size: 0;
+      }
+      #autoCruiseBtn #cruiseLabel::before {
+        content: '▶';
+        font-size: 12px;
+      }
+      #autoCruiseBtn.active #cruiseLabel::before {
+        content: '⏸';
+        font-size: 12px;
+      }
+      .hire-btn {
+        height: 32px;
+        padding: 0 10px;
+        font-size: 11.5px;
+      }
+      .frame-label {
+        top: 62px;
+        right: 12px;
+        font-size: 10px;
+      }
+      #rail {
+        left: 12px;
+        top: 86px;
+        bottom: 46%;
+      }
+      .scene-copy {
+        right: 12px;
+        left: 12px;
+        width: auto;
+        bottom: 34px;
+        padding: 13px 14px 15px;
+      }
+      .scene-eyebrow {
+        font-size: 10px;
+        margin-bottom: 6px;
+      }
+      .scene-title {
+        font-size: 20px;
+        line-height: 1.25;
+        margin-bottom: 6px;
+      }
+      .scene-desc {
+        font-size: 13px;
+        line-height: 1.55;
+        margin-bottom: 10px;
+      }
+      .comp-chip {
+        font-size: 10px;
+        padding: 2px 7px;
+      }
+      .sel .dim {
+        bottom: -24px;
+        font-size: 10px;
+        padding: 2px 8px;
+      }
+      .tools-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .stats-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Real 1:1 Mouse-Tracking Multiplayer Cursor -->
+  <div id="youCursor" aria-hidden="true"><span>أنت · صاحب البيزنس</span></div>
+  <div id="filmLoader" aria-hidden="true"></div>
+  <!-- Studio Dark-Cinematic Soundtrack (Mixkit Free License — Cyberpunk City) -->
+  <audio id="bgScore" src="assets/scroll_world/score.mp3" loop preload="none"></audio>
+
+  <!-- Top 54px Studio Bar -->
+  <header id="topbar">
+    <a href="#top" class="brand-link">
+      <span class="brand-dial"></span>
+      <span class="brand-title">Mahmoud Metwally</span>
+      <span class="brand-sub">/ Strategy OS</span>
+    </a>
+
+    <nav class="top-nav" aria-label="التنقل السريع">
+      <a href="#top">الفيلم</a>
+      <a href="#about">من أنا</a>
+      <a href="#work">المشاريع</a>
+      <a href="#samples">المطبخ</a>
+      <a href="#certificates">الشهادات</a>
+      <a href="#services">نشتغل إزاي</a>
+      <a href="#contact">تواصل</a>
+    </nav>
+
+    <div class="top-right">
+      <button id="audioToggle" class="pill-btn" type="button" aria-pressed="false">
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="audioLabel">Score off</span>
+      </button>
+      <button id="autoCruiseBtn" class="pill-btn" type="button">
+        <span id="cruiseLabel">▶ شغّل الفيلم</span>
+      </button>
+      <a href="#contact" class="hire-btn">وظّف محمود</a>
+    </div>
+  </header>
+
+  <!-- SCROLL-WORLD INTERACTIVE FILM -->
+  <main id="top">
+    <section class="scroll-world" id="scrollWorld">
+      <div id="stage">
+        <video id="scrollFilm" poster="assets/scroll_world/posters/poster_s1.jpg" muted playsinline preload="auto"></video>
+        <img id="stillFallback" class="still-fallback" src="assets/scroll_world/posters/poster_s1.jpg" alt="مشهد من رحلة محمود متولي" />
+        <div class="stage-vignette" aria-hidden="true"></div>
+
+        <!-- Frame Spec Label -->
+        <div class="frame-label">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2">
+            <path d="M3 0v12M9 0v12M0 3h12M0 9h12" />
+          </svg>
+          <span id="frameSpecText">Frame 01 — The Glossy Frame</span>
+          <span class="frame-dim">1920 × 1080</span>
+        </div>
+
+        <!-- Mahmoud's Floating Strategist Cursor + Comment Bubble -->
+        <div id="mcursor" aria-hidden="true">
+          <div class="mc-head">
+            <svg class="mc-arrow" viewBox="0 0 16 20" fill="#14ae5c" stroke="#FFFFFF" stroke-width="1.3">
+              <path d="M1.5 1.5L14 10.5L8.2 11.4L5.2 17.5L1.5 1.5Z" />
+            </svg>
+            <span class="mc-tag">محمود متولي</span>
+          </div>
+          <div class="mc-bubble" id="mcBubble">البرواز الحلو من غير عرض واضح خسارة ميزانية</div>
+        </div>
+
+        <!-- Prototype Flow Rail (Left) -->
+        <nav id="rail" aria-label="خط المراحل">
+          <div id="railFill"></div>
+          <div id="railHead"></div>
+          <div class="rail-tooltip" id="railTooltip">
+            <span class="rt-top">On scroll →</span>
+            <span class="rt-name" id="rtName">البرواز الفاضي</span>
+            <span class="rt-sub" id="rtSub">Seamless Weld · 8000ms</span>
+          </div>
+          <button class="rail-node passed" style="top: 0%" data-p="0.00" aria-label="البرواز"><span class="rn-lbl">01 البرواز</span></button>
+          <button class="rail-node" style="top: 24%" data-p="0.25" aria-label="التشخيص"><span class="rn-lbl">02 التشخيص</span></button>
+          <button class="rail-node" style="top: 48%" data-p="0.50" aria-label="كلام السوق"><span class="rn-lbl">03 كلام السوق</span></button>
+          <button class="rail-node" style="top: 72%" data-p="0.75" aria-label="اللحام"><span class="rn-lbl">04 اللحام</span></button>
+          <button class="rail-node" style="top: 90%" data-p="0.96" aria-label="النتيجة"><span class="rn-lbl">05 النتيجة</span></button>
+          <a class="rail-node rail-node-end" style="top: 100%" href="#contact" aria-label="وظّف محمود"><span class="rn-lbl">وظّف محمود</span></a>
+        </nav>
+
+        <!-- Editorial Transparent Selection Box HUD -->
+        <div class="scene-copy sel" id="sceneHud">
+          <span class="h h-tl"></span><span class="h h-tr"></span><span class="h h-bl"></span><span class="h h-br"></span>
+          <div class="scene-eyebrow"><span class="scene-num" id="sceneNum">01</span> <span id="sceneKicker">THE GLOSSY FRAME</span></div>
+          <h1 class="scene-title" id="sceneTitle">الشياكة تلفت عينك بس <span>الدماغ</span> تفتح محفظة زبونك</h1>
+          <p class="scene-desc" id="sceneDesc">كل الناس بتصرف وقتها تلمّع البرواز وتنسى إن البرواز لوحده مش بيبيع اسكرول لتحت وشوف الكواليس</p>
+          <div class="comp-chips" id="sceneChips">
+            <span class="comp-chip">◆ Pattern Interrupt</span>
+            <span class="comp-chip">◆ Offer Clarity</span>
+            <span class="comp-chip">◆ Conversion First</span>
+          </div>
+          <span class="dim" id="stageDim">Mahmoud · Strategist · Cairo &amp; Suez</span>
+        </div>
+
+        <div class="bottom-meta" id="bottomMeta">SCROLL TO WELD · 00.00s / 31.88s</div>
+      </div>
+    </section>
+
+    <!-- POST-FILM DOT-GRID CANVAS -->
+    <div class="canvas">
+      <!-- 01 ABOUT -->
+      <section class="fig-section" id="about">
+        <div class="fig-frame">
+          <span class="fig-frame-tag"># 01 — About / Mahmoud Metwally</span>
+          <div class="about-layout">
+            <div class="portrait-box sel">
+              <span class="h h-tl"></span><span class="h h-tr"></span><span class="h h-bl"></span><span class="h h-br"></span>
+              <img src="profile.jpg" alt="محمود متولي — Creative Strategist & Conversion Copywriter" />
+              <span class="dim">Mahmoud Metwally · Cairo &amp; Suez</span>
+            </div>
+
+            <div>
+              <div class="avail-badge"><span class="live-dot"></span> AVAILABLE FOR BRANDS &amp; AGENCIES</div>
+              <h2 class="sec-title">من تشكيل المعادن لتشكيل <span>قرارات الشراء</span></h2>
+              <p class="about-p">
+                أنا محمود متولي Creative Strategist &amp; Conversion Copywriter خلفيتي العملية في تشكيل ولحام المعادن علمتني قاعدة مبتتغيرش لو اللحام ضعيف من جوا مهما دهنته من برا هيفك مع أول ضغط
+              </p>
+              <p class="about-p">
+                في التسويق بشتغل بنفس العقلية مش كل مشكلة مبيعات حلها بوست جديد ببدأ دايماً بتشخيص العرض والجمهور و Customer Journey عشان كل كلمة تبقى جزء في منظومة إقناع بتتقاس بالرسايل والبيعات مش بس باللايكات
+              </p>
+
+              <div class="stats-bar">
+                <div class="stat-cell"><strong>93/105</strong><span>رتبة Senior Copywriter</span></div>
+                <div class="stat-cell"><strong>218K</strong><span>وصول Organic بدون إعلانات</span></div>
+                <div class="stat-cell"><strong>890+</strong><span>ليدز مؤكدة لعملاء الخليج ومصر</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 SELECTED WORK & REAL GITHUB PROJECTS -->
+      <section class="fig-section" id="work">
+        <div class="fig-frame">
+          <span class="fig-frame-tag"># 02 — THE WORK IS THE PROOF</span>
+          <h2 class="sec-title">الكلام سهل <span>افتح وشوف</span></h2>
+          <p class="sec-lead">كل ملف تحته الفكرة ودوري وحدود النتيجة اللي متقدرش تثبته متبيعوش كإنجاز — اضغط على أي صورة عشان تشوف الشغل نفسه</p>
+
+          <div class="work-grid">
+            <!-- Project 01: Mukrama -->
+            <article class="work-item">
+              <div class="work-frame-head"><span>01 · Frame Mukrama</span><span>مشروع مسابقة OnTrack · 2026</span></div>
+              <div class="work-media" data-img="assets/work_samples/mukrama_carousel2.jpg" data-caption="مُكرمة — عينة كاروسيل من مشروع مسابقة OnTrack 2026">
+                <img src="assets/work_samples/mukrama_carousel2.jpg" alt="مشروع مُكرمة" loading="lazy" />
+              </div>
+              <div class="work-foot">
+                <div>
+                  <h3 class="work-name">مُكرمة — العناية تكريم لنفسك</h3>
+                  <p class="work-summary">لما الشاب يكسف يسأل على مزيل العرق عرض المنتج لوحده مش كفاية اشتغلنا بزاوية علمي بالبلدي في موقف يومي — مشروع تدريبي مش حملة منشورة</p>
+                </div>
+                <div class="work-kpi"><strong>5+5</strong><span>Carousels &amp; Stories</span></div>
+              </div>
+            </article>
+
+            <!-- Project 02: English Bloom -->
+            <article class="work-item">
+              <div class="work-frame-head"><span>02 · Frame EnglishBloom</span><span>تعليم لغات · السعودية والخليج</span></div>
+              <div class="work-media" data-img="assets/work_samples/post_english_bloom_reel.jpg" data-caption="English Bloom — عينة كوبي وريلز من التردد للكلام">
+                <img src="assets/work_samples/post_english_bloom_reel.jpg" alt="أكاديمية English Bloom" loading="lazy" />
+              </div>
+              <div class="work-foot">
+                <div>
+                  <h3 class="work-name">English Bloom — من التردد للكلام</h3>
+                  <p class="work-summary">هو مش ناقصه اسم كورس تاني الزاوية كانت كسر حيرة الاختيار والخوف من الكلام بمحتوى تفاعلي وإعلانات وسكريبتات — 890 تسجيل في أول 14 يوم حسب بيانات CV</p>
+                </div>
+                <div class="work-kpi"><strong>890</strong><span>14-Day Signups</span></div>
+              </div>
+            </article>
+
+            <!-- Project 03: Qatma Fino -->
+            <article class="work-item">
+              <div class="work-frame-head"><span>03 · Frame QatmaFino</span><span>مطاعم · أكتوبر ونوفمبر 2026</span></div>
+              <div class="work-media" data-img="assets/work_samples/qatma_fino_campaign_plan_preview.jpg" data-caption="قطمة فينو — صفحة من ملف البحث وخطة المحتوى">
+                <img src="assets/work_samples/qatma_fino_campaign_plan_preview.jpg" alt="خطة قطمة فينو" loading="lazy" />
+              </div>
+              <div class="work-foot">
+                <div>
+                  <h3 class="work-name">قطمة فينو — الخطة قبل البوست</h3>
+                  <p class="work-summary">بحث في أسئلة الجمهور والمنافسين قبل اختيار محاور المحتوى لربط القيمة والطعم والسعر ومواقف الطلب بدل نشر عروض منفصلة</p>
+                  <a class="pdf-pill" href="assets/work_samples/qatma_fino_campaign_plan.pdf" target="_blank" rel="noopener noreferrer">افتح الخطة كاملة PDF ↗</a>
+                </div>
+                <div class="work-kpi"><strong>PDF</strong><span>Research → Plan</span></div>
+              </div>
+            </article>
+
+            <!-- Project 04: Ajyal Academy -->
+            <article class="work-item">
+              <div class="work-frame-head"><span>04 · Frame AjyalAcademy</span><span>تعليم أونلاين · الخليج ومصر</span></div>
+              <div class="work-media" data-img="assets/work_samples/post_ajyal_free_trial_conversion.jpg" data-caption="أكاديمية أجيال — إعلان الحصة التجريبية لكسر حيرة ولي الأمر">
+                <img src="assets/work_samples/post_ajyal_free_trial_conversion.jpg" alt="أكاديمية أجيال" loading="lazy" />
+              </div>
+              <div class="work-foot">
+                <div>
+                  <h3 class="work-name">أكاديمية أجيال — طمّن ولي الأمر الأول</h3>
+                  <p class="work-summary">عرض حصة تجريبية مجانية تفاعلية تحكم فيها الأم بنفسها على حب الطفل للمعلم قبل أي التزام مالي عشان نكسر خوف التعليم أونلاين</p>
+                </div>
+                <div class="work-kpi"><strong>42%</strong><span>Trial to Paid</span></div>
+              </div>
+            </article>
+
+            <!-- Project 05: RAGE Mena -->
+            <article class="work-item">
+              <div class="work-frame-head"><span>05 · Frame RageMena</span><span>Meta Business Suite · 30 Days · 0 Ads</span></div>
+              <div class="work-media" data-img="assets/work_samples/rage_mena_meta_insights.png" data-caption="Rage Mena — إحصائيات Meta Business Suite الحقيقية (18 نوفمبر – 17 ديسمبر 2026)">
+                <img src="assets/work_samples/rage_mena_meta_insights.png" alt="إحصائيات Rage Mena على Meta Business Suite" loading="lazy" />
+              </div>
+              <div class="work-foot">
+                <div>
+                  <h3 class="work-name">Rage Mena — مختبر Organic بدون إعلانات</h3>
+                  <p class="work-summary">218 ألف مشاهدة بزيادة 88.1% و 11.1 ألف زيارة للصفحة و 2.1 ألف تفاعل و 281 متابع جديد خلال 30 يوم من غير جنيه إعلانات — اضغط لتكبير لقطة Meta Business Suite</p>
+                </div>
+                <div class="work-kpi"><strong>218K</strong><span>+88.1% Views</span></div>
+              </div>
+            </article>
+
+            <!-- Project 06: Eleven 11 -->
+            <article class="work-item">
+              <div class="work-frame-head"><span>06 · Frame Eleven11</span><span>أزياء وتجارة إلكترونية · مصر</span></div>
+              <div class="work-media" data-img="assets/work_samples/eleven11_winter_campaign.jpg" data-caption="براند Eleven 11 — إعلان حملة الشتاء الأصلي">
+                <img src="assets/work_samples/eleven11_winter_campaign.jpg" alt="حملة Eleven 11" loading="lazy" />
+              </div>
+              <div class="work-foot">
+                <div>
+                  <h3 class="work-name">براند Eleven 11 — أول تيشرت مش بيكش</h3>
+                  <p class="work-summary">بدل جملة قطن 100% ركزنا على راحة البال وضمان المتانة مع معاينة مجانية عند باب البيت قبل ما يدفع جنيه</p>
+                </div>
+                <div class="work-kpi"><strong>4.41</strong><span>EGP / Conv.</span></div>
+              </div>
+            </article>
+          </div>
+
+          <!-- More Real Brands & Decks -->
+          <div class="brands-strip">
+            <button class="brand-chip" type="button" data-img="assets/work_samples/zavn_playbook_cover.jpg" data-caption="Zavn Agency — Playbook &amp; Brand Strategy">Zavn Agency ↗</button>
+            <button class="brand-chip" type="button" data-img="assets/work_samples/hk_design_interior.jpg" data-caption="HK Design — محتوى التشطيبات والديكور">HK Design ↗</button>
+            <button class="brand-chip" type="button" data-img="assets/work_samples/nty_proposal_cover.jpg" data-caption="NTY — Proposal &amp; Campaign Architecture">NTY Proposal ↗</button>
+            <button class="brand-chip" type="button" data-img="assets/work_samples/ajyal_content_plan_preview.jpg" data-caption="أكاديمية أجيال — خطة المحتوى الكاملة">خطة محتوى أجيال ↗</button>
+            <button class="brand-chip" type="button" data-img="assets/work_samples/english_bloom_strategy_cover.jpg" data-caption="English Bloom — غلاف الاستراتيجية الكاملة">استراتيجية English Bloom ↗</button>
+            <button class="brand-chip" type="button" data-img="assets/work_samples/qatma_fino_strategy_cover.jpg" data-caption="قطمة فينو — غلاف الاستراتيجية">غلاف قطمة فينو ↗</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 INTERACTIVE COPY LAB (FROM GITHUB PORTFOLIO) -->
+      <section class="fig-section" id="samples">
+        <div class="fig-frame">
+          <span class="fig-frame-tag"># 03 — INSIDE THE COPY LAB</span>
+          <h2 class="sec-title">من داخل المطبخ الإبداعي — <span>الكتابة نفسها</span></h2>
+          <p class="sec-lead">هوكات بزوايا سيكولوجية مختلفة وسكريبت ريلز مقسم بالثواني ومقارنة حية بين الكوبي الوصفي وقوة الزاوية</p>
+
+          <div class="filter-tabs" role="tablist">
+            <button class="filter-tab active" data-lab="hooks" type="button">⚡ Hook Bank — 5 زوايا</button>
+            <button class="filter-tab" data-lab="script" type="button">🎬 سكريبت ريلز بالثواني</button>
+            <button class="filter-tab" data-lab="beforeafter" type="button">🔄 المقارنة قبل وبعد</button>
+          </div>
+
+          <div class="lab-panel active" id="lab-hooks">
+            <div class="hooks-list">
+              <div class="hook-card">
+                <span class="hook-angle">01 · زاوية الخسارة</span>
+                <p class="hook-quote">كل شهر بتدفع آلاف في إعلانات اللبس والزبون يقلّب من أول ثانيتين المشكلة مش في التيشرت المشكلة إنك مقولتلوش هيعيش معاه قد إيه</p>
+              </div>
+              <div class="hook-card">
+                <span class="hook-angle">02 · زاوية الفضول</span>
+                <p class="hook-quote">ليه 8 من كل 10 شباب بيشتروا الباكدج دي بالذات قبل الصيف ما يبدأ؟</p>
+              </div>
+              <div class="hook-card">
+                <span class="hook-angle">03 · زاوية كسر الاعتراض</span>
+                <p class="hook-quote">أنا بخاف أشتري لبس أونلاين عشان المقاس بيطلع غلط — عشان كده وفرنالك معاينة كاملة ومجانية قبل الاستلام واستبدال فوري عند باب بيتك</p>
+              </div>
+              <div class="hook-card">
+                <span class="hook-angle">04 · زاوية المقارنة</span>
+                <p class="hook-quote">إعلان بيقول تيشرت قطن 100% بأرخص سعر وإعلان بيقول التيشرت اللي هيعيش معاك 3 صيفات من غير ما يوسع أو يبهت خمن مين باع المخزون كله</p>
+              </div>
+              <div class="hook-card" style="grid-column: 1 / -1;">
+                <span class="hook-angle">05 · زاوية النتيجة</span>
+                <p class="hook-quote">من 45 جنيه تكلفة رسالة الشراء لـ 4.41 جنيه — بدون ما نغير سعر المنتج قرش واحد بس غيرنا الزاوية</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="lab-panel" id="lab-script">
+            <table class="script-table">
+              <thead>
+                <tr>
+                  <th>الوقت</th>
+                  <th>الكادر البصري Visual</th>
+                  <th>الكلام المنطوق Voiceover</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-family: var(--font-mono); color: var(--accent); direction: ltr;">00:00 - 00:03</td>
+                  <td>شاب بيمسك تيشرت قديم مبهدل ومطاط رقبته واسعة بتعبير محبط</td>
+                  <td>اشتريت تيشرت أوفر سايز وبعد غسلتين اتحول لمفرش سفرة؟</td>
+                </tr>
+                <tr>
+                  <td style="font-family: var(--font-mono); color: var(--accent); direction: ltr;">00:03 - 00:08</td>
+                  <td>حركة سريعة Snap Cut لشاب لابس تيشرت Eleven 11 متفصل عليه وشكله شيك</td>
+                  <td>ده عشان لسه مجربتش القطن المعالج اللي بيتحمل الغسيل ويكمل معاك للصيف الجاي بنفس هيبته</td>
+                </tr>
+                <tr>
+                  <td style="font-family: var(--font-mono); color: var(--accent); direction: ltr;">00:08 - 00:18</td>
+                  <td>زوم على جودة الخياطة المزدوجة وتفاصيل القماش مع تجربة شد بسيطة بدون تشوه</td>
+                  <td>خامة تقيلة ومريحة مش بتكش ومقاسك مظبوط من أول سم ومعاينة كاملة قبل ما تدفع جنيه للمندوب</td>
+                </tr>
+                <tr>
+                  <td style="font-family: var(--font-mono); color: var(--accent); direction: ltr;">00:18 - 00:25</td>
+                  <td>عرض كولكشن الألوان مع سهم يشير لزرار الطلب الفوري</td>
+                  <td>دوس على اللينك واطلب لونك المفضل دلوقتي قبل نفاذ الدفعة الأولى</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="lab-panel" id="lab-beforeafter">
+            <div class="ba-grid">
+              <div class="ba-card before">
+                <span class="ba-badge">✕ قبل — كتابة وصفية تقليدية معلبة</span>
+                <p class="hook-quote">تيشرت أوفر سايز قطن 100% متوفر بجميع المقاسات وبأفضل الأسعار للطلب تواصل واتساب</p>
+                <p class="cert-desc">ليه بتفشل؟ كلام مكرر عند 99% من المنافسين مفيش أي سبب يخلي الزبون يوقف السكرول أو يثق في الصفحة</p>
+              </div>
+              <div class="ba-card after">
+                <span class="ba-badge">✓ بعد — كتابة مبنية على Insight ووجع الزبون</span>
+                <p class="hook-quote">التيشرت اللي هيعيش معاك 3 صيفات من غير ما يوسع أو يبهت ومعاينة مجانية عند باب بيتك قبل ما تدفع جنيه</p>
+                <p class="cert-desc">ليه بتبيع؟ ركزت على خوف المشتري من بهتان اللبس وقدمت أمان كامل بضمان المعاينة قبل الدفع</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 ALL CERTIFICATES, ASSESSMENTS & PRIVACY-MASKED FEEDBACK (100% FROM GITHUB) -->
+      <section class="fig-section" id="certificates">
+        <div class="fig-frame">
+          <span class="fig-frame-tag"># 04 — CERTIFICATES, ASSESSMENTS &amp; AFTER DELIVERY</span>
+          <h2 class="sec-title">ورق وراه شغل <span>مش حشو في البايو</span></h2>
+          <p class="sec-lead">شهادة مشاركة غير اختبار مستوى غير إعلان فوز ورسائل العملاء متشال منها البيانات الخاصة — كل صورة موضح جنبها هي إيه واضغط عليها لتكبيرها</p>
+
+          <div class="filter-tabs" role="tablist">
+            <button class="filter-tab active" data-filter="all" type="button">الكل (12)</button>
+            <button class="filter-tab" data-filter="cert" type="button">الشهادات والاعتمادات (5)</button>
+            <button class="filter-tab" data-filter="mentor" type="button">الاختبارات وتقييمات المدربين (5)</button>
+            <button class="filter-tab" data-filter="client" type="button">رسائل العملاء بعد التسليم (2)</button>
+          </div>
+
+          <div class="certs-grid" id="certsGrid">
+            <article class="cert-card" data-cat="cert" data-img="assets/social_proof/ontrack_creative_writer_certificate.jpg" data-caption="شهادة إتمام OnTrack · Creative Writer — 18 ساعة مع أ مروة نصر">
+              <img class="cert-thumb" src="assets/social_proof/ontrack_creative_writer_certificate.jpg" alt="شهادة OnTrack Creative Writer" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">CERTIFICATE · ONTRACK CREATIVE WRITER</span>
+                <h3 class="cert-title">شهادة إتمام OnTrack · Creative Writer</h3>
+                <p class="cert-desc">18 ساعة في مبادئ الكوبي وكتابة المحتوى واستراتيجية المحتوى وحملات السوشيال ميديا ومؤشرات الأداء KPIs مع المدربة مروة نصر</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="cert" data-img="assets/social_proof/ontrack_content_101_certificate.jpg" data-caption="شهادة إتمام OnTrack · Content 101 — 18 ساعة مع أ مروة نصر">
+              <img class="cert-thumb" src="assets/social_proof/ontrack_content_101_certificate.jpg" alt="شهادة OnTrack Content 101" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">CERTIFICATE · ONTRACK CONTENT 101</span>
+                <h3 class="cert-title">شهادة إتمام OnTrack · Content 101</h3>
+                <p class="cert-desc">برنامج Content 101 مدته 18 ساعة في أساسيات كتابة المحتوى مع المدربة مروة نصر</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="cert" data-img="assets/social_proof/yalla_marketing_workshop_certificate.jpg" data-caption="شهادة إتمام Yalla Start Academy — ورشة Yalla Marketing سبتمبر 2026">
+              <img class="cert-thumb" src="assets/social_proof/yalla_marketing_workshop_certificate.jpg" alt="شهادة Yalla Marketing" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">WORKSHOP · YALLA START ACADEMY</span>
+                <h3 class="cert-title">شهادة إتمام Yalla Marketing</h3>
+                <p class="cert-desc">تدريب تمهيدي 5 أيام في التسويق والسوشيال ميديا — سبتمبر 2026</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="cert" data-img="assets/social_proof/yanfaa_content_writing_certificate.jpg" data-caption="شهادة مشاركة منصة ينفع — محاضرة كتابة المحتوى التسويقي للسوشيال ميديا">
+              <img class="cert-thumb" src="assets/social_proof/yanfaa_content_writing_certificate.jpg" alt="شهادة منصة ينفع" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">ATTENDANCE · YANFAA</span>
+                <h3 class="cert-title">شهادة مشاركة منصة ينفع</h3>
+                <p class="cert-desc">مشاركة في محاضرة كتابة المحتوى التسويقي للسوشيال ميديا حسب نص الشهادة</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="cert" data-img="assets/social_proof/ontrack_first_place_winner.jpg" data-caption="المركز الأول — الجولة الأولى من مسابقة OnTrack">
+              <img class="cert-thumb" src="assets/social_proof/ontrack_first_place_winner.jpg" alt="المركز الأول مسابقة OnTrack" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">1ST PLACE · ONTRACK COMPETITION</span>
+                <h3 class="cert-title">المركز الأول في مسابقة OnTrack</h3>
+                <p class="cert-desc">الجولة الأولى من مسابقة سابقة حسب إعلان صفحة OnTrack الرسمية</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/hozaifa_elkholy_senior_assessment.jpg" data-caption="اختبار تحديد مستوى أكاديمية حذيفة الخولي — 93 من 105">
+              <img class="cert-thumb" src="assets/social_proof/hozaifa_elkholy_senior_assessment.jpg" alt="اختبار حذيفة الخولي" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">LEVEL ASSESSMENT · 93 / 105</span>
+                <h3 class="cert-title">اختبار تحديد مستوى حذيفة الخولي</h3>
+                <p class="cert-desc">93 من 105 وتصنيف سينيور في الاختبار مش رتبة مهنية معتمدة</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/mentor_feedback_marwa_nasr_grades_private.jpg" data-caption="تقييمات المدربين — درجات وتعليقات على تاسكات تدريبية">
+              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_marwa_nasr_grades_private.jpg" alt="درجات أ مروة نصر" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">TASK GRADES · MARWA NASR</span>
+                <h3 class="cert-title">تقييمات المدربة مروة نصر</h3>
+                <p class="cert-desc">درجات وتعليقات على تاسكات تدريبية مش أرقام مبيعات</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/mentor_feedback_marwa_nasr_task3_private.jpg" data-caption="مراجعة المدربة مروة نصر لتاسك كورس سابق">
+              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_marwa_nasr_task3_private.jpg" alt="مراجعة تاسك 3 مروة نصر" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">TASK REVIEW · MARWA NASR</span>
+                <h3 class="cert-title">مراجعة تاسك — مدربة مروة نصر</h3>
+                <p class="cert-desc">مراجعة تاسك كورس سابق مش تقييم حملة مُكرمة</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/mentor_feedback_mr_hazo_perfect_score_private.jpg" data-caption="رد المدرب مستر حازو على تاسك التسويق والبيع">
+              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_mr_hazo_perfect_score_private.jpg" alt="رد مستر حازو" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">MENTOR REVIEW · MR. HAZO</span>
+                <h3 class="cert-title">رد المدرب مستر حازو</h3>
+                <p class="cert-desc">رد وتعليق مباشر على تاسك التسويق والبيع</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/ontrack_winning_answer_mahmoud_metwally.jpg" data-caption="الإجابة الفائزة بالمركز الأول في مسابقة OnTrack">
+              <img class="cert-thumb" src="assets/social_proof/ontrack_winning_answer_mahmoud_metwally.jpg" alt="الإجابة الفائزة" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">WINNING ENTRY · ONTRACK</span>
+                <h3 class="cert-title">توثيق الإجابة الفائزة</h3>
+                <p class="cert-desc">تفاصيل التطبيق العملي اللي فاز بالمركز الأول في الجولة الأولى</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="client" data-img="assets/social_proof/client_feedback_english_bloom_private.jpg" data-caption="رسالة عميل English Bloom بعد تسليم خطة الاستراتيجية">
+              <img class="cert-thumb" src="assets/social_proof/client_feedback_english_bloom_private.jpg" alt="رسالة عميل English Bloom" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">AFTER DELIVERY · ENGLISH BLOOM</span>
+                <h3 class="cert-title">عميل English Bloom</h3>
+                <p class="cert-desc">رد بعد تسليم خطة الاستراتيجية مش توثيق لرقم التسجيلات</p>
+              </div>
+            </article>
+
+            <article class="cert-card" data-cat="client" data-img="assets/social_proof/client_feedback_ajyal_academy_private.jpg" data-caption="رسالة عميل أكاديمية أجيال بعد تسليم خطة المحتوى">
+              <img class="cert-thumb" src="assets/social_proof/client_feedback_ajyal_academy_private.jpg" alt="رسالة عميل أجيال" loading="lazy" />
+              <div class="cert-body">
+                <span class="cert-tag">AFTER DELIVERY · AJYAL ACADEMY</span>
+                <h3 class="cert-title">عميل أكاديمية أجيال</h3>
+                <p class="cert-desc">رد العميل المباشر بعد تسليم خطة المحتوى</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 HOW WE CAN WORK TOGETHER (SERVICES FROM GITHUB) -->
+      <section class="fig-section" id="services">
+        <div class="fig-frame">
+          <span class="fig-frame-tag"># 05 — HOW WE CAN WORK TOGETHER</span>
+          <h2 class="sec-title">ناقصك إيه؟ <span>نمد الخيط من هناك</span></h2>
+          <p class="sec-lead">من أول سؤال لحد الكوبي والتوجيه الإبداعي نختار اللي المشروع محتاجه مش باقة نحشره فيها</p>
+
+          <div class="services-grid">
+            <div class="service-card">
+              <div>
+                <span class="service-code">01 / AUDIT</span>
+                <h3 class="service-title">نعرف العقدة فين</h3>
+                <p class="service-sub">أوديت مدفوع لرسائلك ومحتواك</p>
+                <p class="service-desc">تحليل مكتوب لرسائلك الحالية ومقارنتها بوجع العميل مع مناقشة واضحة للأولويات وإيه اللي نختبره بعد كده قبل صرف ميزانية زيادة</p>
+              </div>
+              <a class="pdf-pill" href="https://wa.me/201065760983?text=أهلاً%20محمود%20محتاج%20أوديت%20لرسايل%20ومحتوى%20مشروعي" target="_blank" rel="noopener noreferrer">اطلب أوديت ←</a>
+            </div>
+
+            <div class="service-card" style="border-color: rgba(255, 106, 0, 0.45);">
+              <div>
+                <span class="service-code">02 / CAMPAIGN</span>
+                <h3 class="service-title">نلاقي الفكرة اللي تشيل</h3>
+                <p class="service-sub">استراتيجية إبداعية وحملة كوبي</p>
+                <p class="service-desc">زوايا وهوكات وسكريبتات ريلز وإعلانات وتوجيهات بصرية للديزاينر والمونتير حسب متطلبات التنفيذ الحقيقية للمشروع</p>
+              </div>
+              <a class="pdf-pill" href="https://wa.me/201065760983?text=أهلاً%20محمود%20محتاج%20استراتيجية%20وكوبي%20لحملة" target="_blank" rel="noopener noreferrer">ابدأ حملة ←</a>
+            </div>
+
+            <div class="service-card">
+              <div>
+                <span class="service-code">03 / CONTENT PARTNER</span>
+                <h3 class="service-title">نخلي الشغل يقول نفس الكلام</h3>
+                <p class="service-sub">شراكة محتوى مستمرة</p>
+                <p class="service-desc">بحث وخطة وكتابة ومراجعة اتجاه الشغل مع الفريق عشان المحتوى يشتغل كمنظومة واحدة بتتعلم من كل اختبار</p>
+              </div>
+              <a class="pdf-pill" href="https://wa.me/201065760983?text=أهلاً%20محمود%20حابب%20نتكلم%20عن%20شراكة%20محتوى%20مستمرة" target="_blank" rel="noopener noreferrer">تواصل للشراكة ←</a>
+            </div>
+          </div>
+
+          <div class="service-note">
+            <strong style="color: var(--text);">على حسب المتطلبات:</strong> عدد القطع والسكريبتات والتعديلات والمواعيد والتكلفة بنتفق عليهم قبل البداية مفيش أعداد ثابتة أو التزام مفتوح
+          </div>
+        </div>
+      </section>
+
+      <!-- 06 SKILLS & WORKFLOW -->
+      <section class="fig-section" id="skills">
+        <div class="fig-frame">
+          <span class="fig-frame-tag"># 06 — Craft &amp; Workflow</span>
+          <h2 class="sec-title">طريقة شغلي والأدوات <span>اللي بتقفل البيعة</span></h2>
+          <div class="skills-split">
+            <div class="panel-box">
+              <span class="panel-label">WORKFLOW — اضغط للرجوع للمشهد في الفيلم</span>
+              <ul class="process-list">
+                <li><button class="process-btn" data-jump="0.00"><span>01 البرواز الفاضي — كسر الضوضاء</span><span class="process-num">SCENE 01 ↗</span></button></li>
+                <li><button class="process-btn" data-jump="0.25"><span>02 التشخيص — فك العرض والـ Funnel</span><span class="process-num">SCENE 02 ↗</span></button></li>
+                <li><button class="process-btn" data-jump="0.50"><span>03 كلام السوق — VoC والاعتراضات</span><span class="process-num">SCENE 03 ↗</span></button></li>
+                <li><button class="process-btn" data-jump="0.75"><span>04 اللحام — Slippery Slide &amp; 6Ps</span><span class="process-num">SCENE 04 ↗</span></button></li>
+                <li><button class="process-btn" data-jump="0.96"><span>05 النتيجة — قياس الرسايل والمبيعات</span><span class="process-num">SCENE 05 ↗</span></button></li>
+              </ul>
+            </div>
+
+            <div class="panel-box">
+              <span class="panel-label">CORE CAPABILITIES &amp; STACK</span>
+              <div class="chips-cloud">
+                <span class="comp-chip">◆ Business Diagnosis</span>
+                <span class="comp-chip">◆ Conversion Copywriting</span>
+                <span class="comp-chip">◆ Creative Strategy</span>
+                <span class="comp-chip">◆ Consumer Psychology</span>
+                <span class="comp-chip">◆ VoC Research</span>
+                <span class="comp-chip">◆ 6Ps Content Framework</span>
+                <span class="comp-chip">◆ Slippery Slide</span>
+                <span class="comp-chip">◆ Direct Response Ads</span>
+                <span class="comp-chip">◆ Reels &amp; Video Scripts</span>
+                <span class="comp-chip">◆ Funnel Mapping</span>
+                <span class="comp-chip">◆ Strategic Organic Loops</span>
+                <span class="comp-chip">◆ Offer Engineering</span>
+              </div>
+              <span class="panel-label">TOOLS</span>
+              <div class="tools-grid">
+                <div class="tool-tile">Meta Ads Library</div>
+                <div class="tool-tile">Notion OS</div>
+                <div class="tool-tile">Miro Funnels</div>
+                <div class="tool-tile">GA4 / Insights</div>
+                <div class="tool-tile">Google Flow</div>
+                <div class="tool-tile">AI Research Lab</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 CONTACT VAULT -->
+      <section class="fig-section" id="contact">
+        <div class="contact-vault">
+          <span class="fig-frame-tag" style="position: static; display: inline-block; margin-bottom: 6px;"># 07 — Let's Work Together</span>
+          <h2 class="vault-big">خلينا نفتح <span>محفظة زبونك</span></h2>
+          <p class="sec-lead" style="margin: 0 auto;">
+            لو عندك براند أو Agency ومحتاج Creative Strategist &amp; Conversion Copywriter يفكر معاك قبل ما يكتب ابعتلي دلوقتي ونبدأ بتشخيص سريع
+          </p>
+          <div class="vault-actions">
+            <a class="vault-primary" href="https://wa.me/201065760983" target="_blank" rel="noopener noreferrer">
+              تواصل معايا على واتساب ←
+            </a>
+            <a class="vault-secondary" href="Mahmoud-Metwally-CV.pdf" target="_blank" rel="noopener noreferrer">
+              تحميل CV PDF
+            </a>
+            <a class="vault-secondary" href="https://www.linkedin.com/in/mahmoud-metwally-copywriter" target="_blank" rel="noopener noreferrer">
+              LinkedIn
+            </a>
+            <a class="vault-secondary" href="https://github.com/Mahmoudmetwally97" target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>MAHMOUD METWALLY · CREATIVE STRATEGIST &amp; CONVERSION COPYWRITER</span>
+        <button class="replay-btn" id="replayBtn" type="button">إعادة تشغيل الفيلم ↑</button>
+      </footer>
+    </div>
+  </main>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightboxModal" role="dialog" aria-modal="true" aria-label="معاينة الصورة">
+    <div class="lightbox-box">
+      <div class="lightbox-bar">
+        <span class="lightbox-caption" id="lightboxCaption"></span>
+        <button class="lightbox-close" id="lightboxClose" type="button" aria-label="إغلاق">✕</button>
+      </div>
+      <img id="lightboxImg" src="" alt="معاينة" />
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const scrollWorld = document.getElementById('scrollWorld');
+      const video = document.getElementById('scrollFilm');
+      const stillFallback = document.getElementById('stillFallback');
+      const frameSpecText = document.getElementById('frameSpecText');
+      const sceneNum = document.getElementById('sceneNum');
+      const sceneKicker = document.getElementById('sceneKicker');
+      const sceneTitle = document.getElementById('sceneTitle');
+      const sceneDesc = document.getElementById('sceneDesc');
+      const sceneChips = document.getElementById('sceneChips');
+      const stageDim = document.getElementById('stageDim');
+      const mcursor = document.getElementById('mcursor');
+      const mcBubble = document.getElementById('mcBubble');
+      const railFill = document.getElementById('railFill');
+      const railHead = document.getElementById('railHead');
+      const railTooltip = document.getElementById('railTooltip');
+      const rtName = document.getElementById('rtName');
+      const rtSub = document.getElementById('rtSub');
+      const bottomMeta = document.getElementById('bottomMeta');
+      const railNodes = Array.from(document.querySelectorAll('.rail-node[data-p]'));
+      const autoCruiseBtn = document.getElementById('autoCruiseBtn');
+      const cruiseLabel = document.getElementById('cruiseLabel');
+      const audioToggle = document.getElementById('audioToggle');
+      const audioLabel = document.getElementById('audioLabel');
+      const youCursor = document.getElementById('youCursor');
+
+      // 1. REAL 1:1 MULTIPLAYER MOUSE TRACKER (exact Hamada rAF physics)
+      if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && youCursor) {
+        let tx = 0, ty = 0, cx = 0, cy = 0, moving = false;
+
+        function animateCursor() {
+          cx += (tx - cx) * 0.35;
+          cy += (ty - cy) * 0.35;
+          youCursor.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0)`;
+          if (Math.abs(tx - cx) > 0.3 || Math.abs(ty - cy) > 0.3) {
+            requestAnimationFrame(animateCursor);
+          } else {
+            moving = false;
+          }
+        }
+
+        window.addEventListener('pointermove', (e) => {
+          tx = e.clientX;
+          ty = e.clientY;
+          if (!youCursor.classList.contains('show')) {
+            cx = tx;
+            cy = ty;
+            youCursor.classList.add('show');
+          }
+          if (!moving) {
+            moving = true;
+            requestAnimationFrame(animateCursor);
+          }
+        }, { passive: true });
+
+        document.addEventListener('pointerleave', () => {
+          youCursor.classList.remove('show');
+        });
+
+        document.addEventListener('pointerover', (e) => {
+          const interactive = e.target && e.target.closest && e.target.closest('a, button, [data-img]');
+          youCursor.classList.toggle('hot', Boolean(interactive));
+        });
+      }
+
+      // 2. CHAPTER DATA
+      const CHAPTERS = [
+        {
+          at: 0.0,
+          num: '01',
+          spec: 'Frame 01 — The Glossy Frame',
+          kicker: 'THE GLOSSY FRAME',
+          title: 'الشياكة تلفت عينك بس <span>الدماغ</span> تفتح محفظة زبونك',
+          desc: 'كل الناس بتصرف وقتها تلمّع البرواز وتنسى إن البرواز لوحده مش بيبيع اسكرول لتحت وشوف الكواليس',
+          chips: ['◆ Pattern Interrupt', '◆ Offer Clarity', '◆ Conversion First'],
+          dim: 'Mahmoud · Strategist · Cairo & Suez',
+          rtName: 'البرواز الفاضي',
+          rtSub: 'Seamless Weld · 8000ms',
+          bubble: 'البرواز الحلو من غير عرض واضح خسارة ميزانية',
+          cursorLeft: '14%',
+          cursorTop: '24%',
+          mobilePos: '72% center',
+          poster: 'assets/scroll_world/posters/poster_s1.jpg'
+        },
+        {
+          at: 0.22,
+          num: '02',
+          spec: 'Frame 02 — Business Diagnosis',
+          kicker: 'BUSINESS DIAGNOSIS',
+          title: 'قبل أول حرف بنفكك <span>المشكلة</span> على المكتب',
+          desc: 'مش كل مشكلة مبيعات حلها بوست جديد لازم نعرف الأول الخلل في العرض ولا الجمهور ولا Funnel',
+          chips: ['◆ Business Diagnosis', '◆ Funnel Audit', '◆ Full-Price Strategy'],
+          dim: 'Stage 02 / 05',
+          rtName: 'مكتب التشخيص',
+          rtSub: 'Seamless Weld · 8000ms',
+          bubble: 'مفيش كتابة قبل ما نحدد نقطة التسريب',
+          cursorLeft: '15%',
+          cursorTop: '20%',
+          mobilePos: '50% center',
+          poster: 'assets/scroll_world/posters/poster_s2.jpg'
+        },
+        {
+          at: 0.48,
+          num: '03',
+          spec: 'Frame 03 — Voice of Customer',
+          kicker: 'VOICE OF CUSTOMER',
+          title: 'الرسالة القوية بتتسرق من <span>لسان العميل</span> مش من دماغ الكاتب',
+          desc: 'بنربط كل اعتراض وخوف ودافع حقيقي بخيوط واضحة عشان العميل يحس إننا بنقرا أفكاره',
+          chips: ['◆ VoC Mining', '◆ Buyer Objections', '◆ Consumer Psychology'],
+          dim: 'Stage 03 / 05',
+          rtName: 'حائط كلام السوق',
+          rtSub: 'Seamless Weld · 8000ms',
+          bubble: 'العميل قالك هيشتري ليه بس إنت مسمعتوش',
+          cursorLeft: '54%',
+          cursorTop: '18%',
+          mobilePos: '32% center',
+          poster: 'assets/scroll_world/posters/poster_s3.jpg'
+        },
+        {
+          at: 0.72,
+          num: '04',
+          spec: 'Frame 04 — The Cold Weld',
+          kicker: 'THE COLD WELD',
+          title: 'لحام <span>السيكولوجية</span> مع العرض في رسالة واحدة تقفل البيعة',
+          desc: 'زي لحام المعادن بالظبط لو الوصلة بين احتياج العميل وقيمة منتجك مش محكمة الرسالة بتفك مع أول سكرول',
+          chips: ['◆ Slippery Slide', '◆ 6Ps Framework', '◆ Direct Response'],
+          dim: 'Stage 04 / 05',
+          rtName: 'شرارة اللحام',
+          rtSub: 'Seamless Weld · 8000ms',
+          bubble: 'اللحام النفسي الصح يقفل البيعة من غير ضغط',
+          cursorLeft: '14%',
+          cursorTop: '22%',
+          mobilePos: '50% center',
+          poster: 'assets/scroll_world/posters/poster_s4.jpg'
+        },
+        {
+          at: 0.90,
+          num: '05',
+          spec: 'Frame 05 — The Proof Wall',
+          kicker: 'THE PROOF WALL',
+          title: 'في الآخر الكلام الحلو بيتقاس <span>بالنتيجة</span> والرسايل',
+          desc: 'محتوى بيتقاس بمؤشرات حقيقية مش بس زحمة مشاهدات كمل لتحت عشان تشوف الأرقام والشهادات',
+          chips: ['◆ 218K Organic', '◆ 890+ Signups', '◆ Senior 93/105'],
+          dim: 'Stage 05 / 05',
+          rtName: 'حائط النتائج',
+          rtSub: 'Proof & Certificates',
+          bubble: 'الشغل الحقيقي بيتكلم بالأرقام مش بالوعود',
+          cursorLeft: '14%',
+          cursorTop: '18%',
+          mobilePos: '74% center',
+          poster: 'assets/scroll_world/posters/poster_s5.jpg'
+        }
+      ];
+
+      let duration = 31.88;
+      let videoReady = false;
+      let videoFailed = false;
+      let targetProgress = 0;
+      let currentProgress = 0;
+      let activeIdx = -1;
+      let autoCruising = false;
+
+      function markVideoReady() {
+        if (video.duration && isFinite(video.duration)) duration = video.duration;
+        videoReady = true;
+        stillFallback.classList.remove('visible');
+        const p = video.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            video.pause();
+            video.currentTime = Math.min(duration - 0.04, Math.max(0.01, currentProgress * (duration - 0.04)));
+          }).catch(() => {});
+        }
+      }
+
+      video.addEventListener('loadedmetadata', markVideoReady, { once: true });
+      video.addEventListener('error', () => {
+        videoFailed = true;
+        stillFallback.classList.add('visible');
+      });
+
+      // Auto-select ultra-light 4.6MB mobile film on phones vs 720p desktop film
+      const isMobile = window.innerWidth <= 768;
+      const filmLoader = document.getElementById('filmLoader');
+      const FILM_URL = isMobile
+        ? 'assets/scroll_world/mahmoud_scroll_film_mobile.mp4'
+        : 'assets/scroll_world/mahmoud_scroll_film.mp4';
+
+      fetch(FILM_URL)
+        .then(async (r) => {
+          if (!r.ok) throw new Error(r.status);
+          const total = parseInt(r.headers.get('content-length') || '0', 10);
+          if (!r.body || !total) return r.blob();
+          const reader = r.body.getReader();
+          const chunks = [];
+          let loaded = 0;
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.length;
+            if (filmLoader) filmLoader.style.width = Math.min(100, (loaded / total) * 100).toFixed(1) + '%';
+          }
+          return new Blob(chunks, { type: 'video/mp4' });
+        })
+        .then((blob) => {
+          if (filmLoader) {
+            filmLoader.style.width = '100%';
+            filmLoader.classList.add('done');
+          }
+          video.src = URL.createObjectURL(blob);
+          video.load();
+        })
+        .catch(() => {
+          if (filmLoader) filmLoader.classList.add('done');
+          video.src = FILM_URL;
+          video.load();
+        });
+
+      function getTargetProgress() {
+        const rect = scrollWorld.getBoundingClientRect();
+        const scrollable = scrollWorld.offsetHeight - window.innerHeight;
+        if (scrollable <= 0) return 0;
+        return Math.max(0, Math.min(1, -rect.top / scrollable));
+      }
+
+      function updateChapter(idx) {
+        if (idx === activeIdx) return;
+        activeIdx = idx;
+        const ch = CHAPTERS[idx];
+        frameSpecText.textContent = ch.spec;
+        sceneNum.textContent = ch.num;
+        sceneKicker.textContent = ch.kicker;
+        sceneTitle.innerHTML = ch.title;
+        sceneDesc.textContent = ch.desc;
+        sceneChips.innerHTML = ch.chips.map((c) => `<span class="comp-chip">${c}</span>`).join('');
+        stageDim.textContent = ch.dim;
+        rtName.textContent = ch.rtName;
+        rtSub.textContent = ch.rtSub;
+        mcBubble.textContent = ch.bubble;
+        mcursor.style.left = ch.cursorLeft;
+        mcursor.style.top = ch.cursorTop;
+        if (window.innerWidth <= 640 && ch.mobilePos) {
+          video.style.objectPosition = ch.mobilePos;
+          stillFallback.style.objectPosition = ch.mobilePos;
+        } else {
+          video.style.objectPosition = 'center center';
+          stillFallback.style.objectPosition = 'center center';
+        }
+        if (videoFailed) stillFallback.src = ch.poster;
+      }
+
+      function jumpToProgress(p) {
+        autoCruising = false;
+        updateCruiseUI();
+        const scrollable = scrollWorld.offsetHeight - window.innerHeight;
+        window.scrollTo({ top: scrollWorld.offsetTop + p * scrollable, behavior: 'smooth' });
+      }
+
+      railNodes.forEach((btn) => {
+        btn.addEventListener('click', () => jumpToProgress(parseFloat(btn.dataset.p || '0')));
+      });
+      document.querySelectorAll('[data-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => jumpToProgress(parseFloat(btn.dataset.jump || '0')));
+      });
+      document.getElementById('replayBtn').addEventListener('click', () => jumpToProgress(0));
+
+      function updateCruiseUI() {
+        autoCruiseBtn.classList.toggle('active', autoCruising);
+        cruiseLabel.textContent = autoCruising ? '⏸ إيقاف الفيلم' : '▶ شغّل الفيلم';
+      }
+
+      autoCruiseBtn.addEventListener('click', () => {
+        autoCruising = !autoCruising;
+        updateCruiseUI();
+      });
+
+      ['wheel', 'touchstart', 'keydown'].forEach((ev) => {
+        window.addEventListener(ev, () => {
+          if (autoCruising) { autoCruising = false; updateCruiseUI(); }
+        }, { passive: true });
+      });
+
+      // Studio Dark-Cinematic Soundtrack (Mixkit — Cyberpunk City) with Smooth Fade In/Out
+      const bgScore = document.getElementById('bgScore');
+      let audioOn = false, fadeRaf = null;
+
+      function fadeScoreTo(targetVol, onDone) {
+        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        function step() {
+          const diff = targetVol - bgScore.volume;
+          if (Math.abs(diff) < 0.015) {
+            bgScore.volume = targetVol;
+            if (onDone) onDone();
+            return;
+          }
+          bgScore.volume = Math.max(0, Math.min(1, bgScore.volume + diff * 0.14));
+          fadeRaf = requestAnimationFrame(step);
+        }
+        fadeRaf = requestAnimationFrame(step);
+      }
+
+      audioToggle.addEventListener('click', () => {
+        audioOn = !audioOn;
+        audioToggle.classList.toggle('active', audioOn);
+        audioToggle.setAttribute('aria-pressed', String(audioOn));
+        audioLabel.textContent = audioOn ? 'Score on' : 'Score off';
+        if (audioOn) {
+          bgScore.volume = 0;
+          bgScore.play().then(() => fadeScoreTo(0.45)).catch(() => {});
+        } else {
+          fadeScoreTo(0, () => bgScore.pause());
+        }
+      });
+
+      // Copy Lab Tabs
+      const labTabs = Array.from(document.querySelectorAll('[data-lab]'));
+      const labPanels = Array.from(document.querySelectorAll('.lab-panel'));
+      labTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          labTabs.forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          const id = 'lab-' + tab.dataset.lab;
+          labPanels.forEach((p) => p.classList.toggle('active', p.id === id));
+        });
+      });
+
+      // Certificates Filter Tabs
+      const filterTabs = Array.from(document.querySelectorAll('[data-filter]'));
+      const certCards = Array.from(document.querySelectorAll('.cert-card'));
+      filterTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          filterTabs.forEach((t) => t.classList.remove('active'));
+          tab.classList.add('active');
+          const f = tab.dataset.filter;
+          certCards.forEach((card) => {
+            card.classList.toggle('hidden', f !== 'all' && card.dataset.cat !== f);
+          });
+        });
+      });
+
+      // Lightbox Modal
+      const lb = document.getElementById('lightboxModal');
+      const lbImg = document.getElementById('lightboxImg');
+      const lbCap = document.getElementById('lightboxCaption');
+      document.querySelectorAll('[data-img]').forEach((el) => {
+        el.addEventListener('click', () => {
+          lbImg.src = el.dataset.img;
+          lbCap.textContent = el.dataset.caption || '';
+          lb.classList.add('open');
+        });
+      });
+      document.getElementById('lightboxClose').addEventListener('click', () => lb.classList.remove('open'));
+      lb.addEventListener('click', (e) => { if (e.target === lb) lb.classList.remove('open'); });
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') lb.classList.remove('open'); });
+
+      // Zero-drop All-Intra 24fps Scrub Engine (no fastSeek snapping, chained on seeked)
+      let lastQuantized = -1;
+      let pendingSeek = null;
+
+      function seekToFrame(quantizedTime) {
+        if (Math.abs(quantizedTime - lastQuantized) < 0.001) return;
+        if (video.seeking) {
+          pendingSeek = quantizedTime;
+          return;
+        }
+        lastQuantized = quantizedTime;
+        pendingSeek = null;
+        video.currentTime = quantizedTime;
+      }
+
+      video.addEventListener('seeked', () => {
+        if (pendingSeek !== null && Math.abs(pendingSeek - lastQuantized) >= 0.001) {
+          const next = pendingSeek;
+          pendingSeek = null;
+          lastQuantized = next;
+          video.currentTime = next;
+        }
+      });
+
+      // Main 60fps Momentum & Scrubbing Loop
+      function tick() {
+        if (autoCruising) {
+          const scrollable = scrollWorld.offsetHeight - window.innerHeight;
+          if (window.scrollY < scrollWorld.offsetTop + scrollable - 2) {
+            window.scrollBy(0, Math.max(1.8, scrollable / 960));
+          } else {
+            autoCruising = false;
+            updateCruiseUI();
+          }
+        }
+
+        targetProgress = getTargetProgress();
+        const delta = targetProgress - currentProgress;
+        currentProgress += delta * (isMobile ? 0.16 : 0.11);
+        if (Math.abs(delta) < 0.00012) currentProgress = targetProgress;
+
+        const pct = (currentProgress * 100).toFixed(2) + '%';
+        railFill.style.transform = `scaleY(${currentProgress.toFixed(4)})`;
+        railHead.style.top = pct;
+        railTooltip.style.top = pct;
+
+        railNodes.forEach((n) => {
+          n.classList.toggle('passed', currentProgress >= parseFloat(n.dataset.p || '0') - 0.02);
+        });
+
+        const t = Math.min(duration - 0.04, Math.max(0.01, currentProgress * (duration - 0.04)));
+        bottomMeta.textContent = currentProgress < 0.02
+          ? `SCROLL TO WELD · 00.00s / ${duration.toFixed(2)}s`
+          : `SEAM ${t.toFixed(2).padStart(5, '0')}s / ${duration.toFixed(2)}s`;
+
+        if (!videoFailed && videoReady) {
+          // Quantize to exact 24fps film frames so decoder never re-decodes duplicate timestamps
+          const qTime = Math.min(duration - 0.04, Math.max(0, Math.round(t * 24) / 24));
+          seekToFrame(qTime);
+        }
+
+        // Keep subtle volume swell while scrolling when Score is active
+        if (audioOn && !bgScore.paused) {
+          const boost = Math.min(0.18, Math.abs(delta) * 2.4);
+          bgScore.volume = Math.min(0.65, 0.44 + boost);
+        }
+
+        let idx = 0;
+        for (let i = 0; i < CHAPTERS.length; i++) {
+          if (currentProgress >= CHAPTERS[i].at) idx = i;
+        }
+        updateChapter(idx);
+        requestAnimationFrame(tick);
+      }
+
+      updateChapter(0);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
