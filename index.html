@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -104,7 +104,7 @@
       --purple: #a78bfa;
       --text: #F7F8F8;
       --muted: #A1A7B3;
-      --dim: #6B7280;
+      --dim: #94A0B2;
       --font-display: 'Alexandria', sans-serif;
       --font-body: 'Cairo', sans-serif;
       --font-en: 'Space Grotesk', sans-serif;
@@ -129,6 +129,23 @@
       color: var(--text);
       overflow-x: hidden;
       line-height: 1.7;
+    }
+
+    /* UI/UX Pro Max v2.15.0 Accessibility & Motion Safety */
+    :is(a, button, [tabindex="0"], [data-img]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      #youCursor { display: none !important; }
     }
 
     /* REAL 1:1 MULTIPLAYER MOUSE-TRACKING CURSOR (follows native OS pointer) */
@@ -240,7 +257,10 @@
       text-decoration: none;
       font-size: 13px;
       font-weight: 600;
-      padding: 6px 11px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 11px;
       border-radius: 7px;
       transition: background 0.18s ease, color 0.18s ease;
     }
@@ -981,7 +1001,10 @@
     }
 
     .brand-chip {
-      padding: 9px 16px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      padding: 0 18px;
       border-radius: 999px;
       background: var(--panel-2);
       border: 1px solid var(--line-strong);
@@ -1247,16 +1270,18 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      margin-top: 8px;
-      padding: 6px 12px;
+      margin-top: 10px;
+      min-height: 44px;
+      padding: 0 14px;
       border-radius: 8px;
       background: var(--accent-soft);
       border: 1px solid rgba(255, 106, 0, 0.4);
       color: #ffb178;
       font-family: var(--font-body);
-      font-size: 12.5px;
+      font-size: 13px;
       font-weight: 700;
       text-decoration: none;
+      cursor: pointer;
       width: fit-content;
     }
 
@@ -1704,7 +1729,7 @@
   <main id="top">
     <section class="scroll-world" id="scrollWorld">
       <div id="stage">
-        <video id="scrollFilm" poster="assets/scroll_world/posters/poster_s1.jpg" muted playsinline preload="auto"></video>
+        <video id="scrollFilm" poster="assets/scroll_world/posters/poster_s1.jpg" muted playsinline preload="metadata"></video>
         <img id="stillFallback" class="still-fallback" src="assets/scroll_world/posters/poster_s1.jpg" alt="مشهد من رحلة محمود متولي — Creative Strategist &amp; Conversion Copywriter" fetchpriority="high" />
         <div class="stage-vignette" aria-hidden="true"></div>
 
@@ -1737,11 +1762,11 @@
             <span class="rt-name" id="rtName">البرواز الفاضي</span>
             <span class="rt-sub" id="rtSub">Seamless Weld · 8000ms</span>
           </div>
-          <button class="rail-node passed" style="top: 0%" data-p="0.00" aria-label="البرواز"><span class="rn-lbl">01 البرواز</span></button>
-          <button class="rail-node" style="top: 24%" data-p="0.25" aria-label="التشخيص"><span class="rn-lbl">02 التشخيص</span></button>
-          <button class="rail-node" style="top: 48%" data-p="0.50" aria-label="كلام السوق"><span class="rn-lbl">03 كلام السوق</span></button>
-          <button class="rail-node" style="top: 72%" data-p="0.75" aria-label="اللحام"><span class="rn-lbl">04 اللحام</span></button>
-          <button class="rail-node" style="top: 90%" data-p="0.96" aria-label="النتيجة"><span class="rn-lbl">05 النتيجة</span></button>
+          <button type="button" class="rail-node passed" style="top: 0%" data-p="0.00" aria-label="البرواز"><span class="rn-lbl">01 البرواز</span></button>
+          <button type="button" class="rail-node" style="top: 24%" data-p="0.25" aria-label="التشخيص"><span class="rn-lbl">02 التشخيص</span></button>
+          <button type="button" class="rail-node" style="top: 48%" data-p="0.50" aria-label="كلام السوق"><span class="rn-lbl">03 كلام السوق</span></button>
+          <button type="button" class="rail-node" style="top: 72%" data-p="0.75" aria-label="اللحام"><span class="rn-lbl">04 اللحام</span></button>
+          <button type="button" class="rail-node" style="top: 90%" data-p="0.96" aria-label="النتيجة"><span class="rn-lbl">05 النتيجة</span></button>
           <a class="rail-node rail-node-end" style="top: 100%" href="#contact" aria-label="وظّف محمود"><span class="rn-lbl">وظّف محمود</span></a>
         </nav>
 
@@ -1808,7 +1833,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>01 · Frame Mukrama</span><span>مشروع مسابقة OnTrack · 2026</span></div>
               <div class="work-media" data-img="assets/work_samples/mukrama_carousel2.jpg" data-caption="مُكرمة — عينة كاروسيل من مشروع مسابقة OnTrack 2026">
-                <img src="assets/work_samples/mukrama_carousel2.jpg" alt="مشروع مُكرمة" loading="lazy" />
+                <img src="assets/work_samples/mukrama_carousel2.jpg" alt="مشروع مُكرمة" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -1823,7 +1848,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>02 · Frame EnglishBloom</span><span>تعليم لغات · السعودية والخليج</span></div>
               <div class="work-media" data-img="assets/work_samples/post_english_bloom_reel.jpg" data-caption="English Bloom — عينة كوبي وريلز من التردد للكلام">
-                <img src="assets/work_samples/post_english_bloom_reel.jpg" alt="أكاديمية English Bloom" loading="lazy" />
+                <img src="assets/work_samples/post_english_bloom_reel.jpg" alt="أكاديمية English Bloom" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -1838,7 +1863,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>03 · Frame QatmaFino</span><span>مطاعم · أكتوبر ونوفمبر 2026</span></div>
               <div class="work-media" data-img="assets/work_samples/qatma_fino_campaign_plan_preview.jpg" data-caption="قطمة فينو — صفحة من ملف البحث وخطة المحتوى">
-                <img src="assets/work_samples/qatma_fino_campaign_plan_preview.jpg" alt="خطة قطمة فينو" loading="lazy" />
+                <img src="assets/work_samples/qatma_fino_campaign_plan_preview.jpg" alt="خطة قطمة فينو" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -1854,7 +1879,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>04 · Frame AjyalAcademy</span><span>تعليم أونلاين · الخليج ومصر</span></div>
               <div class="work-media" data-img="assets/work_samples/post_ajyal_free_trial_conversion.jpg" data-caption="أكاديمية أجيال — إعلان الحصة التجريبية لكسر حيرة ولي الأمر">
-                <img src="assets/work_samples/post_ajyal_free_trial_conversion.jpg" alt="أكاديمية أجيال" loading="lazy" />
+                <img src="assets/work_samples/post_ajyal_free_trial_conversion.jpg" alt="أكاديمية أجيال" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -1869,7 +1894,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>05 · Frame RageMena</span><span>Meta Business Suite · 30 Days · 0 Ads</span></div>
               <div class="work-media" data-img="assets/work_samples/rage_mena_meta_insights.png" data-caption="Rage Mena — إحصائيات Meta Business Suite الحقيقية (18 نوفمبر – 17 ديسمبر 2026)">
-                <img src="assets/work_samples/rage_mena_meta_insights.png" alt="إحصائيات Rage Mena على Meta Business Suite" loading="lazy" />
+                <img src="assets/work_samples/rage_mena_meta_insights.png" alt="إحصائيات Rage Mena على Meta Business Suite" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -1884,7 +1909,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>06 · Frame Eleven11</span><span>أزياء وتجارة إلكترونية · مصر</span></div>
               <div class="work-media" data-img="assets/work_samples/eleven11_winter_campaign.jpg" data-caption="براند Eleven 11 — إعلان حملة الشتاء الأصلي">
-                <img src="assets/work_samples/eleven11_winter_campaign.jpg" alt="حملة Eleven 11" loading="lazy" />
+                <img src="assets/work_samples/eleven11_winter_campaign.jpg" alt="حملة Eleven 11" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -1899,7 +1924,7 @@
             <article class="work-item">
               <div class="work-frame-head"><span>07 · Frame ShishBeef</span><span>Copywriting &amp; Creative Strategy · مطاعم</span></div>
               <div class="work-media" data-img="assets/work_samples/shish_beef_insights.jpg" data-caption="شيش بيف — نتائج Facebook Insights خلال 30 يوم: 1.5M مشاهدة و 2.4K رسالة و 4.5K متابع و 9K تفاعل">
-                <img src="assets/work_samples/shish_beef_insights.jpg" alt="نتائج شيش بيف على فيسبوك — 1.5 مليون مشاهدة و 2.4 ألف رسالة" loading="lazy" />
+                <img src="assets/work_samples/shish_beef_insights.jpg" alt="نتائج شيش بيف على فيسبوك — 1.5 مليون مشاهدة و 2.4 ألف رسالة" loading="lazy" decoding="async" />
               </div>
               <div class="work-foot">
                 <div>
@@ -2030,7 +2055,7 @@
 
           <div class="certs-grid" id="certsGrid">
             <article class="cert-card" data-cat="cert" data-img="assets/social_proof/ontrack_creative_writer_certificate.jpg" data-caption="شهادة إتمام OnTrack · Creative Writer — 18 ساعة مع أ مروة نصر">
-              <img class="cert-thumb" src="assets/social_proof/ontrack_creative_writer_certificate.jpg" alt="شهادة OnTrack Creative Writer" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/ontrack_creative_writer_certificate.jpg" alt="شهادة OnTrack Creative Writer" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">CERTIFICATE · ONTRACK CREATIVE WRITER</span>
                 <h3 class="cert-title">شهادة إتمام OnTrack · Creative Writer</h3>
@@ -2039,7 +2064,7 @@
             </article>
 
             <article class="cert-card" data-cat="cert" data-img="assets/social_proof/ontrack_content_101_certificate.jpg" data-caption="شهادة إتمام OnTrack · Content 101 — 18 ساعة مع أ مروة نصر">
-              <img class="cert-thumb" src="assets/social_proof/ontrack_content_101_certificate.jpg" alt="شهادة OnTrack Content 101" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/ontrack_content_101_certificate.jpg" alt="شهادة OnTrack Content 101" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">CERTIFICATE · ONTRACK CONTENT 101</span>
                 <h3 class="cert-title">شهادة إتمام OnTrack · Content 101</h3>
@@ -2048,7 +2073,7 @@
             </article>
 
             <article class="cert-card" data-cat="cert" data-img="assets/social_proof/yalla_marketing_workshop_certificate.jpg" data-caption="شهادة إتمام Yalla Start Academy — ورشة Yalla Marketing سبتمبر 2026">
-              <img class="cert-thumb" src="assets/social_proof/yalla_marketing_workshop_certificate.jpg" alt="شهادة Yalla Marketing" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/yalla_marketing_workshop_certificate.jpg" alt="شهادة Yalla Marketing" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">WORKSHOP · YALLA START ACADEMY</span>
                 <h3 class="cert-title">شهادة إتمام Yalla Marketing</h3>
@@ -2057,7 +2082,7 @@
             </article>
 
             <article class="cert-card" data-cat="cert" data-img="assets/social_proof/yanfaa_content_writing_certificate.jpg" data-caption="شهادة مشاركة منصة ينفع — محاضرة كتابة المحتوى التسويقي للسوشيال ميديا">
-              <img class="cert-thumb" src="assets/social_proof/yanfaa_content_writing_certificate.jpg" alt="شهادة منصة ينفع" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/yanfaa_content_writing_certificate.jpg" alt="شهادة منصة ينفع" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">ATTENDANCE · YANFAA</span>
                 <h3 class="cert-title">شهادة مشاركة منصة ينفع</h3>
@@ -2066,7 +2091,7 @@
             </article>
 
             <article class="cert-card" data-cat="cert" data-img="assets/social_proof/ontrack_first_place_winner.jpg" data-caption="المركز الأول — الجولة الأولى من مسابقة OnTrack">
-              <img class="cert-thumb" src="assets/social_proof/ontrack_first_place_winner.jpg" alt="المركز الأول مسابقة OnTrack" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/ontrack_first_place_winner.jpg" alt="المركز الأول مسابقة OnTrack" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">1ST PLACE · ONTRACK COMPETITION</span>
                 <h3 class="cert-title">المركز الأول في مسابقة OnTrack</h3>
@@ -2075,7 +2100,7 @@
             </article>
 
             <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/hozaifa_elkholy_senior_assessment.jpg" data-caption="اختبار تحديد مستوى أكاديمية حذيفة الخولي — 93 من 105">
-              <img class="cert-thumb" src="assets/social_proof/hozaifa_elkholy_senior_assessment.jpg" alt="اختبار حذيفة الخولي" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/hozaifa_elkholy_senior_assessment.jpg" alt="اختبار حذيفة الخولي" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">LEVEL ASSESSMENT · 93 / 105</span>
                 <h3 class="cert-title">اختبار تحديد مستوى حذيفة الخولي</h3>
@@ -2084,7 +2109,7 @@
             </article>
 
             <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/mentor_feedback_marwa_nasr_grades_private.jpg" data-caption="تقييمات المدربين — درجات وتعليقات على تاسكات تدريبية">
-              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_marwa_nasr_grades_private.jpg" alt="درجات أ مروة نصر" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_marwa_nasr_grades_private.jpg" alt="درجات أ مروة نصر" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">TASK GRADES · MARWA NASR</span>
                 <h3 class="cert-title">تقييمات المدربة مروة نصر</h3>
@@ -2093,7 +2118,7 @@
             </article>
 
             <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/mentor_feedback_marwa_nasr_task3_private.jpg" data-caption="مراجعة المدربة مروة نصر لتاسك كورس سابق">
-              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_marwa_nasr_task3_private.jpg" alt="مراجعة تاسك 3 مروة نصر" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_marwa_nasr_task3_private.jpg" alt="مراجعة تاسك 3 مروة نصر" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">TASK REVIEW · MARWA NASR</span>
                 <h3 class="cert-title">مراجعة تاسك — مدربة مروة نصر</h3>
@@ -2102,7 +2127,7 @@
             </article>
 
             <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/mentor_feedback_mr_hazo_perfect_score_private.jpg" data-caption="رد المدرب مستر حازو على تاسك التسويق والبيع">
-              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_mr_hazo_perfect_score_private.jpg" alt="رد مستر حازو" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/mentor_feedback_mr_hazo_perfect_score_private.jpg" alt="رد مستر حازو" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">MENTOR REVIEW · MR. HAZO</span>
                 <h3 class="cert-title">رد المدرب مستر حازو</h3>
@@ -2111,7 +2136,7 @@
             </article>
 
             <article class="cert-card" data-cat="mentor" data-img="assets/social_proof/ontrack_winning_answer_mahmoud_metwally.jpg" data-caption="الإجابة الفائزة بالمركز الأول في مسابقة OnTrack">
-              <img class="cert-thumb" src="assets/social_proof/ontrack_winning_answer_mahmoud_metwally.jpg" alt="الإجابة الفائزة" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/ontrack_winning_answer_mahmoud_metwally.jpg" alt="الإجابة الفائزة" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">WINNING ENTRY · ONTRACK</span>
                 <h3 class="cert-title">توثيق الإجابة الفائزة</h3>
@@ -2120,7 +2145,7 @@
             </article>
 
             <article class="cert-card" data-cat="client" data-img="assets/social_proof/client_feedback_english_bloom_private.jpg" data-caption="رسالة عميل English Bloom بعد تسليم خطة الاستراتيجية">
-              <img class="cert-thumb" src="assets/social_proof/client_feedback_english_bloom_private.jpg" alt="رسالة عميل English Bloom" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/client_feedback_english_bloom_private.jpg" alt="رسالة عميل English Bloom" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">AFTER DELIVERY · ENGLISH BLOOM</span>
                 <h3 class="cert-title">عميل English Bloom</h3>
@@ -2129,7 +2154,7 @@
             </article>
 
             <article class="cert-card" data-cat="client" data-img="assets/social_proof/client_feedback_ajyal_academy_private.jpg" data-caption="رسالة عميل أكاديمية أجيال بعد تسليم خطة المحتوى">
-              <img class="cert-thumb" src="assets/social_proof/client_feedback_ajyal_academy_private.jpg" alt="رسالة عميل أجيال" loading="lazy" />
+              <img class="cert-thumb" src="assets/social_proof/client_feedback_ajyal_academy_private.jpg" alt="رسالة عميل أجيال" loading="lazy" decoding="async" />
               <div class="cert-body">
                 <span class="cert-tag">AFTER DELIVERY · AJYAL ACADEMY</span>
                 <h3 class="cert-title">عميل أكاديمية أجيال</h3>
@@ -2194,11 +2219,11 @@
             <div class="panel-box">
               <span class="panel-label">WORKFLOW — اضغط للرجوع للمشهد في الفيلم</span>
               <ul class="process-list">
-                <li><button class="process-btn" data-jump="0.00"><span>01 البرواز الفاضي — كسر الضوضاء</span><span class="process-num">SCENE 01 ↗</span></button></li>
-                <li><button class="process-btn" data-jump="0.25"><span>02 التشخيص — فك العرض والـ Funnel</span><span class="process-num">SCENE 02 ↗</span></button></li>
-                <li><button class="process-btn" data-jump="0.50"><span>03 كلام السوق — VoC والاعتراضات</span><span class="process-num">SCENE 03 ↗</span></button></li>
-                <li><button class="process-btn" data-jump="0.75"><span>04 اللحام — Slippery Slide &amp; 6Ps</span><span class="process-num">SCENE 04 ↗</span></button></li>
-                <li><button class="process-btn" data-jump="0.96"><span>05 النتيجة — قياس الرسايل والمبيعات</span><span class="process-num">SCENE 05 ↗</span></button></li>
+                <li><button type="button" class="process-btn" data-jump="0.00"><span>01 البرواز الفاضي — كسر الضوضاء</span><span class="process-num">SCENE 01 ↗</span></button></li>
+                <li><button type="button" class="process-btn" data-jump="0.25"><span>02 التشخيص — فك العرض والـ Funnel</span><span class="process-num">SCENE 02 ↗</span></button></li>
+                <li><button type="button" class="process-btn" data-jump="0.50"><span>03 كلام السوق — VoC والاعتراضات</span><span class="process-num">SCENE 03 ↗</span></button></li>
+                <li><button type="button" class="process-btn" data-jump="0.75"><span>04 اللحام — Slippery Slide &amp; 6Ps</span><span class="process-num">SCENE 04 ↗</span></button></li>
+                <li><button type="button" class="process-btn" data-jump="0.96"><span>05 النتيجة — قياس الرسايل والمبيعات</span><span class="process-num">SCENE 05 ↗</span></button></li>
               </ul>
             </div>
 
@@ -2617,15 +2642,26 @@
         });
       });
 
-      // Lightbox Modal
+      // Lightbox Modal (mouse + keyboard accessible)
       const lb = document.getElementById('lightboxModal');
       const lbImg = document.getElementById('lightboxImg');
       const lbCap = document.getElementById('lightboxCaption');
+      const openLightbox = (el) => {
+        lbImg.src = el.dataset.img;
+        lbCap.textContent = el.dataset.caption || '';
+        lb.classList.add('open');
+      };
       document.querySelectorAll('[data-img]').forEach((el) => {
-        el.addEventListener('click', () => {
-          lbImg.src = el.dataset.img;
-          lbCap.textContent = el.dataset.caption || '';
-          lb.classList.add('open');
+        if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
+          el.setAttribute('tabindex', '0');
+          el.setAttribute('role', 'button');
+        }
+        el.addEventListener('click', () => openLightbox(el));
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openLightbox(el);
+          }
         });
       });
       document.getElementById('lightboxClose').addEventListener('click', () => lb.classList.remove('open'));
