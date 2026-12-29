@@ -20,6 +20,8 @@ import {
 
 import {
   MAHMOUD_PROFILE,
+  MAHMOUD_THINKING_OS,
+  MY_FOLLOWING_AND_INTERESTS,
   PRELOADED_CLIENTS,
   COPY_DNA_CHECKLIST,
   WORKSHOP_CHEATSHEET,
@@ -62,6 +64,7 @@ import {
   buildRadarSignalPrompt,
   buildRadarDigestMarkdown,
   buildSuperHodaPrompt,
+  buildPersonalBrandPostAndDesignPrompt,
   buildNotionCSV,
   downloadTextFile,
   copyTextToClipboard,
@@ -252,6 +255,19 @@ const dom = {
 
   // Brain Identity
   mahmoudProfileCard: document.getElementById('mahmoud-profile-card'),
+  mahmoudThinkingCard: document.getElementById('mahmoud-thinking-card'),
+  mahmoudInterestsList: document.getElementById('mahmoud-interests-list'),
+  mahmoudFollowingList: document.getElementById('mahmoud-following-list'),
+  formAddFollowing: document.getElementById('form-add-following'),
+  inputFollowingName: document.getElementById('input-following-name'),
+  inputFollowingType: document.getElementById('input-following-type'),
+  inputFollowingUrl: document.getElementById('input-following-url'),
+  inputFollowingWhy: document.getElementById('input-following-why'),
+  factorySeries: document.getElementById('factory-series'),
+  factoryPlatform: document.getElementById('factory-platform'),
+  factoryRadarSignal: document.getElementById('factory-radar-signal'),
+  factoryTopic: document.getElementById('factory-topic'),
+  btnCopyBrandFactory: document.getElementById('btn-copy-brand-factory'),
   mahmoudLinksGrid: document.getElementById('mahmoud-links-grid'),
   verifiedProofList: document.getElementById('verified-proof-list'),
   workshopCheatsheetWrap: document.getElementById('workshop-cheatsheet-wrap'),
@@ -992,6 +1008,7 @@ async function refreshWorkspaceData() {
   renderRadarChannelChips();
   renderRadarLaunchers();
   renderRadarSignalsList();
+  syncBrandFactoryRadarOptions();
   renderClientMasterBrief();
   renderCompetitorsView();
   renderExportPreview();
@@ -2206,6 +2223,139 @@ function renderMahmoudIdentityVault() {
         ${platformsHtml}
       </div>
     `;
+  }
+
+  renderThinkingAndFollowing();
+}
+
+const STORAGE_CUSTOM_FOLLOWING_KEY = 'mastara_custom_following_v1';
+const STORAGE_CUSTOM_INTERESTS_KEY = 'mastara_custom_interests_v1';
+
+function loadCustomFollowing() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_FOLLOWING_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomFollowing(list) {
+  try {
+    localStorage.setItem(STORAGE_CUSTOM_FOLLOWING_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadCustomInterests() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_INTERESTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomInterests(list) {
+  try {
+    localStorage.setItem(STORAGE_CUSTOM_INTERESTS_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function syncBrandFactoryRadarOptions() {
+  if (!dom.factoryRadarSignal) return;
+  const prev = dom.factoryRadarSignal.value;
+  const opts = ['<option value="">بدون إشارة — هكتب الفكرة بنفسي</option>'];
+  for (const sig of state.allRadarSignals || []) {
+    opts.push(
+      `<option value="${escapeHtml(sig.id)}">${escapeHtml(sig.title || 'إشارة بدون عنوان')}</option>`
+    );
+  }
+  dom.factoryRadarSignal.innerHTML = opts.join('');
+  if (prev && (state.allRadarSignals || []).some((s) => s.id === prev)) {
+    dom.factoryRadarSignal.value = prev;
+  }
+}
+
+function renderThinkingAndFollowing() {
+  if (dom.mahmoudThinkingCard) {
+    const pillarsHtml = (MAHMOUD_THINKING_OS.mindsetPillars || [])
+      .map(
+        (p) => `
+        <div class="thinking-pillar">
+          <div class="thinking-pillar-title">${escapeHtml(p.titleAr)}</div>
+          <div class="thinking-pillar-desc">${escapeHtml(p.detailAr)}</div>
+        </div>`
+      )
+      .join('');
+
+    const antiHtml = (MAHMOUD_THINKING_OS.antiPatterns || [])
+      .map((item) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(item)}</span></li>`)
+      .join('');
+
+    dom.mahmoudThinkingCard.innerHTML = `
+      <div class="section-card-head">
+        <h3 class="card-title">${escapeHtml(MAHMOUD_THINKING_OS.headlineAr)}</h3>
+        <span class="status-pill" dir="ltr">Thinking OS</span>
+      </div>
+      <div class="following-list">${pillarsHtml}</div>
+      <details class="collapsible-panel">
+        <summary class="collapsible-summary">أعداء الفكرة ومواصفات Design Brief البراند</summary>
+        <div class="collapsible-body">
+          <ul class="watch-list">${antiHtml}</ul>
+          <div class="hint-box"><strong>Design Brief:</strong> ${escapeHtml(MAHMOUD_THINKING_OS.designBriefSpec.ratio)} · ${escapeHtml(MAHMOUD_THINKING_OS.designBriefSpec.palette)} · ${escapeHtml(MAHMOUD_THINKING_OS.designBriefSpec.engineRule)}</div>
+        </div>
+      </details>
+    `;
+  }
+
+  if (dom.mahmoudInterestsList) {
+    const allInterests = [
+      ...(MY_FOLLOWING_AND_INTERESTS.defaultInterests || []),
+      ...loadCustomInterests(),
+    ];
+    dom.mahmoudInterestsList.innerHTML = allInterests
+      .map((item) => `<span class="interest-pill">${escapeHtml(item)}</span>`)
+      .join('');
+  }
+
+  if (dom.mahmoudFollowingList) {
+    const customList = loadCustomFollowing();
+    const combined = [
+      ...(MY_FOLLOWING_AND_INTERESTS.defaultFollowing || []).map((x) => ({ ...x, isCustom: false })),
+      ...customList.map((x) => ({ ...x, isCustom: true })),
+    ];
+
+    dom.mahmoudFollowingList.innerHTML = combined
+      .map((item) => {
+        const safeUrl = sanitizeUrl(item.url);
+        return `
+        <div class="following-item">
+          <div class="following-item-head">
+            <span class="following-item-name">${escapeHtml(item.nameAr)}</span>
+            <span class="platform-tag">${escapeHtml(item.category || item.platform || 'متابعة')}</span>
+          </div>
+          ${item.whyFollowAr ? `<p class="following-item-why">${escapeHtml(item.whyFollowAr)}</p>` : ''}
+          <div class="following-item-actions">
+            ${
+              safeUrl
+                ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">فتح المصدر</a>`
+                : ''
+            }
+            ${
+              item.isCustom
+                ? `<button type="button" class="btn btn-secondary btn-sm" data-action="remove-following" data-id="${escapeHtml(item.id)}">حذف</button>`
+                : ''
+            }
+          </div>
+        </div>`;
+      })
+      .join('');
   }
 }
 
@@ -4060,6 +4210,79 @@ function bindEvents() {
       await handleAddScreenshotFiles(imageFiles);
       showToast('تم إرفاق الصورة من الحافظة', 'success');
     }
+  });
+
+  // Brand Factory + Custom Following & Interests
+  dom.btnCopyBrandFactory?.addEventListener('click', async () => {
+    const seriesId = dom.factorySeries?.value || 'warshat_ellaham';
+    const platformMode = dom.factoryPlatform?.value || 'all_4';
+    const topic = dom.factoryTopic?.value || '';
+    const sigId = dom.factoryRadarSignal?.value || '';
+    const radarSignal = sigId
+      ? (state.allRadarSignals || []).find((s) => s.id === sigId) || null
+      : null;
+
+    const promptText = buildPersonalBrandPostAndDesignPrompt({
+      seriesId,
+      platformMode,
+      topic,
+      radarSignal,
+      customFollowing: loadCustomFollowing(),
+      customInterests: loadCustomInterests(),
+    });
+    const ok = await copyTextToClipboard(promptText);
+    showToast(
+      ok
+        ? 'تم نسخ برومبت البوست + Design Brief — الصقه في Gemini / Hoda OS فوراً'
+        : 'تعذر النسخ التلقائي — حاول مرة أخرى',
+      ok ? 'success' : 'error'
+    );
+  });
+
+  dom.formAddFollowing?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const nameAr = (dom.inputFollowingName?.value || '').trim();
+    const itemType = dom.inputFollowingType?.value || 'person';
+    const url = (dom.inputFollowingUrl?.value || '').trim();
+    const whyFollowAr = (dom.inputFollowingWhy?.value || '').trim();
+    if (!nameAr) {
+      showToast('اكتب الاسم أو الاهتمام أولاً', 'error');
+      return;
+    }
+
+    if (itemType === 'interest') {
+      const list = loadCustomInterests();
+      if (!list.includes(nameAr)) {
+        list.push(nameAr);
+        saveCustomInterests(list);
+      }
+      showToast(`تمت إضافة الاهتمام: ${nameAr}`, 'success');
+    } else {
+      const list = loadCustomFollowing();
+      list.unshift({
+        id: generateId('fol'),
+        nameAr,
+        platform: 'متابعة خاصة',
+        category: 'متابعاتي',
+        url,
+        whyFollowAr,
+      });
+      saveCustomFollowing(list);
+      showToast(`تمت إضافة ${nameAr} لقائمة متابعاتك`, 'success');
+    }
+
+    dom.formAddFollowing.reset();
+    renderThinkingAndFollowing();
+  });
+
+  dom.mahmoudFollowingList?.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-action="remove-following"]');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const next = loadCustomFollowing().filter((x) => x.id !== id);
+    saveCustomFollowing(next);
+    renderThinkingAndFollowing();
+    showToast('تم الحذف من قائمتك', 'info');
   });
 
   // Lightbox controls

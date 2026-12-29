@@ -1117,7 +1117,131 @@ export const MOBILE_WORKFLOW_GUIDE = {
 };
 
 /* ==========================================================================
-   8. LIGHTWEIGHT LOOKUP HELPERS (CONVENIENCE FOR db.js / export.js / app.js)
+   8. PERSONAL BRAND THINKING OS, FOLLOWING & INTERESTS (MOBILE BRAND FACTORY)
+   ========================================================================== */
+
+export const MAHMOUD_THINKING_OS = {
+  headlineAr: 'طريقة تفكير محمود متولي (Thinking OS)',
+  mindsetPillars: [
+    {
+      titleAr: 'تفكير الورشة واللحام — الهيكل قبل الدهان',
+      detailAr: 'قبل أي جملة حلوة أو تصميم شيك بنفحص العطل الحقيقي تحت البرواز في العرض والتموضع وتجربة الشراء.',
+    },
+    {
+      titleAr: 'الزاوية هي الميزة التنافسية (The Angle as Central Moat)',
+      detailAr: 'أي حد يقدر يكتب جملة مرتبة؛ الاستراتيجي هو اللي يمسك الزاوية غير المتوقعة من واقع السوق.',
+    },
+    {
+      titleAr: 'تصميم القيمة بـ 6Ps + الزحليقة السلسة + Curiosity Gap',
+      detailAr: 'كل بوست لازم يعدّي على Purpose وPerson وPoint وValue Design قبل ما نفتح أول سطر يشد العين لـ See more.',
+    },
+    {
+      titleAr: 'اختبار جزمة المشتري (Buyer-Shoes) وجدار الحقائق',
+      detailAr: 'مراجعة كل كلمة بعين زبون مصري شكاك ماسك فلوسه — وصفر وعود أو أرقام غير موثقة.',
+    },
+    {
+      titleAr: 'ذكاء اللهجة المصرية (KNOW-0107 × إيقاع الصانع العفوي)',
+      detailAr: 'كتابة إنسانية طبيعية تخلي القارئ ينسى إنه بيقرأ Copy أصلاً ويحس إن الكلام جاي على مقاسه.',
+    },
+  ],
+  antiPatterns: [
+    'حشو كلام وكليشيهات AI Slop اللي شبه بعضها',
+    'بوستات «أعلى جودة وأقل سعر وتصميم شيك» بدون دليل',
+    'استخدام الخصم كعكاز يداري عرض ضعيف أو تموضع ضايع',
+    'تسليم PDF من 18 صفحة شكله يخض والعميل مبيبيعش بيه جنيه',
+    'تقليد أسلوب وإيموجيز مسوّقين تانيين على حساب شخصيتك',
+  ],
+  targetAudience: [
+    {
+      segmentAr: 'أصحاب البيزنس والمؤسسين (Founders / CMOs / SMBs — مصر والسعودية والإمارات)',
+      needAr: 'عايزين تشخيص صريح لمشكلة المبيعات وعرض يفتح محفظة الزبون مش مجرد بوستات حلوة.',
+    },
+    {
+      segmentAr: 'صنّاع المحتوى وكتاب الإعلانات (Copywriters & Content Marketers)',
+      needAr: 'عايزين ينقلوا من تنفيذ طلبات العميل لتفكير استراتيجي يرفع سعرهم ومكانتهم.',
+    },
+  ],
+  designBriefSpec: {
+    ratio: '4:5 Portrait (1080x1350px) — ينزل Static أو Carousel PDF على لينكدإن وPNG على إنستجرام',
+    palette: 'Canvas #0A0A0A · Surface #111317 · Fire-Orange Highlight #FF6A00 · White #F7F8F8 · Muted #94A0B2',
+    typography: 'AA-MAJARA / Alexandria للعناوين · Cairo للمتن · JetBrains Mono للأرقام (صفر letter-spacing سالب على العربي)',
+    signatureLayout: 'أعلى اليمين: كواليس الكوبي رايتنج والمبيعات (أو اسم السلسلة) · المنتصف: هوك ضخم بكلمة بطلة متظللة #FF6A00 · أسفل اليمين: Mahmoud Metwally / Creative Strategist & Conversion Copywriter · أسفل اليسار: أيقونات بيضاء رفيعة',
+    engineRule: 'Gemini Nano Banana أو قوالب HTML فقط — ممنوع fal.ai نهائياً',
+  },
+};
+
+export const MY_FOLLOWING_AND_INTERESTS = {
+  defaultFollowing: [
+    {
+      id: 'fol-ontrack',
+      nameAr: 'مروة نصر · OnTrack',
+      platform: 'Facebook / Courses',
+      url: 'https://www.facebook.com/search/top?q=OnTrack%20Marwa%20Nasr',
+      whyFollowAr: 'مرجعية 6Ps Value Design وإدارة مشاريع المحتوى والتفكير الاستراتيجي قبل التنفيذ',
+      category: 'استراتيجية ومحتوى',
+    },
+    {
+      id: 'fol-kareem',
+      nameAr: 'كريم النمكي · Kareem Junior',
+      platform: 'Facebook / LinkedIn',
+      url: 'https://www.facebook.com/search/top?q=Kareem%20Elnamkey',
+      whyFollowAr: 'متابعة ديناميكية Build-in-Public وEarned Media والعصف الذهني الحي (أخذ الطاقة بدون تقليد)',
+      category: 'براند شخصي وتفاعل',
+    },
+    {
+      id: 'fol-hozaifa',
+      nameAr: 'حذيفة الخولي',
+      platform: 'Facebook / Copywriting',
+      url: 'https://www.facebook.com/search/top?q=Hozaifa%20Elkholy',
+      whyFollowAr: 'مناظير Direct-Response Copywriting وتقييم مستوى الكتّاب في السوق المصري',
+      category: 'كوبي رايتنج',
+    },
+    {
+      id: 'fol-suez',
+      nameAr: 'رادار الشارع والسويس المحلي',
+      platform: 'Facebook Groups',
+      url: 'https://news.google.com/search?q=%D8%A7%D9%84%D8%B3%D9%88%D9%8A%D8%B3&hl=ar&gl=EG&ceid=EG:ar',
+      whyFollowAr: 'اصطياد موجات السويس المحلية والمطاعم والبيزنس المحلي لتحويلها لبوستات عالية التفاعل',
+      category: 'تريندات محلية',
+    },
+    {
+      id: 'fol-rage-gaming',
+      nameAr: 'مجتمع RAGE والجيمنج المصري',
+      platform: 'Facebook / Discord',
+      url: 'https://www.facebook.com/groups/1289988091891900',
+      whyFollowAr: 'رصد ميمز وخناقات وتحديات لاعبي CrossFire لتحويلها لبوستات Hype فورية',
+      category: 'جيمنج وميمز',
+    },
+    {
+      id: 'fol-ai-marketing',
+      nameAr: 'تقاطع الذكاء الاصطناعي والتسويق (AI × Marketing)',
+      platform: 'LinkedIn / X',
+      url: 'https://www.google.com/search?q=AI+marketing+agents+copywriting+2026&tbm=nws',
+      whyFollowAr: 'متابعة أدوات الوكلاء والـ Vibe Coding لبناء أنظمة شغل حقيقية وتفكيك خرافات AI',
+      category: 'AI وأتمتة',
+    },
+    {
+      id: 'fol-meta-ads-eg',
+      nameAr: 'مكتبة إعلانات السوق المصري (Meta Ad Library)',
+      platform: 'Meta Ad Library',
+      url: 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=EG&media_type=all',
+      whyFollowAr: 'صيد الإعلانات الفاكّة والكليشيهات المتكررة في المطاعم والملابس والأكاديميات لحلقات #ورشة_اللحام',
+      category: 'إعلانات ومنافسين',
+    },
+  ],
+  defaultInterests: [
+    'Copywriting & Direct Response',
+    'Creative Strategy & Positioning',
+    'Consumer Psychology & Buying Objections',
+    'AI Agents & Vibe Coding for Marketers',
+    'تريندات السويس والشارع المصري',
+    'عالم الجيمنج وميمز RAGE',
+    'تشريح إعلانات المطاعم والملابس والأكاديميات',
+  ],
+};
+
+/* ==========================================================================
+   9. LIGHTWEIGHT LOOKUP HELPERS (CONVENIENCE FOR db.js / export.js / app.js)
    ========================================================================== */
 
 export const RADAR_CHANNEL_MAP = Object.fromEntries(

@@ -13,6 +13,8 @@ import {
 import { computeSopCoverage } from './db.js';
 import {
   MAHMOUD_PROFILE,
+  MAHMOUD_THINKING_OS,
+  MY_FOLLOWING_AND_INTERESTS,
   WORKSHOP_CHEATSHEET,
   RADAR_URGENCY_LEVELS,
   getRadarChannelById,
@@ -1206,4 +1208,153 @@ export async function copyTextToClipboard(text) {
   } finally {
     document.body.removeChild(textarea);
   }
+}
+
+/**
+ * Builds a complete Personal Brand Post + Design Brief Prompt for Mahmoud Metwally.
+ * Bundles Thinking OS, Anti-Patterns, Following & Interests Radar, Strict Copy DNA,
+ * 2026 Platform Algorithms (single or all 4 Native), Radar Signal / Topic, and a
+ * turnkey 4:5 Dark Luxury Design Brief + Gemini Nano Banana prompt.
+ *
+ * @param {object} [options]
+ * @returns {string}
+ */
+export function buildPersonalBrandPostAndDesignPrompt(options = {}) {
+  const {
+    seriesId = 'warshat_ellaham',
+    platformMode = 'all_4',
+    topic = '',
+    radarSignal = null,
+    customFollowing = [],
+    customInterests = [],
+  } = options;
+
+  const seriesMap = {
+    warshat_ellaham: WORKSHOP_CHEATSHEET.series[0],
+    taht_elberwaz: WORKSHOP_CHEATSHEET.series[1],
+    kawalees_elwarsha: WORKSHOP_CHEATSHEET.series[2],
+    radar_trend: {
+      tag: '#ورشة_محمود_متولي',
+      titleAr: 'تريند حي من الرادار واهتمامات محمود',
+      homeTurf: 'Facebook + LinkedIn (Native Rewrite)',
+      kpi: 'Shares + Comments + Saves',
+      voice: 'Spontaneous Builder Cadence x KNOW-0107',
+      format: 'كارت 4:5 داكن أو بوست تشخيص سريع',
+    },
+  };
+  const chosenSeries = seriesMap[seriesId] || seriesMap.warshat_ellaham;
+
+  const allFollowing = [
+    ...(MY_FOLLOWING_AND_INTERESTS.defaultFollowing || []),
+    ...(Array.isArray(customFollowing) ? customFollowing : []),
+  ];
+  const allInterests = [
+    ...(MY_FOLLOWING_AND_INTERESTS.defaultInterests || []),
+    ...(Array.isArray(customInterests) ? customInterests : []),
+  ];
+
+  const targetPlatforms =
+    platformMode === 'all_4'
+      ? WORKSHOP_CHEATSHEET.platforms || []
+      : (WORKSHOP_CHEATSHEET.platforms || []).filter((p) => p.id === platformMode);
+
+  const lines = [];
+  lines.push('# PERSONAL BRAND POST + DESIGN BRIEF FACTORY — ورشة محمود متولي');
+  lines.push(
+    `أنت الآن **حودة (Hoda)** — Junior Creative Strategist & Copywriter تحت قيادة **${MAHMOUD_PROFILE.nameAr}** (${MAHMOUD_PROFILE.title}).`
+  );
+  lines.push(
+    'المطلوب: توليد بوست جاهز للنشر (أو 4 نسخ Platform-Native بلا Copy-Paste) + Design Brief كامل وجاهز لـ Gemini Nano Banana بناءً على طريقة تفكير محمود واهتماماته والناس اللي بيتابعهم وخوارزميات 2026.'
+  );
+  lines.push('');
+
+  lines.push('## 1. البرسونال براند وطريقة تفكير محمود (Thinking OS)');
+  lines.push(`- **الشخصية:** ${MAHMOUD_PROFILE.personaTitle}`);
+  lines.push(`- **الفلسفة:** ${MAHMOUD_PROFILE.philosophy}`);
+  lines.push(`- **الخلفية:** ${MAHMOUD_PROFILE.background}`);
+  for (const pillar of MAHMOUD_THINKING_OS.mindsetPillars || []) {
+    lines.push(`- **${pillar.titleAr}:** ${pillar.detailAr}`);
+  }
+  lines.push('');
+  lines.push('### أعداء الفكرة (الحاجات اللي محمود ضدها وبيفكّكها)');
+  for (const anti of MAHMOUD_THINKING_OS.antiPatterns || []) {
+    lines.push(`- ${anti}`);
+  }
+  lines.push('');
+  lines.push('### الجمهور المستهدف لبراند محمود');
+  for (const aud of MAHMOUD_THINKING_OS.targetAudience || []) {
+    lines.push(`- **${aud.segmentAr}:** ${aud.needAr}`);
+  }
+  lines.push('');
+
+  lines.push('## 2. عدسة اهتماماتي والناس اللي بتابعهم (Radar & Taste Lens)');
+  lines.push(`- **اهتماماتي:** ${allInterests.join(' · ')}`);
+  lines.push('- **الناس والمصادر اللي بتابعها:**');
+  for (const f of allFollowing) {
+    lines.push(`  - ${f.nameAr}${f.whyFollowAr ? ` — ${f.whyFollowAr}` : ''}`);
+  }
+  lines.push('');
+
+  lines.push('## 3. السلسلة والفكرة المطلوبة الآن');
+  lines.push(`- **السلسلة المختارة:** ${chosenSeries.tag} — ${chosenSeries.titleAr}`);
+  if (chosenSeries.kpi) lines.push(`- **أهم KPI:** ${chosenSeries.kpi}`);
+  if (topic && topic.trim()) {
+    lines.push(`- **الفكرة / التريند الخام:** ${topic.trim()}`);
+  } else if (!radarSignal) {
+    lines.push(
+      '- **الفكرة المطلوبة:** اقترح أولاً زاوية أصلية غير مكررة من تقاطع اهتماماتي والسوق المصري دلوقتي، ثم اكتبها فوراً.'
+    );
+  }
+  if (radarSignal) {
+    lines.push(`- **إشارة الرادار المسحوبة:** ${radarSignal.title || 'بدون عنوان'}`);
+    if (radarSignal.angle) lines.push(`- **زاوية المعالجة:** ${radarSignal.angle}`);
+    if (radarSignal.note) lines.push(`- **ملاحظات الرصد:** ${radarSignal.note}`);
+    if (radarSignal.url) lines.push(`- **الرابط المرجعي:** ${radarSignal.url}`);
+    if (radarSignal.sixPs) {
+      const sp = radarSignal.sixPs;
+      const parts = [
+        sp.purpose ? `Purpose: ${sp.purpose}` : '',
+        sp.person ? `Person: ${sp.person}` : '',
+        sp.point ? `Point: ${sp.point}` : '',
+        sp.valueTrigger ? `Trigger: ${sp.valueTrigger}` : '',
+      ].filter(Boolean);
+      if (parts.length) lines.push(`- **فلتر 6Ps:** ${parts.join(' · ')}`);
+    }
+  }
+  lines.push('');
+
+  lines.push('## 4. قواعد الخوارزميات المطلوبة لكل منصة (صفر Copy-Paste)');
+  for (const p of targetPlatforms) {
+    lines.push(
+      `- **${p.nameAr}:** الإشارة الحاكمة (${p.topSignal}) · النبرة (${p.voice}) · الفورمات (${p.format}) · القيود (${p.limits}) · التوقيت (${p.bestTimes})`
+    );
+  }
+  lines.push('');
+
+  lines.push('## 5. قواعد Copy DNA و Fact-To-Copy Firewall الإلزامية');
+  for (const [idx, rule] of (MAHMOUD_PROFILE.copyDnaRules || []).entries()) {
+    lines.push(`${idx + 1}. ${rule}`);
+  }
+  lines.push('');
+
+  lines.push('## 6. المطلوب تسليمه الآن (البوست + Design Brief)');
+  lines.push(
+    platformMode === 'all_4'
+      ? '1. اكتب **4 نسخ Platform-Native مستقلة تماماً** (فيسبوك · لينكدإن · إنستجرام · إكس <=210 حرف) بصفر جمل منسوخة، مع تطبيق قواعد Copy DNA الصارمة وختم كل نسخة بـ `READY FOR MAHMOUD REVIEW`.'
+      : `1. اكتب **نسخة Platform-Native جاهزة للنشر على ${targetPlatforms[0]?.nameAr || platformMode}** مع تطبيق قواعد Copy DNA الصارمة وختمها بـ \`READY FOR MAHMOUD REVIEW\`.`
+  );
+  lines.push('2. اكتب بعدها **Design Brief كامل** يضم:');
+  lines.push(`   - **المقاس والهوية:** ${MAHMOUD_THINKING_OS.designBriefSpec.ratio}`);
+  lines.push(`   - **الألوان:** ${MAHMOUD_THINKING_OS.designBriefSpec.palette}`);
+  lines.push(`   - **الخطوط:** ${MAHMOUD_THINKING_OS.designBriefSpec.typography}`);
+  lines.push(`   - **توزيع الكتل:** ${MAHMOUD_THINKING_OS.designBriefSpec.signatureLayout}`);
+  lines.push(
+    '   - **النص الحرفي جوه الصورة (`OCR-Matched`):** حدّد جملة الهوك + الكلمة البطلة بالهايلايتر البرتقالي `#FF6A00` + نص الشرائح لو كان Carousel (مع هندسة Slide 2 كخطاف مستقل).'
+  );
+  lines.push(
+    `   - **برومبت جاهز للنسخ مباشرة في محرك الصور:** (${MAHMOUD_THINKING_OS.designBriefSpec.engineRule}).`
+  );
+  lines.push('');
+
+  return lines.join('\n');
 }

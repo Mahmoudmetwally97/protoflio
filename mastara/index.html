@@ -304,9 +304,98 @@
           </button>
         </div>
 
-        <!-- SUB-TAB 1: Mahmoud Identity, Links, Proof Vault & Workshop Cheat Sheet -->
+        <!-- SUB-TAB 1: Mahmoud Identity, Brand Factory, Thinking OS, Following, Links, Proof Vault & Workshop Cheat Sheet -->
         <div id="subtab-identity" class="subtab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-identity">
           <div id="mahmoud-profile-card" class="card profile-card"></div>
+
+          <!-- Personal Brand Post + Design Brief Factory -->
+          <div id="brand-factory-card" class="card vault-section-card">
+            <div class="section-card-head">
+              <h3 class="card-title">مصنع بوستاتك + Design Brief</h3>
+              <span class="status-pill is-verified" dir="ltr">Brand Factory</span>
+            </div>
+            <p class="muted-meta">اختار السلسلة والمنصة واكتب فكرة أو اسحب تريند من الرادار — ينسخلك برومبت كامل بـ طريقة تفكيرك وخوارزميات 2026 و Design Brief جاهز لـ Nano Banana</p>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="factory-series" class="field-label">السلسلة</label>
+                <select id="factory-series" class="input-field select-field">
+                  <option value="warshat_ellaham">#ورشة_اللحام (تشريح وإصلاح Copy)</option>
+                  <option value="taht_elberwaz">#تحت_البرواز (تشخيص بيزنس وعرض)</option>
+                  <option value="kawalees_elwarsha">#كواليس_الورشة (شغل حقيقي وإنسانيات)</option>
+                  <option value="radar_trend">تريند حر من الرادار واهتماماتي</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="factory-platform" class="field-label">المنصة</label>
+                <select id="factory-platform" class="input-field select-field">
+                  <option value="all_4">كل الـ 4 منصات Native (بلا Copy-Paste)</option>
+                  <option value="facebook">فيسبوك فقط (Avatar as Me)</option>
+                  <option value="linkedin">لينكدإن B2B فقط (Avatar as Object)</option>
+                  <option value="instagram">إنستجرام فقط (Carousel 4:5 / Reel)</option>
+                  <option value="x">إكس فقط (Contrarian &lt;=210 حرف)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="factory-radar-signal" class="field-label">سحب سريع من إشارات الرادار (اختياري)</label>
+              <select id="factory-radar-signal" class="input-field select-field">
+                <option value="">بدون إشارة — هكتب الفكرة بنفسي</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="factory-topic" class="field-label">الفكرة أو التريند أو الملاحظة اللي عايز تحولها لبوست</label>
+              <textarea id="factory-topic" class="input-field textarea-field" rows="3" placeholder="مثال: ليه أغلب إعلانات المطاعم في السويس بتحرق ميزانيتها على صور أكل من غير زاوية بيع..."></textarea>
+            </div>
+
+            <button type="button" id="btn-copy-brand-factory" class="btn btn-primary btn-block">
+              <span>نسخ برومبت البوست + Design Brief لـ Gemini / Hoda</span>
+            </button>
+          </div>
+
+          <!-- Thinking OS Card -->
+          <div id="mahmoud-thinking-card" class="card vault-section-card"></div>
+
+          <!-- My Following & Interests Card -->
+          <div id="mahmoud-following-card" class="card vault-section-card">
+            <div class="section-card-head">
+              <h3 class="card-title">الناس اللي بتابعهم واهتماماتي</h3>
+              <span class="muted-meta">بتتغذى في الرادار والمصنع</span>
+            </div>
+            <div id="mahmoud-interests-list" class="tags-wrap"></div>
+            <div id="mahmoud-following-list" class="following-list"></div>
+            <details class="collapsible-panel">
+              <summary class="collapsible-summary">+ إضافة شخص أو صفحة أو اهتمام جديد</summary>
+              <div class="collapsible-body">
+                <form id="form-add-following" class="stack-form" novalidate>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="input-following-name" class="field-label">الاسم أو الاهتمام</label>
+                      <input type="text" id="input-following-name" class="input-field" placeholder="مثلاً: اسم مسوّق أو صفحة أو تريند" required autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                      <label for="input-following-type" class="field-label">النوع</label>
+                      <select id="input-following-type" class="input-field select-field">
+                        <option value="person">شخص / صفحة أتابعها</option>
+                        <option value="interest">اهتمام / مجال رصد</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="input-following-url" class="field-label">الرابط (اختياري)</label>
+                    <input type="url" id="input-following-url" class="input-field" dir="ltr" placeholder="https://...">
+                  </div>
+                  <div class="form-group">
+                    <label for="input-following-why" class="field-label">ليه بتابعه / بتستفيد منه إيه؟</label>
+                    <input type="text" id="input-following-why" class="input-field" placeholder="مثلاً: أسلوبه في الهوكات أو متابعة إعلانات السوق">
+                  </div>
+                  <button type="submit" id="btn-add-following" class="btn btn-secondary btn-block">حفظ في قائمتي</button>
+                </form>
+              </div>
+            </details>
+          </div>
 
           <div class="card vault-section-card">
             <div class="section-card-head">
