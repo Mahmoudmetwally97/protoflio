@@ -1,9 +1,11 @@
 /**
- * مسطرة الورشة (Mastara El-Warsha) — Application Controller
+ * مسطرة الورشة v2 (Mastara El-Warsha) — Application Controller
  * Pure ES module (zero external dependencies)
- * Handles PWA lifecycle, Web Share Target, Client & Competitor workspaces,
- * One-Handed Quick Capture, Voice Note Studio (MediaRecorder + Arabic STT),
- * Multi-Screenshot IndexedDB pipeline, Analysis Board, Lightbox & Hoda OS Export Hub.
+ * Handles PWA lifecycle, Web Share Target, Preloaded Real Client Workspaces & Master Briefs,
+ * One-Handed Quick Capture (Voice Note + Arabic ar-EG STT + 1-4 Compressed Screenshots),
+ * Analysis Board, Trend Radar Hub (6Ps + Live Launchers + IndexedDB v2),
+ * Mahmoud OS Brain Vault (Identity, Proof Firewall, Workshop Cheat Sheet, 12-Point Checklist,
+ * Mobile Remote Guide) & Super Hoda Prompt Exporter.
  */
 
 import {
@@ -17,14 +19,33 @@ import {
 } from './sop-schema.js';
 
 import {
+  MAHMOUD_PROFILE,
+  PRELOADED_CLIENTS,
+  COPY_DNA_CHECKLIST,
+  WORKSHOP_CHEATSHEET,
+  RADAR_CHANNELS,
+  RADAR_URGENCY_LEVELS,
+  RADAR_STARTER_SIGNALS,
+  MOBILE_WORKFLOW_GUIDE,
+  getRadarChannelById,
+  getRadarUrgencyById,
+} from './mahmoud-vault.js';
+
+import {
   initDB,
   listClients,
   saveClient,
   deleteClient,
+  seedPreloadedClients,
   listEntries,
   getEntry,
   saveEntry,
   deleteEntry,
+  seedStarterRadarSignals,
+  listRadarSignals,
+  getRadarSignal,
+  saveRadarSignal,
+  deleteRadarSignal,
   saveMediaBlob,
   getMediaBlob,
   getEntryMedia,
@@ -37,6 +58,10 @@ import {
 
 import {
   buildHodaMarkdown,
+  buildClientBriefMarkdown,
+  buildRadarSignalPrompt,
+  buildRadarDigestMarkdown,
+  buildSuperHodaPrompt,
   buildNotionCSV,
   downloadTextFile,
   copyTextToClipboard,
@@ -48,10 +73,25 @@ import {
    ========================================================================== */
 
 const STORAGE_ACTIVE_CLIENT_KEY = 'mastara_active_client_id';
+const STORAGE_CHECKLIST_KEY = 'mastara_checklist_v2';
 const MAX_SCREENSHOTS = 4;
+
+const CHECKLIST_CATEGORIES = [
+  { id: 'copy_dna', titleAr: '1. قواعد Copy DNA و Fact-To-Copy Firewall' },
+  { id: 'buyer_shoes', titleAr: '2. اختبار عين المشتري (Buyer-Shoes)' },
+  { id: 'reader_sim', titleAr: '3. محاكاة القارئ المصري (KNOW-0107) و 6Ps' },
+];
+
+const RADAR_STATUS_OPTIONS = [
+  { id: 'new', labelAr: 'جديد' },
+  { id: 'written', labelAr: 'اتكتب' },
+  { id: 'published', labelAr: 'اتنشر' },
+];
 
 const state = {
   activeView: 'board',
+  activeBrainSubtab: 'identity',
+  exportPreviewMode: 'super',
   clients: [],
   activeClientId: '',
   allClientEntries: [],
@@ -61,8 +101,18 @@ const state = {
     competitorName: '',
     query: '',
   },
+  allRadarSignals: [],
+  filteredRadarSignals: [],
+  radarFilters: {
+    channelId: '',
+    urgency: '',
+    status: '',
+    query: '',
+  },
+  checkedChecklistIds: new Set(),
   pendingDeleteClientId: null,
   pendingDeleteEntryId: null,
+  pendingDeleteRadarId: null,
   deferredInstallPrompt: null,
 };
 
@@ -93,10 +143,17 @@ const captureState = {
   dictationFinalText: '',
 };
 
+const radarModalState = {
+  editingRadarId: '',
+  urgency: 'soon',
+  status: 'new',
+};
+
 let boardObjectUrls = [];
 let lightboxObjectUrl = null;
 let entriesRenderToken = 0;
 let searchDebounceTimer = null;
+let radarSearchDebounceTimer = null;
 let lastFocusedBeforeModal = null;
 
 /* ==========================================================================
@@ -112,8 +169,9 @@ const dom = {
 
   // Views & Bottom Nav
   viewBoard: document.getElementById('view-board'),
+  viewRadar: document.getElementById('view-radar'),
   viewCompetitors: document.getElementById('view-competitors'),
-  viewExport: document.getElementById('view-export'),
+  viewBrain: document.getElementById('view-brain'),
   navButtons: Array.from(document.querySelectorAll('.nav-item[data-view]')),
   btnOpenCapture: document.getElementById('btn-open-capture'),
 
@@ -137,22 +195,95 @@ const dom = {
   emptyDesc: document.querySelector('#empty-state .empty-desc'),
   btnEmptyCapture: document.getElementById('btn-empty-capture'),
 
-  // Competitors
+  // Radar View
+  btnOpenRadarModal: document.getElementById('btn-open-radar-modal'),
+  radarChannelChips: document.getElementById('radar-channel-chips'),
+  radarLaunchersCard: document.getElementById('radar-launchers-card'),
+  searchRadar: document.getElementById('search-radar'),
+  btnClearRadarSearch: document.getElementById('btn-clear-radar-search'),
+  filterRadarUrgency: document.getElementById('filter-radar-urgency'),
+  filterRadarStatus: document.getElementById('filter-radar-status'),
+  radarCountBadge: document.getElementById('radar-count-badge'),
+  radarList: document.getElementById('radar-list'),
+  radarEmptyState: document.getElementById('radar-empty-state'),
+  radarEmptyTitle: document.getElementById('radar-empty-title'),
+  radarEmptyDesc: document.getElementById('radar-empty-desc'),
+  btnEmptyRadar: document.getElementById('btn-empty-radar'),
+
+  // Radar Modal
+  modalRadar: document.getElementById('modal-radar'),
+  radarModalTitle: document.getElementById('radar-modal-title'),
+  btnCloseRadarX: document.getElementById('btn-close-radar-x'),
+  btnCloseRadar: document.getElementById('btn-close-radar'),
+  formRadar: document.getElementById('form-radar'),
+  radarId: document.getElementById('radar-id'),
+  inputRadarUrgency: document.getElementById('input-radar-urgency'),
+  inputRadarStatus: document.getElementById('input-radar-status'),
+  inputRadarTitle: document.getElementById('input-radar-title'),
+  inputRadarChannel: document.getElementById('input-radar-channel'),
+  inputRadarClient: document.getElementById('input-radar-client'),
+  radarUrgencyGroup: document.getElementById('radar-urgency-group'),
+  inputRadarUrl: document.getElementById('input-radar-url'),
+  btnPasteRadarUrl: document.getElementById('btn-paste-radar-url'),
+  inputRadarSource: document.getElementById('input-radar-source'),
+  inputRadarTargetSeries: document.getElementById('input-radar-target-series'),
+  inputRadarAngle: document.getElementById('input-radar-angle'),
+  radarSixpsDetails: document.getElementById('radar-sixps-details'),
+  inputRadarPurpose: document.getElementById('input-radar-purpose'),
+  inputRadarPerson: document.getElementById('input-radar-person'),
+  inputRadarPoint: document.getElementById('input-radar-point'),
+  inputRadarTrigger: document.getElementById('input-radar-trigger'),
+  inputRadarNote: document.getElementById('input-radar-note'),
+  btnSaveRadar: document.getElementById('btn-save-radar'),
+
+  // Master Brief & Competitors View
+  clientBriefCard: document.getElementById('client-brief-card'),
   formAddCompetitor: document.getElementById('form-add-competitor'),
   inputNewCompetitor: document.getElementById('input-new-competitor'),
   btnAddCompetitor: document.getElementById('btn-add-competitor'),
   competitorsGrid: document.getElementById('competitors-grid'),
 
-  // Export
+  // Brain OS View & Subtabs
+  brainSubtabButtons: Array.from(document.querySelectorAll('#brain-subtabs .subtab-btn[data-subtab]')),
+  subtabIdentity: document.getElementById('subtab-identity'),
+  subtabChecklist: document.getElementById('subtab-checklist'),
+  subtabGuide: document.getElementById('subtab-guide'),
+  subtabExport: document.getElementById('subtab-export'),
+
+  // Brain Identity
+  mahmoudProfileCard: document.getElementById('mahmoud-profile-card'),
+  mahmoudLinksGrid: document.getElementById('mahmoud-links-grid'),
+  verifiedProofList: document.getElementById('verified-proof-list'),
+  workshopCheatsheetWrap: document.getElementById('workshop-cheatsheet-wrap'),
+
+  // Brain Checklist
+  checklistProgressCount: document.getElementById('checklist-progress-count'),
+  checklistProgressPct: document.getElementById('checklist-progress-pct'),
+  checklistProgressTrack: document.getElementById('checklist-progress-track'),
+  checklistProgressBar: document.getElementById('checklist-progress-bar'),
+  checklistStatusLabel: document.getElementById('checklist-status-label'),
+  btnResetChecklist: document.getElementById('btn-reset-checklist'),
+  checklistItems: document.getElementById('checklist-items'),
+
+  // Brain Mobile Guide
+  mobileGuideHero: document.getElementById('mobile-guide-hero'),
+  mobileGuideRoutines: document.getElementById('mobile-guide-routines'),
+  mobileInstallTips: document.getElementById('mobile-install-tips'),
+  pwaInstallStatus: document.getElementById('pwa-install-status'),
+
+  // Brain Export
+  superPromptSummary: document.getElementById('super-prompt-summary'),
+  btnCopySuperPrompt: document.getElementById('btn-copy-super-prompt'),
   btnCopyMd: document.getElementById('btn-copy-md'),
+  btnCopyRadarMd: document.getElementById('btn-copy-radar-md'),
   btnDownloadMd: document.getElementById('btn-download-md'),
   btnDownloadCsv: document.getElementById('btn-download-csv'),
   btnBackupJson: document.getElementById('btn-backup-json'),
   inputRestoreJson: document.getElementById('input-restore-json'),
   restoreJsonLabel: document.querySelector('label[for="input-restore-json"]'),
+  exportPreviewTabs: document.getElementById('export-preview-tabs'),
   mdPreview: document.getElementById('md-preview'),
   mdPreviewMeta: document.getElementById('md-preview-meta'),
-  pwaInstallStatus: document.getElementById('pwa-install-status'),
 
   // Capture Modal
   modalCapture: document.getElementById('modal-capture'),
@@ -208,14 +339,19 @@ const ICONS = {
   edit: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
   trash: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
   externalLink: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>`,
+  copy: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
+  spark: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>`,
+  chevronDown: `<svg class="collapsible-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`,
   mic: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
   stop: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`,
   wave: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>`,
   filter: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`,
+  arrowLeft: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
+  shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`,
 };
 
 /* ==========================================================================
-   SECURITY, NORMALIZATION & FORMATTING HELPERS
+   SECURITY, NORMALIZATION, SAFE MARKDOWN & FORMATTING HELPERS
    ========================================================================== */
 
 function escapeHtml(value) {
@@ -291,6 +427,126 @@ function detectPlatformFromUrl(rawUrl) {
   }
 }
 
+/**
+ * XSS-safe Markdown-to-HTML renderer for Client Master Briefs.
+ * Escapes every input line with `escapeHtml` BEFORE transforming safe Markdown syntax.
+ */
+function formatInlineMarkdownSafe(rawLine) {
+  let text = escapeHtml(rawLine);
+
+  // Inline code: `token`
+  text = text.replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>');
+
+  // Bold: **text**
+  text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+  // Safe HTTP/HTTPS links styled as >=44px touch-friendly pills
+  text = text.replace(/(https?:\/\/[^\s<>()]+)/g, (match) => {
+    const cleaned = match.replace(/[.,;،]+$/, '');
+    const trailing = match.slice(cleaned.length);
+    const unescapedForUrl = cleaned.replace(/&amp;/g, '&');
+    const safeHref = sanitizeExternalUrl(unescapedForUrl);
+    if (!safeHref) return match;
+    let displayText = safeHref.replace(/^https?:\/\//i, '');
+    if (displayText.length > 42) {
+      displayText = `${displayText.slice(0, 39)}...`;
+    }
+    return `<a class="md-link-pill" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${ICONS.externalLink}<span dir="ltr">${escapeHtml(displayText)}</span></a>${trailing}`;
+  });
+
+  return text;
+}
+
+function renderSafeMarkdownToHtml(markdownText) {
+  const lines = String(markdownText || '').split(/\r?\n/);
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+
+  const closeLists = () => {
+    if (inUl) {
+      out.push('</ul>');
+      inUl = false;
+    }
+    if (inOl) {
+      out.push('</ol>');
+      inOl = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      closeLists();
+      continue;
+    }
+
+    if (/^---+$/.test(trimmed)) {
+      closeLists();
+      out.push('<hr class="sheet-divider">');
+      continue;
+    }
+
+    if (trimmed.startsWith('### ')) {
+      closeLists();
+      out.push(`<h5>${formatInlineMarkdownSafe(trimmed.slice(4))}</h5>`);
+      continue;
+    }
+
+    if (trimmed.startsWith('## ')) {
+      closeLists();
+      out.push(`<h4>${formatInlineMarkdownSafe(trimmed.slice(3))}</h4>`);
+      continue;
+    }
+
+    if (trimmed.startsWith('# ')) {
+      closeLists();
+      out.push(`<h3>${formatInlineMarkdownSafe(trimmed.slice(2))}</h3>`);
+      continue;
+    }
+
+    if (trimmed.startsWith('> ')) {
+      closeLists();
+      out.push(`<blockquote>${formatInlineMarkdownSafe(trimmed.slice(2))}</blockquote>`);
+      continue;
+    }
+
+    const ulMatch = rawLine.match(/^\s*[-*]\s+(.*)$/);
+    if (ulMatch) {
+      if (inOl) {
+        out.push('</ol>');
+        inOl = false;
+      }
+      if (!inUl) {
+        out.push('<ul>');
+        inUl = true;
+      }
+      out.push(`<li>${formatInlineMarkdownSafe(ulMatch[1])}</li>`);
+      continue;
+    }
+
+    const olMatch = rawLine.match(/^\s*\d+\.\s+(.*)$/);
+    if (olMatch) {
+      if (inUl) {
+        out.push('</ul>');
+        inUl = false;
+      }
+      if (!inOl) {
+        out.push('<ol>');
+        inOl = true;
+      }
+      out.push(`<li>${formatInlineMarkdownSafe(olMatch[1])}</li>`);
+      continue;
+    }
+
+    closeLists();
+    out.push(`<p>${formatInlineMarkdownSafe(trimmed)}</p>`);
+  }
+
+  closeLists();
+  return out.join('');
+}
+
 function formatTimer(totalSec) {
   const secs = Math.max(0, Math.floor(Number(totalSec) || 0));
   const m = Math.floor(secs / 60);
@@ -333,6 +589,19 @@ function getActiveClient() {
   );
 }
 
+function getClientById(clientId) {
+  if (!clientId) return null;
+  return state.clients.find((c) => c.id === clientId) || null;
+}
+
+function getActiveClientRadarSignals() {
+  const activeClient = getActiveClient();
+  if (!activeClient) return state.allRadarSignals.slice();
+  return state.allRadarSignals.filter(
+    (sig) => sig.clientId === activeClient.id || !sig.clientId
+  );
+}
+
 function getUniqueClientCompetitors(client, entries) {
   const seen = new Set();
   const list = [];
@@ -367,7 +636,6 @@ function showToast(message, type = 'info', durationMs = 3200) {
   toast.textContent = String(message);
   dom.toastContainer.appendChild(toast);
 
-  // Keep stack lean on small mobile screens
   while (dom.toastContainer.children.length > 3) {
     dom.toastContainer.firstElementChild?.remove();
   }
@@ -424,7 +692,7 @@ function initPwaLifecycle() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {
-        // Gracefully ignore SW registration failures in restricted or non-HTTPS environments
+        // Gracefully ignore SW registration failures in restricted environments
       });
     });
   }
@@ -476,7 +744,6 @@ function consumeShareTargetParams() {
     return null;
   }
 
-  // Clean query parameters immediately so page reloads never re-trigger Share Target
   const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
   try {
     window.history.replaceState({}, document.title, cleanUrl);
@@ -517,21 +784,66 @@ function consumeShareTargetParams() {
 function syncBodyModalLock() {
   const anyOpen =
     (dom.modalCapture && !dom.modalCapture.hidden) ||
+    (dom.modalRadar && !dom.modalRadar.hidden) ||
     (dom.modalClients && !dom.modalClients.hidden) ||
     (dom.modalLightbox && !dom.modalLightbox.hidden);
   document.body.classList.toggle('modal-open', Boolean(anyOpen));
 }
 
-function switchView(viewName) {
-  const target = ['board', 'competitors', 'export'].includes(viewName)
-    ? viewName
-    : 'board';
+function switchBrainSubtab(subtabName) {
+  const target = ['identity', 'checklist', 'guide', 'export'].includes(subtabName)
+    ? subtabName
+    : 'identity';
+  state.activeBrainSubtab = target;
+
+  const panelMap = {
+    identity: dom.subtabIdentity,
+    checklist: dom.subtabChecklist,
+    guide: dom.subtabGuide,
+    export: dom.subtabExport,
+  };
+
+  for (const [key, panel] of Object.entries(panelMap)) {
+    if (!panel) continue;
+    const isActive = key === target;
+    panel.hidden = !isActive;
+    panel.classList.toggle('is-active', isActive);
+  }
+
+  for (const btn of dom.brainSubtabButtons) {
+    const isActive = btn.dataset.subtab === target;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  }
+
+  if (target === 'export') {
+    renderExportPreview();
+  } else if (target === 'guide') {
+    updateInstallStatusUI();
+  } else if (target === 'checklist') {
+    renderChecklistView();
+  }
+}
+
+function switchView(viewName, options = {}) {
+  let target = viewName;
+  let subtabOverride = options.subtab || '';
+
+  if (target === 'export') {
+    target = 'brain';
+    subtabOverride = subtabOverride || 'export';
+  }
+
+  if (!['board', 'radar', 'competitors', 'brain'].includes(target)) {
+    target = 'board';
+  }
   state.activeView = target;
 
   const viewMap = {
     board: dom.viewBoard,
+    radar: dom.viewRadar,
     competitors: dom.viewCompetitors,
-    export: dom.viewExport,
+    brain: dom.viewBrain,
   };
 
   for (const [key, section] of Object.entries(viewMap)) {
@@ -551,11 +863,15 @@ function switchView(viewName) {
     }
   }
 
-  if (target === 'export') {
-    renderExportPreview();
-    updateInstallStatusUI();
-  } else if (target === 'competitors') {
+  if (target === 'competitors') {
+    renderClientMasterBrief();
     renderCompetitorsView();
+  } else if (target === 'radar') {
+    renderRadarChannelChips();
+    renderRadarLaunchers();
+    renderRadarSignalsList();
+  } else if (target === 'brain') {
+    switchBrainSubtab(subtabOverride || state.activeBrainSubtab);
   }
 }
 
@@ -616,6 +932,21 @@ async function setActiveClient(clientId, { announce = true } = {}) {
   }
 }
 
+async function refreshRadarData() {
+  state.allRadarSignals = await listRadarSignals();
+  state.filteredRadarSignals = await listRadarSignals({
+    channelId: state.radarFilters.channelId || undefined,
+    urgency: state.radarFilters.urgency || undefined,
+    status: state.radarFilters.status || undefined,
+    query: state.radarFilters.query || undefined,
+  });
+
+  renderRadarChannelChips();
+  renderRadarLaunchers();
+  renderRadarSignalsList();
+  renderExportPreview();
+}
+
 async function refreshWorkspaceData() {
   state.clients = await listClients();
   if (state.clients.length === 0) {
@@ -631,10 +962,17 @@ async function refreshWorkspaceData() {
 
   const activeClient = getActiveClient();
   if (dom.activeClientName) {
-    dom.activeClientName.textContent = activeClient ? activeClient.name : 'مساحة تجريبية';
+    dom.activeClientName.textContent = activeClient ? activeClient.name : 'ورشة محمود متولي';
   }
 
   state.allClientEntries = await listEntries({ clientId: state.activeClientId });
+  state.allRadarSignals = await listRadarSignals();
+  state.filteredRadarSignals = await listRadarSignals({
+    channelId: state.radarFilters.channelId || undefined,
+    urgency: state.radarFilters.urgency || undefined,
+    status: state.radarFilters.status || undefined,
+    query: state.radarFilters.query || undefined,
+  });
 
   const knownCompetitors = getUniqueClientCompetitors(activeClient, state.allClientEntries);
   if (
@@ -647,9 +985,14 @@ async function refreshWorkspaceData() {
   }
 
   syncCompetitorSelectors(knownCompetitors);
+  syncRadarClientOptions();
   renderSopCoverage();
   renderFilterDimensions();
   await applyEntryFiltersAndRender();
+  renderRadarChannelChips();
+  renderRadarLaunchers();
+  renderRadarSignalsList();
+  renderClientMasterBrief();
   renderCompetitorsView();
   renderExportPreview();
   renderClientsList();
@@ -667,7 +1010,7 @@ async function applyEntryFiltersAndRender() {
 }
 
 /* ==========================================================================
-   RENDERERS: BOARD, SOP COVERAGE, FILTERS & ENTRY CARDS
+   RENDERERS: VIEW 1 — BOARD, SOP COVERAGE, FILTERS & ENTRY CARDS
    ========================================================================== */
 
 function syncCompetitorSelectors(competitors) {
@@ -828,14 +1171,12 @@ async function renderEntriesList() {
 
   if (dom.emptyState) dom.emptyState.hidden = true;
 
-  // Fetch media for all visible entries concurrently
   const mediaList = await Promise.all(
     entries.map((entry) =>
       getEntryMedia(entry.id).catch(() => ({ screenshots: [], audio: null }))
     )
   );
 
-  // Abort if a newer render superseded this one
   if (renderToken !== entriesRenderToken) {
     return;
   }
@@ -958,15 +1299,651 @@ async function renderEntriesList() {
     `;
   });
 
-  // Revoke old Object URLs right before swapping DOM
   revokeBoardObjectUrls();
   boardObjectUrls = nextObjectUrls;
   dom.entriesList.innerHTML = cardsHtml.join('');
 }
 
 /* ==========================================================================
-   RENDERER: COMPETITORS MATRIX VIEW
+   RENDERERS: VIEW 2 — TREND RADAR HUB & RADAR MODAL (NEW v2)
    ========================================================================== */
+
+function populateRadarStaticControls() {
+  if (dom.inputRadarChannel) {
+    dom.inputRadarChannel.innerHTML = RADAR_CHANNELS.map(
+      (ch) => `<option value="${escapeHtml(ch.id)}">${escapeHtml(ch.labelAr)}</option>`
+    ).join('');
+  }
+
+  if (dom.filterRadarUrgency) {
+    dom.filterRadarUrgency.innerHTML = [
+      `<option value="">كل الأولويات</option>`,
+      ...RADAR_URGENCY_LEVELS.map(
+        (u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.labelAr)}</option>`
+      ),
+    ].join('');
+  }
+
+  renderRadarUrgencyButtons();
+}
+
+function syncRadarClientOptions() {
+  if (!dom.inputRadarClient) return;
+  const currentValue = dom.inputRadarClient.value;
+  const options = [
+    `<option value="">عام / بدون عميل محدد</option>`,
+    ...state.clients.map(
+      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`
+    ),
+  ];
+  dom.inputRadarClient.innerHTML = options.join('');
+  if (currentValue && state.clients.some((c) => c.id === currentValue)) {
+    dom.inputRadarClient.value = currentValue;
+  }
+}
+
+function renderRadarUrgencyButtons() {
+  if (!dom.radarUrgencyGroup) return;
+  dom.radarUrgencyGroup.innerHTML = RADAR_URGENCY_LEVELS.map((u) => {
+    const isActive = radarModalState.urgency === u.id;
+    return `
+      <button
+        type="button"
+        class="urgency-btn${isActive ? ' is-active' : ''}"
+        data-urgency="${escapeHtml(u.id)}"
+        aria-pressed="${isActive ? 'true' : 'false'}"
+      >
+        <span class="urgency-btn-label">${escapeHtml(u.labelAr)}</span>
+        <span class="urgency-btn-sub">${escapeHtml(u.subAr)}</span>
+      </button>
+    `;
+  }).join('');
+
+  if (dom.inputRadarUrgency) {
+    dom.inputRadarUrgency.value = radarModalState.urgency;
+  }
+}
+
+function renderRadarChannelChips() {
+  if (!dom.radarChannelChips) return;
+  const activeChannel = state.radarFilters.channelId || '';
+
+  const counts = {};
+  for (const sig of state.allRadarSignals) {
+    counts[sig.channelId] = (counts[sig.channelId] || 0) + 1;
+  }
+
+  const allChip = `
+    <button
+      type="button"
+      class="chip${activeChannel === '' ? ' is-active' : ''}"
+      data-radar-channel=""
+      aria-pressed="${activeChannel === '' ? 'true' : 'false'}"
+    >
+      <span>الكل</span>
+      <span class="mono-stat">(${state.allRadarSignals.length})</span>
+    </button>
+  `;
+
+  const channelChips = RADAR_CHANNELS.map((ch) => {
+    const isActive = activeChannel === ch.id;
+    const count = counts[ch.id] || 0;
+    return `
+      <button
+        type="button"
+        class="chip${isActive ? ' is-active' : ''}"
+        data-radar-channel="${escapeHtml(ch.id)}"
+        aria-pressed="${isActive ? 'true' : 'false'}"
+      >
+        <span>${escapeHtml(ch.labelAr)}</span>
+        ${count > 0 ? `<span class="mono-stat">(${count})</span>` : ''}
+      </button>
+    `;
+  });
+
+  dom.radarChannelChips.innerHTML = [allChip, ...channelChips].join('');
+}
+
+function renderRadarLaunchers() {
+  if (!dom.radarLaunchersCard) return;
+
+  const activeChannelId = state.radarFilters.channelId || '';
+  const selectedChannel = activeChannelId ? getRadarChannelById(activeChannelId) : null;
+
+  if (selectedChannel) {
+    const linksHtml = (selectedChannel.quickLinks || [])
+      .map((item) => {
+        const safeUrl = sanitizeExternalUrl(item.url);
+        if (!safeUrl) return '';
+        return `
+          <a class="launcher-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+            <span>${escapeHtml(item.labelAr)}</span>
+            ${ICONS.externalLink}
+          </a>
+        `;
+      })
+      .join('');
+
+    const watchHtml = (selectedChannel.watchForAr || [])
+      .map(
+        (tip) =>
+          `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(tip)}</span></li>`
+      )
+      .join('');
+
+    dom.radarLaunchersCard.innerHTML = `
+      <div class="radar-launcher-head">
+        <div>
+          <h3 class="card-title">${escapeHtml(selectedChannel.labelAr)}</h3>
+          <p class="radar-launcher-desc">${escapeHtml(selectedChannel.descriptionAr)}</p>
+        </div>
+      </div>
+
+      <div class="launcher-links-grid">${linksHtml}</div>
+
+      <details class="collapsible-panel" open>
+        <summary class="collapsible-summary">
+          <span class="collapsible-summary-title">إيه اللي تدور عليه في القناة دي؟</span>
+          ${ICONS.chevronDown}
+        </summary>
+        <div class="collapsible-body">
+          <ul class="watch-list">${watchHtml}</ul>
+        </div>
+      </details>
+    `;
+    return;
+  }
+
+  // All 4 Radar channels compact overview (keeps saved 6Ps signals visible above the fold on 390x844)
+  let totalLinksCount = 0;
+  const quickSpotlightHtml = RADAR_CHANNELS.map((ch) => {
+    const links = Array.isArray(ch.quickLinks) ? ch.quickLinks : [];
+    totalLinksCount += links.length;
+    const spotlightLink =
+      ch.id === 'radar_clients'
+        ? links.find((l) => String(l.url || '').includes('tiktok')) || links[0]
+        : links[0];
+    if (!spotlightLink) return '';
+    const safeUrl = sanitizeExternalUrl(spotlightLink.url);
+    if (!safeUrl) return '';
+    return `
+      <a class="launcher-quick-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+        <span>${escapeHtml(spotlightLink.labelAr)}</span>
+        ${ICONS.externalLink}
+      </a>
+    `;
+  }).join('');
+
+  const blocksHtml = RADAR_CHANNELS.map((ch) => {
+    const linksHtml = (ch.quickLinks || [])
+      .map((item) => {
+        const safeUrl = sanitizeExternalUrl(item.url);
+        if (!safeUrl) return '';
+        return `
+          <a class="launcher-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+            <span>${escapeHtml(item.labelAr)}</span>
+            ${ICONS.externalLink}
+          </a>
+        `;
+      })
+      .join('');
+
+    const watchHtml = (ch.watchForAr || [])
+      .map(
+        (tip) =>
+          `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(tip)}</span></li>`
+      )
+      .join('');
+
+    return `
+      <div class="launcher-channel-block">
+        <div class="section-card-head">
+          <h4 class="launcher-channel-title">${escapeHtml(ch.labelAr)}</h4>
+        </div>
+        <div class="launcher-links-grid">${linksHtml}</div>
+        <details class="collapsible-panel">
+          <summary class="collapsible-summary">
+            <span class="collapsible-summary-title">إيه اللي تدور عليه؟</span>
+            ${ICONS.chevronDown}
+          </summary>
+          <div class="collapsible-body">
+            <ul class="watch-list">${watchHtml}</ul>
+          </div>
+        </details>
+      </div>
+    `;
+  }).join('');
+
+  dom.radarLaunchersCard.innerHTML = `
+    <div class="section-card-head">
+      <h3 class="card-title">إطلاق الرادار المباشر · 4 قنوات</h3>
+      <span class="muted-meta">إطلاق بضغطة</span>
+    </div>
+    <div class="launcher-quick-grid">${quickSpotlightHtml}</div>
+    <details id="radar-all-launchers-details" class="collapsible-panel">
+      <summary class="collapsible-summary">
+        <span class="collapsible-summary-title">كل روابط القنوات الأربع ونصائح الرصد · ${totalLinksCount} رابط</span>
+        ${ICONS.chevronDown}
+      </summary>
+      <div class="collapsible-body">
+        <div class="launcher-channels-stack">${blocksHtml}</div>
+      </div>
+    </details>
+  `;
+}
+
+function renderRadarSignalsList() {
+  if (!dom.radarList) return;
+
+  const signals = state.filteredRadarSignals;
+  const totalCount = state.allRadarSignals.length;
+  const hasFilters = Boolean(
+    state.radarFilters.channelId ||
+      state.radarFilters.urgency ||
+      state.radarFilters.status ||
+      state.radarFilters.query
+  );
+
+  if (dom.radarCountBadge) {
+    dom.radarCountBadge.textContent = hasFilters
+      ? `${signals.length} من ${totalCount} إشارة`
+      : `${signals.length} إشارة`;
+  }
+
+  if (signals.length === 0) {
+    dom.radarList.innerHTML = '';
+    if (dom.radarEmptyState) {
+      dom.radarEmptyState.hidden = false;
+      if (dom.radarEmptyTitle && dom.radarEmptyDesc) {
+        if (hasFilters && totalCount > 0) {
+          dom.radarEmptyTitle.textContent = 'لا توجد إشارات مطابقة للفلاتر الحالية';
+          dom.radarEmptyDesc.textContent = 'جرّب اختيار «الكل» أو سجّل إشارة رادار جديدة لهذه القناة';
+        } else {
+          dom.radarEmptyTitle.textContent = 'رادار الفرص جاهز لأول إشارة';
+          dom.radarEmptyDesc.textContent = 'افتح روابط الإطلاق السريع فوق وسجّل أول تريند أو فرصة بمصدر وتاريخ حقيقي';
+        }
+      }
+    }
+    return;
+  }
+
+  if (dom.radarEmptyState) dom.radarEmptyState.hidden = true;
+
+  dom.radarList.innerHTML = signals
+    .map((sig) => {
+      const urgObj = getRadarUrgencyById(sig.urgency) || RADAR_URGENCY_LEVELS[1];
+      const chObj = getRadarChannelById(sig.channelId);
+      const linkedClient = getClientById(sig.clientId);
+      const safeUrl = sanitizeExternalUrl(sig.url);
+      const six = sig.sixPs && typeof sig.sixPs === 'object' ? sig.sixPs : {};
+      const hasSixPs = Boolean(six.purpose || six.person || six.point || six.valueTrigger);
+      const isPendingDelete = state.pendingDeleteRadarId === sig.id;
+      const urgencyClass =
+        sig.urgency === 'hot' ? 'is-hot' : sig.urgency === 'vault' ? 'is-vault' : 'is-soon';
+
+      const statusButtonsHtml = RADAR_STATUS_OPTIONS.map((st) => {
+        const isCurrent = (sig.status || 'new') === st.id;
+        return `
+          <button
+            type="button"
+            class="status-toggle-btn${isCurrent ? ' is-active' : ''}${st.id === 'published' ? ' is-published' : ''}"
+            data-action="set-radar-status"
+            data-radar-id="${escapeHtml(sig.id)}"
+            data-status="${escapeHtml(st.id)}"
+            aria-pressed="${isCurrent ? 'true' : 'false'}"
+          >
+            ${isCurrent ? ICONS.check : ''}
+            <span>${escapeHtml(st.labelAr)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const manageActionsHtml = isPendingDelete
+        ? `
+          <button type="button" class="btn btn-danger btn-compact" data-action="confirm-delete-radar" data-radar-id="${escapeHtml(sig.id)}">تأكيد الحذف</button>
+          <button type="button" class="btn btn-ghost btn-compact" data-action="cancel-delete-radar">إلغاء</button>
+        `
+        : `
+          <button type="button" class="btn btn-primary btn-grow" data-action="copy-radar-prompt" data-radar-id="${escapeHtml(sig.id)}">
+            ${ICONS.spark}
+            <span>نسخ برومبت للبوست</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="edit-radar" data-radar-id="${escapeHtml(sig.id)}" aria-label="تعديل إشارة الرادار">
+            ${ICONS.edit}
+          </button>
+          <button type="button" class="icon-btn is-danger" data-action="request-delete-radar" data-radar-id="${escapeHtml(sig.id)}" aria-label="حذف إشارة الرادار">
+            ${ICONS.trash}
+          </button>
+        `;
+
+      return `
+        <article class="radar-card" data-radar-id="${escapeHtml(sig.id)}">
+          <div class="radar-card-badges">
+            <span class="urgency-badge ${urgencyClass}">${escapeHtml(urgObj.badgeAr || urgObj.labelAr)}</span>
+            <span class="channel-tag">${escapeHtml(chObj ? chObj.labelAr : sig.channelId || 'رادار')}</span>
+            ${linkedClient ? `<span class="platform-tag">${escapeHtml(linkedClient.name)}</span>` : ''}
+            ${sig.targetSeries ? `<span class="series-tag">${escapeHtml(sig.targetSeries)}</span>` : ''}
+          </div>
+
+          <h3 class="radar-card-title">${escapeHtml(sig.title)}</h3>
+
+          ${sig.angle ? `<div class="radar-angle-box">${escapeHtml(sig.angle)}</div>` : ''}
+
+          ${sig.note ? `<p class="entry-note">${escapeHtml(sig.note)}</p>` : ''}
+
+          ${
+            hasSixPs
+              ? `
+                <div class="radar-sixps-grid">
+                  ${six.purpose ? `<div class="sixp-row"><strong>Purpose:</strong> ${escapeHtml(six.purpose)}</div>` : ''}
+                  ${six.person ? `<div class="sixp-row"><strong>Person:</strong> ${escapeHtml(six.person)}</div>` : ''}
+                  ${six.point ? `<div class="sixp-row"><strong>Point:</strong> ${escapeHtml(six.point)}</div>` : ''}
+                  ${six.valueTrigger ? `<div class="sixp-row"><strong>Trigger:</strong> ${escapeHtml(six.valueTrigger)}</div>` : ''}
+                </div>
+              `
+              : ''
+          }
+
+          ${
+            safeUrl
+              ? `
+                <a class="entry-url" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+                  ${ICONS.externalLink}
+                  <span class="entry-url-text">${escapeHtml(safeUrl)}</span>
+                </a>
+              `
+              : ''
+          }
+
+          ${
+            sig.source
+              ? `<span class="muted-meta">المصدر: ${escapeHtml(sig.source)}</span>`
+              : ''
+          }
+
+          <div class="radar-status-row" role="group" aria-label="حالة تنفيذ الإشارة">
+            ${statusButtonsHtml}
+          </div>
+
+          <div class="radar-card-actions">
+            ${manageActionsHtml}
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+function getSuggestedChannelForClient(clientId) {
+  if (state.radarFilters.channelId) return state.radarFilters.channelId;
+  const matched = RADAR_CHANNELS.find(
+    (ch) => Array.isArray(ch.clientIds) && ch.clientIds.includes(clientId)
+  );
+  return matched ? matched.id : RADAR_CHANNELS[0]?.id || 'radar_marketing';
+}
+
+async function openRadarModal(editRadarId = '') {
+  if (!dom.modalRadar) return;
+
+  lastFocusedBeforeModal = document.activeElement;
+  syncRadarClientOptions();
+
+  if (dom.formRadar) dom.formRadar.reset();
+  radarModalState.editingRadarId = '';
+  radarModalState.urgency = 'soon';
+  radarModalState.status = 'new';
+
+  if (dom.radarId) dom.radarId.value = '';
+  if (dom.inputRadarStatus) dom.inputRadarStatus.value = 'new';
+  if (dom.radarSixpsDetails) dom.radarSixpsDetails.open = false;
+
+  if (editRadarId) {
+    const existing = await getRadarSignal(editRadarId);
+    if (!existing) {
+      showToast('لم يتم العثور على إشارة الرادار المطلوبة', 'error');
+      return;
+    }
+
+    radarModalState.editingRadarId = existing.id;
+    radarModalState.urgency = existing.urgency || 'soon';
+    radarModalState.status = existing.status || 'new';
+
+    if (dom.radarModalTitle) dom.radarModalTitle.textContent = 'تعديل إشارة الرادار';
+    if (dom.btnSaveRadar) dom.btnSaveRadar.textContent = 'حفظ التعديلات';
+    if (dom.radarId) dom.radarId.value = existing.id;
+    if (dom.inputRadarStatus) dom.inputRadarStatus.value = existing.status || 'new';
+    if (dom.inputRadarTitle) dom.inputRadarTitle.value = existing.title || '';
+    if (dom.inputRadarChannel) dom.inputRadarChannel.value = existing.channelId || 'radar_marketing';
+    if (dom.inputRadarClient) dom.inputRadarClient.value = existing.clientId || '';
+    if (dom.inputRadarUrl) dom.inputRadarUrl.value = existing.url || '';
+    if (dom.inputRadarSource) dom.inputRadarSource.value = existing.source || '';
+    if (dom.inputRadarTargetSeries) dom.inputRadarTargetSeries.value = existing.targetSeries || '';
+    if (dom.inputRadarAngle) dom.inputRadarAngle.value = existing.angle || '';
+    if (dom.inputRadarNote) dom.inputRadarNote.value = existing.note || '';
+
+    const six = existing.sixPs && typeof existing.sixPs === 'object' ? existing.sixPs : {};
+    if (dom.inputRadarPurpose) dom.inputRadarPurpose.value = six.purpose || '';
+    if (dom.inputRadarPerson) dom.inputRadarPerson.value = six.person || '';
+    if (dom.inputRadarPoint) dom.inputRadarPoint.value = six.point || '';
+    if (dom.inputRadarTrigger) dom.inputRadarTrigger.value = six.valueTrigger || '';
+    if (dom.radarSixpsDetails && (six.purpose || six.person || six.point || six.valueTrigger)) {
+      dom.radarSixpsDetails.open = true;
+    }
+  } else {
+    if (dom.radarModalTitle) dom.radarModalTitle.textContent = 'رصد تريند أو إشارة جديدة';
+    if (dom.btnSaveRadar) dom.btnSaveRadar.textContent = 'حفظ في الرادار';
+    if (dom.inputRadarClient) dom.inputRadarClient.value = state.activeClientId || '';
+    if (dom.inputRadarChannel) {
+      dom.inputRadarChannel.value = getSuggestedChannelForClient(state.activeClientId);
+    }
+  }
+
+  renderRadarUrgencyButtons();
+  dom.modalRadar.hidden = false;
+  syncBodyModalLock();
+  dom.inputRadarTitle?.focus();
+}
+
+function closeRadarModal() {
+  if (!dom.modalRadar || dom.modalRadar.hidden) return;
+  dom.modalRadar.hidden = true;
+  radarModalState.editingRadarId = '';
+  syncBodyModalLock();
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+  }
+}
+
+async function handleSaveRadarSubmit(event) {
+  event.preventDefault();
+
+  const title = (dom.inputRadarTitle?.value || '').trim();
+  if (!title) {
+    showToast('اكتب عنوان التريند أو الإشارة الأول', 'error');
+    dom.inputRadarTitle?.focus();
+    return;
+  }
+
+  const rawUrl = (dom.inputRadarUrl?.value || '').trim();
+  let safeUrl = '';
+  if (rawUrl) {
+    safeUrl = sanitizeExternalUrl(rawUrl);
+    if (!safeUrl) {
+      showToast('الرابط غير صالح — استخدم رابط يبدأ بـ https:// أو http://', 'error');
+      dom.inputRadarUrl?.focus();
+      return;
+    }
+  }
+
+  if (dom.btnSaveRadar) dom.btnSaveRadar.disabled = true;
+
+  try {
+    const isEdit = Boolean(radarModalState.editingRadarId);
+    await saveRadarSignal({
+      id: isEdit ? radarModalState.editingRadarId : undefined,
+      clientId: dom.inputRadarClient?.value || '',
+      title,
+      channelId: dom.inputRadarChannel?.value || 'radar_marketing',
+      source: (dom.inputRadarSource?.value || '').trim(),
+      url: safeUrl,
+      angle: (dom.inputRadarAngle?.value || '').trim(),
+      urgency: radarModalState.urgency || 'soon',
+      sixPs: {
+        purpose: (dom.inputRadarPurpose?.value || '').trim(),
+        person: (dom.inputRadarPerson?.value || '').trim(),
+        point: (dom.inputRadarPoint?.value || '').trim(),
+        valueTrigger: (dom.inputRadarTrigger?.value || '').trim(),
+      },
+      targetSeries: (dom.inputRadarTargetSeries?.value || '').trim(),
+      status: radarModalState.status || 'new',
+      note: (dom.inputRadarNote?.value || '').trim(),
+    });
+
+    closeRadarModal();
+    await refreshRadarData();
+    showToast(isEdit ? 'تم تحديث إشارة الرادار' : 'تم حفظ الإشارة في الرادار بنجاح', 'success');
+  } catch (err) {
+    showToast(err?.message || 'حدث خطأ أثناء حفظ إشارة الرادار', 'error');
+  } finally {
+    if (dom.btnSaveRadar) dom.btnSaveRadar.disabled = false;
+  }
+}
+
+/* ==========================================================================
+   RENDERERS: VIEW 3 — CLIENT MASTER BRIEF & COMPETITORS MATRIX
+   ========================================================================== */
+
+function renderClientMasterBrief() {
+  if (!dom.clientBriefCard) return;
+  const client = getActiveClient();
+  if (!client) {
+    dom.clientBriefCard.innerHTML = '';
+    return;
+  }
+
+  const hasRichBrief = Boolean(
+    client.role ||
+      client.positioning ||
+      client.audience ||
+      client.tone ||
+      (Array.isArray(client.pillars) && client.pillars.length > 0) ||
+      client.verifiedProof ||
+      client.proofBoundary ||
+      (Array.isArray(client.quickAngles) && client.quickAngles.length > 0) ||
+      client.masterBriefMd
+  );
+
+  const pillarsHtml =
+    Array.isArray(client.pillars) && client.pillars.length > 0
+      ? `
+        <div class="brief-block">
+          <span class="brief-block-label">محاور المحتوى (Content Pillars)</span>
+          <ul class="brief-list">
+            ${client.pillars
+              .map((p) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(p)}</span></li>`)
+              .join('')}
+          </ul>
+        </div>
+      `
+      : '';
+
+  const anglesHtml =
+    Array.isArray(client.quickAngles) && client.quickAngles.length > 0
+      ? `
+        <div class="brief-block">
+          <span class="brief-block-label">زوايا سريعة مجرّبة للكتابة</span>
+          <ul class="brief-list">
+            ${client.quickAngles
+              .map((a) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(a)}</span></li>`)
+              .join('')}
+          </ul>
+        </div>
+      `
+      : '';
+
+  const fullBriefDetailsHtml = client.masterBriefMd
+    ? `
+      <details id="client-brief-details" class="collapsible-panel">
+        <summary id="btn-toggle-brief-full" class="collapsible-summary">
+          <span class="collapsible-summary-title">عرض المرجع التشغيلي الكامل (Full Master Brief)</span>
+          ${ICONS.chevronDown}
+        </summary>
+        <div class="collapsible-body">
+          <div id="client-brief-full" class="brief-md-view" dir="rtl">
+            ${renderSafeMarkdownToHtml(client.masterBriefMd)}
+          </div>
+        </div>
+      </details>
+    `
+    : `<div id="client-brief-full" class="brief-md-view" hidden></div>`;
+
+  dom.clientBriefCard.innerHTML = `
+    <div class="brief-head">
+      <div class="brief-title-row">
+        <h3 class="brief-client-title">${escapeHtml(client.name)}</h3>
+        ${
+          client.isPreloaded
+            ? `<span class="status-pill is-verified">بريف موثّق</span>`
+            : `<span class="status-pill">مساحة مخصصة</span>`
+        }
+      </div>
+      ${client.niche ? `<p class="muted-meta">${escapeHtml(client.niche)}</p>` : ''}
+    </div>
+
+    <button type="button" id="btn-copy-client-brief" class="btn btn-primary btn-block" data-action="copy-client-brief">
+      ${ICONS.copy}
+      <span>نسخ بريف العميل لـ Gemini / Hoda</span>
+    </button>
+
+    ${
+      hasRichBrief
+        ? `
+          <div class="brief-grid">
+            ${
+              client.role
+                ? `<div class="brief-block"><span class="brief-block-label">الدور والمسؤولية</span><p class="brief-block-text">${escapeHtml(client.role)}</p></div>`
+                : ''
+            }
+            ${
+              client.positioning
+                ? `<div class="brief-block"><span class="brief-block-label">التموضع (Positioning)</span><p class="brief-block-text">${escapeHtml(client.positioning)}</p></div>`
+                : ''
+            }
+            ${
+              client.audience
+                ? `<div class="brief-block"><span class="brief-block-label">الجمهور المستهدف</span><p class="brief-block-text">${escapeHtml(client.audience)}</p></div>`
+                : ''
+            }
+            ${
+              client.tone
+                ? `<div class="brief-block"><span class="brief-block-label">نبرة الصوت (Brand Voice)</span><p class="brief-block-text">${escapeHtml(client.tone)}</p></div>`
+                : ''
+            }
+            ${pillarsHtml}
+            ${
+              client.verifiedProof
+                ? `<div class="proof-highlight-box"><span class="brief-block-label">الإثبات والنتائج الموثّقة</span><p class="brief-block-text">${escapeHtml(client.verifiedProof)}</p></div>`
+                : ''
+            }
+            ${
+              client.proofBoundary
+                ? `<div class="boundary-warning-box"><span class="brief-block-label">حد الإثبات الصارم · Fact-To-Copy Firewall</span><p class="brief-block-text">${escapeHtml(client.proofBoundary)}</p></div>`
+                : ''
+            }
+            ${anglesHtml}
+          </div>
+          ${fullBriefDetailsHtml}
+        `
+        : `
+          <div class="brief-block">
+            <span class="brief-block-label">ملخص المساحة</span>
+            <p class="brief-block-text">المساحة دي مخصصة لعميل جديد — أضف منافسين وسجّل ملاحظاتك على مسطرة التحليل، وانسخ البريف + التحليل الكامل لـ Hoda OS في أي وقت.</p>
+          </div>
+          ${fullBriefDetailsHtml}
+        `
+    }
+  `;
+}
 
 function renderCompetitorsView() {
   if (!dom.competitorsGrid) return;
@@ -1069,18 +2046,376 @@ function renderCompetitorsView() {
 }
 
 /* ==========================================================================
-   RENDERER: EXPORT & SYNC HUB
+   RENDERERS: VIEW 4 — BRAIN OS (IDENTITY, CHECKLIST, GUIDE & SUPER EXPORT)
    ========================================================================== */
 
+function renderMahmoudIdentityVault() {
+  if (dom.mahmoudProfileCard) {
+    dom.mahmoudProfileCard.innerHTML = `
+      <div class="brief-head">
+        <div class="brief-title-row">
+          <div>
+            <h3 class="profile-name-ar">${escapeHtml(MAHMOUD_PROFILE.nameAr)}</h3>
+            <p class="profile-title">${escapeHtml(MAHMOUD_PROFILE.nameEn)} · ${escapeHtml(MAHMOUD_PROFILE.title)}</p>
+          </div>
+          <span class="status-pill is-verified">Hoda OS</span>
+        </div>
+        <p class="muted-meta">${escapeHtml(MAHMOUD_PROFILE.location)}</p>
+      </div>
+
+      <div class="profile-quote-box">
+        <p class="profile-philosophy">${escapeHtml(MAHMOUD_PROFILE.philosophy)}</p>
+        <span class="profile-creed">${escapeHtml(MAHMOUD_PROFILE.creed)}</span>
+      </div>
+
+      <p class="brief-block-text">${escapeHtml(MAHMOUD_PROFILE.bioShortAr)}</p>
+      <p class="muted-meta">${escapeHtml(MAHMOUD_PROFILE.background)}</p>
+
+      <div class="profile-actions-row">
+        <button type="button" id="btn-copy-wa-pitch" class="btn btn-primary" data-action="copy-wa-pitch">
+          ${ICONS.copy}
+          <span>نسخ رسالة الإغلاق لواتساب</span>
+        </button>
+        <button type="button" id="btn-copy-bio" class="btn btn-secondary" data-action="copy-bio">
+          ${ICONS.copy}
+          <span>نسخ البايو التعريفي</span>
+        </button>
+      </div>
+    `;
+  }
+
+  if (dom.mahmoudLinksGrid) {
+    dom.mahmoudLinksGrid.innerHTML = (MAHMOUD_PROFILE.links || [])
+      .map((link) => {
+        const safeUrl = sanitizeExternalUrl(link.url);
+        if (!safeUrl) return '';
+        return `
+          <div class="link-row-card">
+            <div class="link-row-meta">
+              <span class="link-row-label">${escapeHtml(link.labelAr)}</span>
+              <span class="link-row-handle mono-stat">${escapeHtml(link.handle || safeUrl)}</span>
+            </div>
+            <div class="link-row-actions">
+              <button
+                type="button"
+                class="btn btn-secondary btn-compact"
+                data-action="copy-profile-link"
+                data-url="${escapeHtml(safeUrl)}"
+                data-label="${escapeHtml(link.labelAr)}"
+              >
+                ${ICONS.copy}
+                <span>نسخ</span>
+              </button>
+              <a
+                class="icon-btn"
+                href="${escapeHtml(safeUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="فتح ${escapeHtml(link.labelAr)}"
+              >
+                ${ICONS.externalLink}
+              </a>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  if (dom.verifiedProofList) {
+    dom.verifiedProofList.innerHTML = (MAHMOUD_PROFILE.verifiedProof || [])
+      .map(
+        (item) => `
+          <article class="proof-card">
+            <h4 class="proof-card-title">${escapeHtml(item.title)}</h4>
+            <div class="proof-metric-pill">${escapeHtml(item.metric)}</div>
+            <p class="proof-context">${escapeHtml(item.context)}</p>
+            <div class="proof-boundary-box">
+              <span class="proof-boundary-label">حد الإثبات · Fact-To-Copy Firewall</span>
+              <span>${escapeHtml(item.boundary)}</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-secondary btn-block"
+              data-action="copy-proof-item"
+              data-proof-id="${escapeHtml(item.id)}"
+            >
+              ${ICONS.copy}
+              <span>نسخ الإثبات الموثّق للرد السريع</span>
+            </button>
+          </article>
+        `
+      )
+      .join('');
+  }
+
+  if (dom.workshopCheatsheetWrap) {
+    const seriesHtml = (WORKSHOP_CHEATSHEET.series || [])
+      .map(
+        (s) => `
+          <article class="series-card">
+            <div class="section-card-head">
+              <span class="series-tag-title">${escapeHtml(s.tag)}</span>
+              <span class="platform-tag">Home: ${escapeHtml(s.homeTurf)}</span>
+            </div>
+            <p class="brief-block-text">${escapeHtml(s.titleAr)}</p>
+            <div class="meta-kv-list">
+              <div><strong>الثانوي والمضاعف:</strong> ${escapeHtml(s.secondary)} · ${escapeHtml(s.multiplier)}</div>
+              <div><strong>KPI:</strong> ${escapeHtml(s.kpi)}</div>
+              <div><strong>الفورمات:</strong> ${escapeHtml(s.format)}</div>
+              <div><strong>الصوت:</strong> ${escapeHtml(s.voice)}</div>
+            </div>
+          </article>
+        `
+      )
+      .join('');
+
+    const platformsHtml = (WORKSHOP_CHEATSHEET.platforms || [])
+      .map(
+        (p) => `
+          <article class="platform-card">
+            <h4 class="proof-card-title">${escapeHtml(p.nameAr)}</h4>
+            <div class="meta-kv-list">
+              <div><strong>أقوى إشارة خوارزمية:</strong> ${escapeHtml(p.topSignal)}</div>
+              <div><strong>النبرة:</strong> ${escapeHtml(p.voice)}</div>
+              <div><strong>الفورمات:</strong> ${escapeHtml(p.format)}</div>
+              <div><strong>القيود والمحاذير:</strong> ${escapeHtml(p.limits)}</div>
+              <div><strong>أفضل أوقات النشر:</strong> ${escapeHtml(p.bestTimes)}</div>
+            </div>
+          </article>
+        `
+      )
+      .join('');
+
+    dom.workshopCheatsheetWrap.innerHTML = `
+      <div class="card vault-section-card">
+        <div class="section-card-head">
+          <h3 class="card-title">سلاسل الورشة الثلاث (2026)</h3>
+          <span class="status-pill">${escapeHtml(WORKSHOP_CHEATSHEET.modelName)}</span>
+        </div>
+        <p class="muted-meta">${escapeHtml(WORKSHOP_CHEATSHEET.weeklyBudget)}</p>
+        <div class="hint-box">${escapeHtml(WORKSHOP_CHEATSHEET.designHack)}</div>
+        ${seriesHtml}
+      </div>
+
+      <div class="card vault-section-card">
+        <div class="section-card-head">
+          <h3 class="card-title">ورقة غش خوارزميات 2026 (FB / LI / IG / X)</h3>
+          <span class="muted-meta">4 منصات</span>
+        </div>
+        ${platformsHtml}
+      </div>
+    `;
+  }
+}
+
+/* ---------- SUB-TAB 2: INTERACTIVE 12-POINT CHECKLIST ---------- */
+
+function loadChecklistState() {
+  state.checkedChecklistIds = new Set();
+  try {
+    const raw = localStorage.getItem(STORAGE_CHECKLIST_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const validIds = new Set(COPY_DNA_CHECKLIST.map((item) => item.id));
+      for (const id of parsed) {
+        if (validIds.has(id)) state.checkedChecklistIds.add(id);
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+}
+
+function saveChecklistState() {
+  try {
+    localStorage.setItem(
+      STORAGE_CHECKLIST_KEY,
+      JSON.stringify(Array.from(state.checkedChecklistIds))
+    );
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+function renderChecklistView() {
+  const total = COPY_DNA_CHECKLIST.length;
+  const checkedCount = state.checkedChecklistIds.size;
+  const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
+
+  if (dom.checklistProgressCount) {
+    dom.checklistProgressCount.textContent = `${checkedCount} / ${total}`;
+  }
+  if (dom.checklistProgressPct) {
+    dom.checklistProgressPct.textContent = `${pct}%`;
+  }
+  if (dom.checklistProgressBar) {
+    dom.checklistProgressBar.style.width = `${pct}%`;
+    dom.checklistProgressBar.classList.toggle('is-complete', checkedCount === total && total > 0);
+  }
+  if (dom.checklistProgressTrack) {
+    dom.checklistProgressTrack.setAttribute('aria-valuenow', String(pct));
+  }
+  if (dom.checklistStatusLabel) {
+    dom.checklistStatusLabel.textContent =
+      checkedCount === total && total > 0
+        ? 'النص جاهز للنشر بثقة 100% — مرّ بكل بوابات الورشة'
+        : `متبقي ${total - checkedCount} نقطة فحص قبل النشر`;
+  }
+
+  if (!dom.checklistItems) return;
+
+  dom.checklistItems.innerHTML = CHECKLIST_CATEGORIES.map((cat) => {
+    const items = COPY_DNA_CHECKLIST.filter((item) => item.category === cat.id);
+    if (items.length === 0) return '';
+
+    const itemsHtml = items
+      .map((item) => {
+        const isChecked = state.checkedChecklistIds.has(item.id);
+        return `
+          <button
+            type="button"
+            class="check-item${isChecked ? ' is-checked' : ''}"
+            role="checkbox"
+            aria-checked="${isChecked ? 'true' : 'false'}"
+            data-check-id="${escapeHtml(item.id)}"
+          >
+            <span class="check-box" aria-hidden="true">${isChecked ? ICONS.check : ''}</span>
+            <span class="check-item-body">
+              <span class="check-item-label">${escapeHtml(item.labelAr)}</span>
+              <span class="check-item-detail">${escapeHtml(item.detailAr)}</span>
+            </span>
+          </button>
+        `;
+      })
+      .join('');
+
+    return `
+      <div class="card checklist-group-card">
+        <h4 class="card-title">${escapeHtml(cat.titleAr)}</h4>
+        ${itemsHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+/* ---------- SUB-TAB 3: MOBILE REMOTE WORKFLOW GUIDE ---------- */
+
+function renderMobileWorkflowGuide() {
+  if (dom.mobileGuideHero) {
+    dom.mobileGuideHero.innerHTML = `
+      <span class="export-hero-badge" dir="ltr">MOBILE REMOTE PLAYBOOK</span>
+      <h3 class="card-title">${escapeHtml(MOBILE_WORKFLOW_GUIDE.headlineAr)}</h3>
+      <p class="muted-meta">${escapeHtml(MOBILE_WORKFLOW_GUIDE.subtitleAr)}</p>
+    `;
+  }
+
+  if (dom.mobileGuideRoutines) {
+    const actionLabelMap = {
+      morning_radar: 'افتح تبويب الرادار الآن',
+      scroll_capture: 'افتح شاشة الالتقاط السريع',
+      mobile_writing_factory: 'افتح تبويب السوبر تصدير',
+      whatsapp_closing: 'افتح هويتي وروابط واتساب',
+    };
+
+    dom.mobileGuideRoutines.innerHTML = (MOBILE_WORKFLOW_GUIDE.routines || [])
+      .map((routine) => {
+        const stepsHtml = (routine.steps || [])
+          .map(
+            (step, sIdx) =>
+              `<li><span class="step-num mono-stat">${sIdx + 1}</span><span>${escapeHtml(step)}</span></li>`
+          )
+          .join('');
+
+        return `
+          <article class="card routine-card">
+            <div class="routine-head">
+              <span class="routine-num mono-stat">0${escapeHtml(routine.order)}</span>
+              <div class="routine-head-meta">
+                <div class="routine-pills">
+                  <span class="platform-tag">${escapeHtml(routine.timeLabelAr)}</span>
+                  <span class="series-tag">${escapeHtml(routine.durationAr)}</span>
+                </div>
+                <h4 class="card-title">${escapeHtml(routine.titleAr)}</h4>
+              </div>
+            </div>
+
+            <p class="muted-meta">${escapeHtml(routine.goalAr)}</p>
+
+            <ol class="guide-steps">${stepsHtml}</ol>
+
+            <div class="routine-tip-box">
+              <strong>نصيحة الورشة:</strong> ${escapeHtml(routine.proTipAr)}
+            </div>
+
+            <button
+              type="button"
+              class="btn btn-secondary btn-block"
+              data-action="guide-jump"
+              data-routine-id="${escapeHtml(routine.id)}"
+            >
+              <span>${escapeHtml(actionLabelMap[routine.id] || 'افتح الأداة الآن')}</span>
+              ${ICONS.arrowLeft}
+            </button>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  if (dom.mobileInstallTips) {
+    dom.mobileInstallTips.innerHTML = (MOBILE_WORKFLOW_GUIDE.installTipsAr || [])
+      .map((tip) => `<div class="install-tip-item">${escapeHtml(tip)}</div>`)
+      .join('');
+  }
+}
+
+/* ---------- SUB-TAB 4: SUPER EXPORT & SYNC HUB ---------- */
+
 function renderExportPreview() {
-  if (!dom.mdPreview) return;
   const activeClient = getActiveClient();
-  const markdown = buildHodaMarkdown(activeClient, state.allClientEntries);
+  const clientSignals = getActiveClientRadarSignals();
   const coverage = computeSopCoverage(state.allClientEntries);
 
-  dom.mdPreview.textContent = markdown;
+  if (dom.superPromptSummary) {
+    const clientLabel = activeClient ? activeClient.name : 'العميل النشط';
+    dom.superPromptSummary.textContent = `يجمع هويتك و Copy DNA + بريف ${clientLabel} + ${state.allClientEntries.length} ملاحظة تحليل + ${clientSignals.length} إشارة رادار في ضغطة واحدة`;
+  }
+
+  if (dom.exportPreviewTabs) {
+    const modeButtons = dom.exportPreviewTabs.querySelectorAll('[data-preview-mode]');
+    for (const btn of modeButtons) {
+      const isActive = btn.dataset.previewMode === state.exportPreviewMode;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+  }
+
+  if (!dom.mdPreview) return;
+
+  let previewText = '';
+  let metaText = '';
+
+  if (state.exportPreviewMode === 'dossier') {
+    previewText = buildHodaMarkdown(activeClient, state.allClientEntries);
+    metaText = `${state.allClientEntries.length} ملاحظة · ${coverage.percent}% SOP`;
+  } else if (state.exportPreviewMode === 'radar') {
+    previewText = buildRadarDigestMarkdown(state.allRadarSignals, state.clients);
+    metaText = `${state.allRadarSignals.length} إشارة رادار`;
+  } else {
+    previewText = buildSuperHodaPrompt(
+      activeClient,
+      state.allClientEntries,
+      clientSignals,
+      MAHMOUD_PROFILE
+    );
+    metaText = `Super Prompt · ${state.allClientEntries.length} SOP · ${clientSignals.length} رادار`;
+  }
+
+  dom.mdPreview.textContent = previewText;
   if (dom.mdPreviewMeta) {
-    dom.mdPreviewMeta.textContent = `${state.allClientEntries.length} ملاحظة · ${coverage.percent}% SOP`;
+    dom.mdPreviewMeta.textContent = metaText;
   }
 }
 
@@ -1151,7 +2486,7 @@ function closeClientsModal() {
 }
 
 /* ==========================================================================
-   QUICK CAPTURE MODAL — FORM, CHIPS, VOICE STUDIO & SCREENSHOTS
+   QUICK CAPTURE MODAL — FORM, CHIPS, VOICE STUDIO & SCREENSHOTS (v1 Preserved)
    ========================================================================== */
 
 function populateCaptureStaticSelects() {
@@ -1386,7 +2721,6 @@ async function toggleAudioRecording() {
     return;
   }
 
-  // Stop live dictation before starting mic recording to avoid hardware conflict on mobile
   if (captureState.isDictating) {
     stopArabicDictation();
   }
@@ -1425,7 +2759,6 @@ async function toggleAudioRecording() {
 
   captureState.isStartingRecording = false;
 
-  // If the capture modal was closed while awaiting microphone permission, release tracks immediately
   if (!dom.modalCapture || dom.modalCapture.hidden) {
     for (const track of stream.getTracks()) {
       try {
@@ -1813,7 +3146,6 @@ async function openCaptureModal(options = {}) {
   dom.modalCapture.hidden = false;
   syncBodyModalLock();
 
-  // Focus the first unfilled essential field
   if (dom.inputCompetitor && !dom.inputCompetitor.value.trim()) {
     dom.inputCompetitor.focus();
   } else {
@@ -1842,7 +3174,6 @@ async function handleSaveCaptureSubmit(event) {
     stopArabicDictation();
   }
 
-  // Wait for any in-flight screenshot compression to finish before validating/saving
   await captureState.imageProcessingPromise;
 
   const competitorName = (dom.inputCompetitor?.value || '').trim();
@@ -1886,7 +3217,6 @@ async function handleSaveCaptureSubmit(event) {
     const isEdit = Boolean(captureState.editingEntryId);
     const entryId = isEdit ? captureState.editingEntryId : generateId('entry');
 
-    // Persist new screenshot blobs to IndexedDB media store
     const screenshotIds = [];
     for (const shot of captureState.screenshots) {
       if (shot.existingMediaId) {
@@ -1897,7 +3227,6 @@ async function handleSaveCaptureSubmit(event) {
       }
     }
 
-    // Persist new audio blob to IndexedDB media store
     let audioId = null;
     let audioDurationSec = 0;
     if (captureState.audio) {
@@ -1925,7 +3254,6 @@ async function handleSaveCaptureSubmit(event) {
       rating: Number(dom.inputRating?.value || 2),
     });
 
-    // Ensure competitor name is registered on the active client profile
     const activeClient = getActiveClient();
     if (activeClient) {
       const existingComps = Array.isArray(activeClient.competitors)
@@ -2023,6 +3351,13 @@ function bindEvents() {
     });
   }
 
+  // Brain OS 4 segmented sub-tabs
+  for (const btn of dom.brainSubtabButtons) {
+    btn.addEventListener('click', () => {
+      switchBrainSubtab(btn.dataset.subtab);
+    });
+  }
+
   // Open Quick Capture FAB & Empty State button
   dom.btnOpenCapture?.addEventListener('click', () => {
     openCaptureModal();
@@ -2033,11 +3368,16 @@ function bindEvents() {
 
   // Header Quick Search button
   dom.btnToggleSearch?.addEventListener('click', () => {
-    if (state.activeView !== 'board') {
-      switchView('board');
+    if (state.activeView === 'radar') {
+      dom.searchRadar?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      dom.searchRadar?.focus();
+    } else {
+      if (state.activeView !== 'board') {
+        switchView('board');
+      }
+      dom.boardSearchWrap?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      dom.searchEntries?.focus();
     }
-    dom.boardSearchWrap?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    dom.searchEntries?.focus();
     dom.btnToggleSearch.setAttribute('aria-expanded', 'true');
   });
 
@@ -2048,7 +3388,7 @@ function bindEvents() {
     if (event.target === dom.modalClients) closeClientsModal();
   });
 
-  // Clients list delegation (select / inline delete confirm)
+  // Clients list delegation
   dom.clientsList?.addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-action]');
     if (!btn) return;
@@ -2110,7 +3450,7 @@ function bindEvents() {
     }
   });
 
-  // Missing SOP Dimension pill -> Quick Capture with that dimension pre-selected
+  // Missing SOP Dimension pill -> Quick Capture
   dom.sopMissingPills?.addEventListener('click', (event) => {
     const pill = event.target.closest('[data-missing-dim]');
     if (!pill) return;
@@ -2157,7 +3497,7 @@ function bindEvents() {
     await applyEntryFiltersAndRender();
   });
 
-  // Entries list delegation (edit / inline delete / open lightbox)
+  // Entries list delegation
   dom.entriesList?.addEventListener('click', async (event) => {
     const trigger = event.target.closest('[data-action]');
     if (!trigger) return;
@@ -2202,7 +3542,167 @@ function bindEvents() {
     }
   });
 
-  // Competitors View: Add named competitor
+  /* ---------- RADAR HUB EVENTS ---------- */
+
+  dom.btnOpenRadarModal?.addEventListener('click', () => {
+    openRadarModal();
+  });
+  dom.btnEmptyRadar?.addEventListener('click', () => {
+    openRadarModal();
+  });
+
+  dom.radarChannelChips?.addEventListener('click', async (event) => {
+    const chip = event.target.closest('[data-radar-channel]');
+    if (!chip) return;
+    const chId = chip.dataset.radarChannel || '';
+    state.radarFilters.channelId =
+      state.radarFilters.channelId === chId && chId !== '' ? '' : chId;
+    await refreshRadarData();
+  });
+
+  dom.filterRadarUrgency?.addEventListener('change', async () => {
+    state.radarFilters.urgency = dom.filterRadarUrgency.value || '';
+    await refreshRadarData();
+  });
+
+  dom.filterRadarStatus?.addEventListener('change', async () => {
+    state.radarFilters.status = dom.filterRadarStatus.value || '';
+    await refreshRadarData();
+  });
+
+  dom.searchRadar?.addEventListener('input', () => {
+    const val = dom.searchRadar.value || '';
+    if (dom.btnClearRadarSearch) dom.btnClearRadarSearch.hidden = !val.trim();
+    if (radarSearchDebounceTimer) window.clearTimeout(radarSearchDebounceTimer);
+    radarSearchDebounceTimer = window.setTimeout(async () => {
+      state.radarFilters.query = val.trim();
+      await refreshRadarData();
+    }, 100);
+  });
+
+  dom.btnClearRadarSearch?.addEventListener('click', async () => {
+    if (dom.searchRadar) {
+      dom.searchRadar.value = '';
+      dom.searchRadar.focus();
+    }
+    dom.btnClearRadarSearch.hidden = true;
+    state.radarFilters.query = '';
+    await refreshRadarData();
+  });
+
+  // Radar Signals Feed delegation
+  dom.radarList?.addEventListener('click', async (event) => {
+    const trigger = event.target.closest('[data-action]');
+    if (!trigger) return;
+    const action = trigger.dataset.action;
+    const radarId = trigger.dataset.radarId || '';
+
+    if (action === 'set-radar-status' && radarId) {
+      const nextStatus = trigger.dataset.status || 'new';
+      try {
+        await saveRadarSignal({ id: radarId, status: nextStatus });
+        await refreshRadarData();
+        const labelObj = RADAR_STATUS_OPTIONS.find((s) => s.id === nextStatus);
+        showToast(`تم تحديث حالة الإشارة إلى: ${labelObj ? labelObj.labelAr : nextStatus}`, 'info');
+      } catch (err) {
+        showToast(err?.message || 'تعذر تحديث الحالة', 'error');
+      }
+      return;
+    }
+
+    if (action === 'copy-radar-prompt' && radarId) {
+      const signal = state.allRadarSignals.find((s) => s.id === radarId);
+      if (!signal) return;
+      const linkedClient = getClientById(signal.clientId) || getActiveClient();
+      const promptText = buildRadarSignalPrompt(signal, linkedClient, MAHMOUD_PROFILE);
+      const ok = await copyTextToClipboard(promptText);
+      showToast(
+        ok ? 'تم نسخ برومبت البوست الجاهز لـ Hoda / Gemini' : 'تعذر النسخ التلقائي للحافظة',
+        ok ? 'success' : 'error'
+      );
+      return;
+    }
+
+    if (action === 'edit-radar' && radarId) {
+      await openRadarModal(radarId);
+      return;
+    }
+
+    if (action === 'request-delete-radar' && radarId) {
+      state.pendingDeleteRadarId = radarId;
+      renderRadarSignalsList();
+      return;
+    }
+
+    if (action === 'cancel-delete-radar') {
+      state.pendingDeleteRadarId = null;
+      renderRadarSignalsList();
+      return;
+    }
+
+    if (action === 'confirm-delete-radar' && radarId) {
+      try {
+        await deleteRadarSignal(radarId);
+        state.pendingDeleteRadarId = null;
+        await refreshRadarData();
+        showToast('تم حذف إشارة الرادار', 'info');
+      } catch (err) {
+        showToast(err?.message || 'تعذر حذف الإشارة', 'error');
+      }
+    }
+  });
+
+  // Radar Modal Controls
+  dom.btnCloseRadar?.addEventListener('click', closeRadarModal);
+  dom.btnCloseRadarX?.addEventListener('click', closeRadarModal);
+  dom.modalRadar?.addEventListener('click', (event) => {
+    if (event.target === dom.modalRadar) closeRadarModal();
+  });
+  dom.formRadar?.addEventListener('submit', handleSaveRadarSubmit);
+
+  dom.radarUrgencyGroup?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-urgency]');
+    if (!btn) return;
+    radarModalState.urgency = btn.dataset.urgency || 'soon';
+    renderRadarUrgencyButtons();
+  });
+
+  dom.btnPasteRadarUrl?.addEventListener('click', async () => {
+    if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+      dom.inputRadarUrl?.focus();
+      showToast('اضغط مطولاً داخل خانة الرابط واعمل لصق يدوياً', 'info');
+      return;
+    }
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        showToast('الحافظة فاضية حالياً', 'info');
+        return;
+      }
+      const extracted = extractFirstUrlFromText(text) || text;
+      if (dom.inputRadarUrl) dom.inputRadarUrl.value = extracted;
+      showToast('تم لصق رابط الرادار بنجاح', 'success');
+    } catch {
+      dom.inputRadarUrl?.focus();
+      showToast('المتصفح منع القراءة التلقائية — الصق الرابط يدوياً في الخانة', 'info');
+    }
+  });
+
+  /* ---------- MASTER BRIEF & COMPETITORS EVENTS ---------- */
+
+  dom.clientBriefCard?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-action="copy-client-brief"]');
+    if (!btn) return;
+    const activeClient = getActiveClient();
+    if (!activeClient) return;
+    const briefMd = buildClientBriefMarkdown(activeClient);
+    const ok = await copyTextToClipboard(briefMd);
+    showToast(
+      ok ? `تم نسخ بريف ${activeClient.name} جاهز لـ Gemini / Hoda` : 'تعذر النسخ التلقائي للحافظة',
+      ok ? 'success' : 'error'
+    );
+  });
+
   dom.formAddCompetitor?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const newName = (dom.inputNewCompetitor?.value || '').trim();
@@ -2236,7 +3736,6 @@ function bindEvents() {
     }
   });
 
-  // Competitors Grid delegation
   dom.competitorsGrid?.addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-action]');
     if (!btn) return;
@@ -2256,7 +3755,198 @@ function bindEvents() {
     }
   });
 
-  // Quick Capture Modal controls
+  /* ---------- BRAIN OS VAULT EVENTS (IDENTITY, CHECKLIST, GUIDE, EXPORT) ---------- */
+
+  dom.subtabIdentity?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+
+    if (action === 'copy-wa-pitch') {
+      const ok = await copyTextToClipboard(MAHMOUD_PROFILE.whatsappPitchAr);
+      showToast(
+        ok ? 'تم نسخ رسالة التعريف والإغلاق لواتساب' : 'تعذر النسخ التلقائي للحافظة',
+        ok ? 'success' : 'error'
+      );
+      return;
+    }
+
+    if (action === 'copy-bio') {
+      const ok = await copyTextToClipboard(MAHMOUD_PROFILE.bioShortAr);
+      showToast(
+        ok ? 'تم نسخ البايو التعريفي لمحمود متولي' : 'تعذر النسخ التلقائي للحافظة',
+        ok ? 'success' : 'error'
+      );
+      return;
+    }
+
+    if (action === 'copy-profile-link') {
+      const url = btn.dataset.url || '';
+      const label = btn.dataset.label || 'الرابط';
+      const ok = await copyTextToClipboard(url);
+      showToast(
+        ok ? `تم نسخ رابط ${label}` : 'تعذر النسخ التلقائي للحافظة',
+        ok ? 'success' : 'error'
+      );
+      return;
+    }
+
+    if (action === 'copy-proof-item') {
+      const proofId = btn.dataset.proofId || '';
+      const item = (MAHMOUD_PROFILE.verifiedProof || []).find((p) => p.id === proofId);
+      if (!item) return;
+      const snippet = `${item.title}\n${item.metric}\n${item.context}\nملاحظة الإثبات: ${item.boundary}`;
+      const ok = await copyTextToClipboard(snippet);
+      showToast(
+        ok ? `تم نسخ إثبات ${item.title}` : 'تعذر النسخ التلقائي للحافظة',
+        ok ? 'success' : 'error'
+      );
+    }
+  });
+
+  // Checklist toggle & reset
+  dom.checklistItems?.addEventListener('click', (event) => {
+    const itemBtn = event.target.closest('[data-check-id]');
+    if (!itemBtn) return;
+    const id = itemBtn.dataset.checkId || '';
+    if (!id) return;
+
+    if (state.checkedChecklistIds.has(id)) {
+      state.checkedChecklistIds.delete(id);
+    } else {
+      state.checkedChecklistIds.add(id);
+    }
+    saveChecklistState();
+    renderChecklistView();
+  });
+
+  dom.btnResetChecklist?.addEventListener('click', () => {
+    state.checkedChecklistIds.clear();
+    saveChecklistState();
+    renderChecklistView();
+    showToast('تم تصفير قائمة الفحص لبوست جديد', 'info');
+  });
+
+  // Mobile Guide quick jumps
+  dom.mobileGuideRoutines?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action="guide-jump"]');
+    if (!btn) return;
+    const routineId = btn.dataset.routineId || '';
+    if (routineId === 'morning_radar') {
+      switchView('radar');
+    } else if (routineId === 'scroll_capture') {
+      openCaptureModal();
+    } else if (routineId === 'mobile_writing_factory') {
+      switchView('brain', { subtab: 'export' });
+    } else if (routineId === 'whatsapp_closing') {
+      switchView('brain', { subtab: 'identity' });
+    }
+  });
+
+  // Export preview mode switcher
+  dom.exportPreviewTabs?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-preview-mode]');
+    if (!btn) return;
+    state.exportPreviewMode = btn.dataset.previewMode || 'super';
+    renderExportPreview();
+  });
+
+  // Super Export & v1 Export Hub actions
+  dom.btnCopySuperPrompt?.addEventListener('click', async () => {
+    const activeClient = getActiveClient();
+    const superText = buildSuperHodaPrompt(
+      activeClient,
+      state.allClientEntries,
+      getActiveClientRadarSignals(),
+      MAHMOUD_PROFILE
+    );
+    const ok = await copyTextToClipboard(superText);
+    if (ok) {
+      showToast('تم نسخ السوبر برومبت الكامل جاهز لـ Hoda OS / Gemini', 'success');
+    } else {
+      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
+    }
+  });
+
+  dom.btnCopyMd?.addEventListener('click', async () => {
+    const activeClient = getActiveClient();
+    const md = buildHodaMarkdown(activeClient, state.allClientEntries);
+    const ok = await copyTextToClipboard(md);
+    if (ok) {
+      showToast('تم نسخ ملف Markdown التحليل جاهز لـ Hoda OS / Gemini', 'success');
+    } else {
+      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
+    }
+  });
+
+  dom.btnCopyRadarMd?.addEventListener('click', async () => {
+    const radarMd = buildRadarDigestMarkdown(state.allRadarSignals, state.clients);
+    const ok = await copyTextToClipboard(radarMd);
+    if (ok) {
+      showToast('تم نسخ ملخص الرادار الكامل Markdown', 'success');
+    } else {
+      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
+    }
+  });
+
+  dom.btnDownloadMd?.addEventListener('click', () => {
+    const activeClient = getActiveClient();
+    const md = buildHodaMarkdown(activeClient, state.allClientEntries);
+    const filename = buildSafeExportFilename(activeClient?.name || 'workshop', 'md');
+    downloadTextFile(filename, md, 'text/markdown;charset=utf-8');
+    showToast('تم تحميل ملف Markdown بنجاح', 'success');
+  });
+
+  dom.btnDownloadCsv?.addEventListener('click', () => {
+    const activeClient = getActiveClient();
+    const csv = buildNotionCSV(activeClient, state.allClientEntries);
+    const filename = buildSafeExportFilename(activeClient?.name || 'notion', 'csv');
+    downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+    showToast('تم تصدير ملف CSV جاهز لـ Notion', 'success');
+  });
+
+  dom.btnBackupJson?.addEventListener('click', async () => {
+    try {
+      const json = await exportFullBackupJSON();
+      const filename = buildSafeExportFilename('full-backup', 'json');
+      downloadTextFile(filename, json, 'application/json;charset=utf-8');
+      showToast('تم تحميل النسخة الاحتياطية الكاملة بالصور والصوتيات والرادار', 'success');
+    } catch (err) {
+      showToast(err?.message || 'تعذر إنشاء النسخة الاحتياطية', 'error');
+    }
+  });
+
+  dom.restoreJsonLabel?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      dom.inputRestoreJson?.click();
+    }
+  });
+
+  dom.inputRestoreJson?.addEventListener('change', async () => {
+    const file = dom.inputRestoreJson.files?.[0];
+    if (!file) return;
+
+    try {
+      const jsonText = await file.text();
+      const summary = await importFullBackupJSON(jsonText, 'merge');
+      await ensureActiveClientLoaded();
+      await refreshWorkspaceData();
+      const radarCount = Number(summary.importedRadarSignals || 0);
+      showToast(
+        `تمت الاستعادة: ${summary.importedClients} عميل · ${summary.importedEntries} ملاحظة · ${radarCount} إشارة رادار · ${summary.importedMedia} مرفق`,
+        'success',
+        4500
+      );
+    } catch (err) {
+      showToast(err?.message || 'ملف النسخة الاحتياطية غير صالح', 'error', 4200);
+    } finally {
+      dom.inputRestoreJson.value = '';
+    }
+  });
+
+  /* ---------- QUICK CAPTURE MODAL EVENTS ---------- */
+
   dom.btnCloseCapture?.addEventListener('click', closeCaptureModal);
   dom.btnCloseCaptureX?.addEventListener('click', closeCaptureModal);
   dom.modalCapture?.addEventListener('click', (event) => {
@@ -2265,7 +3955,6 @@ function bindEvents() {
 
   dom.formCapture?.addEventListener('submit', handleSaveCaptureSubmit);
 
-  // Quick Capture Dimension multi-select chips
   dom.captureDimensions?.addEventListener('click', (event) => {
     const chip = event.target.closest('[data-capture-dim]');
     if (!chip) return;
@@ -2281,7 +3970,6 @@ function bindEvents() {
     renderCaptureDimensions();
   });
 
-  // Auto-detect platform when typing/pasting URL manually
   dom.inputUrl?.addEventListener('change', () => {
     const detected = detectPlatformFromUrl(dom.inputUrl.value);
     if (detected && dom.inputPlatform) {
@@ -2289,7 +3977,6 @@ function bindEvents() {
     }
   });
 
-  // Paste URL button
   dom.btnPasteUrl?.addEventListener('click', async () => {
     if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
       dom.inputUrl?.focus();
@@ -2313,7 +4000,6 @@ function bindEvents() {
     }
   });
 
-  // Voice Note Studio buttons
   dom.btnRecordAudio?.addEventListener('click', toggleAudioRecording);
   dom.btnDictateAr?.addEventListener('click', toggleArabicDictation);
 
@@ -2333,7 +4019,6 @@ function bindEvents() {
     showToast('تم حذف التسجيل الصوتي', 'info');
   });
 
-  // Screenshots file picker, keyboard trigger & paste support
   dom.inputScreenshots?.addEventListener('change', async () => {
     await handleAddScreenshotFiles(dom.inputScreenshots.files);
     dom.inputScreenshots.value = '';
@@ -2363,7 +4048,6 @@ function bindEvents() {
     renderCaptureScreenshots();
   });
 
-  // Allow pasting screenshots directly when Quick Capture modal is open
   window.addEventListener('paste', async (event) => {
     if (!dom.modalCapture || dom.modalCapture.hidden) return;
     const items = Array.from(event.clipboardData?.items || []);
@@ -2375,73 +4059,6 @@ function bindEvents() {
       event.preventDefault();
       await handleAddScreenshotFiles(imageFiles);
       showToast('تم إرفاق الصورة من الحافظة', 'success');
-    }
-  });
-
-  // Export & Sync Hub actions
-  dom.btnCopyMd?.addEventListener('click', async () => {
-    const activeClient = getActiveClient();
-    const md = buildHodaMarkdown(activeClient, state.allClientEntries);
-    const ok = await copyTextToClipboard(md);
-    if (ok) {
-      showToast('تم نسخ ملف Markdown جاهز لـ Hoda OS / Gemini', 'success');
-    } else {
-      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
-    }
-  });
-
-  dom.btnDownloadMd?.addEventListener('click', () => {
-    const activeClient = getActiveClient();
-    const md = buildHodaMarkdown(activeClient, state.allClientEntries);
-    const filename = buildSafeExportFilename(activeClient?.name || 'workshop', 'md');
-    downloadTextFile(filename, md, 'text/markdown;charset=utf-8');
-    showToast('تم تحميل ملف Markdown بنجاح', 'success');
-  });
-
-  dom.btnDownloadCsv?.addEventListener('click', () => {
-    const activeClient = getActiveClient();
-    const csv = buildNotionCSV(activeClient, state.allClientEntries);
-    const filename = buildSafeExportFilename(activeClient?.name || 'notion', 'csv');
-    downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
-    showToast('تم تصدير ملف CSV جاهز لـ Notion', 'success');
-  });
-
-  dom.btnBackupJson?.addEventListener('click', async () => {
-    try {
-      const json = await exportFullBackupJSON();
-      const filename = buildSafeExportFilename('full-backup', 'json');
-      downloadTextFile(filename, json, 'application/json;charset=utf-8');
-      showToast('تم تحميل النسخة الاحتياطية الكاملة بالصور والصوتيات', 'success');
-    } catch (err) {
-      showToast(err?.message || 'تعذر إنشاء النسخة الاحتياطية', 'error');
-    }
-  });
-
-  dom.restoreJsonLabel?.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      dom.inputRestoreJson?.click();
-    }
-  });
-
-  dom.inputRestoreJson?.addEventListener('change', async () => {
-    const file = dom.inputRestoreJson.files?.[0];
-    if (!file) return;
-
-    try {
-      const jsonText = await file.text();
-      const summary = await importFullBackupJSON(jsonText, 'merge');
-      await ensureActiveClientLoaded();
-      await refreshWorkspaceData();
-      showToast(
-        `تمت الاستعادة بنجاح: ${summary.importedClients} عميل · ${summary.importedEntries} ملاحظة · ${summary.importedMedia} مرفق`,
-        'success',
-        4200
-      );
-    } catch (err) {
-      showToast(err?.message || 'ملف النسخة الاحتياطية غير صالح', 'error', 4200);
-    } finally {
-      dom.inputRestoreJson.value = '';
     }
   });
 
@@ -2458,6 +4075,8 @@ function bindEvents() {
       closeLightbox();
     } else if (dom.modalCapture && !dom.modalCapture.hidden) {
       closeCaptureModal();
+    } else if (dom.modalRadar && !dom.modalRadar.hidden) {
+      closeRadarModal();
     } else if (dom.modalClients && !dom.modalClients.hidden) {
       closeClientsModal();
     }
@@ -2484,13 +4103,20 @@ function bindEvents() {
 async function boot() {
   initPwaLifecycle();
   populateCaptureStaticSelects();
+  populateRadarStaticControls();
   renderCaptureDimensions();
+  loadChecklistState();
+  renderMahmoudIdentityVault();
+  renderChecklistView();
+  renderMobileWorkflowGuide();
   bindEvents();
 
   const sharedPayload = consumeShareTargetParams();
 
   try {
     await initDB();
+    await seedPreloadedClients(PRELOADED_CLIENTS);
+    await seedStarterRadarSignals(RADAR_STARTER_SIGNALS);
     await ensureActiveClientLoaded();
     await refreshWorkspaceData();
 

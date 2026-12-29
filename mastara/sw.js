@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'mastara-warsha-v2';
+const CACHE_VERSION = 'mastara-warsha-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const STATIC_ASSETS = [
   './app.js',
   './db.js',
   './sop-schema.js',
+  './mahmoud-vault.js',
   './export.js',
   './manifest.webmanifest',
   './icons/icon-192.png',

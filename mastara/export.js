@@ -1,5 +1,6 @@
 /**
- * مسطرة الورشة — Hoda OS Markdown Dossier, Notion CSV & Mobile Export Utilities
+ * مسطرة الورشة v2 — Hoda OS Super Prompt, Client Master Brief, Radar Prompt/Digest,
+ * Markdown Dossier, Notion CSV & Mobile Export Utilities.
  * Pure ES module (zero external dependencies)
  */
 
@@ -10,6 +11,26 @@ import {
   getAwarenessStageById,
 } from './sop-schema.js';
 import { computeSopCoverage } from './db.js';
+import {
+  MAHMOUD_PROFILE,
+  WORKSHOP_CHEATSHEET,
+  RADAR_URGENCY_LEVELS,
+  getRadarChannelById,
+  getRadarUrgencyById,
+} from './mahmoud-vault.js';
+
+const RADAR_STATUS_LABELS_AR = {
+  new: 'جديد · جاهز للكتابة',
+  written: 'اتكتب · تحت المراجعة',
+  published: 'اتنشر',
+  archived: 'مؤرشف',
+};
+
+const URGENCY_SORT_RANK = {
+  hot: 0,
+  soon: 1,
+  vault: 2,
+};
 
 function formatDateTime(isoString) {
   if (!isoString) return '';
@@ -42,6 +63,125 @@ function formatDimensionTag(dimId) {
   return dim ? `${dim.labelAr} · ${dim.labelEn}` : String(dimId);
 }
 
+function formatRadarStatus(status) {
+  const key = String(status || 'new').trim().toLowerCase();
+  return RADAR_STATUS_LABELS_AR[key] || status || 'جديد';
+}
+
+function formatRadarUrgency(urgency) {
+  const obj = getRadarUrgencyById(urgency);
+  if (obj) return obj.badgeAr || obj.labelAr;
+  return String(urgency || 'موجة 48 ساعة');
+}
+
+function formatRadarChannel(channelId) {
+  const obj = getRadarChannelById(channelId);
+  if (obj) return obj.labelAr;
+  return String(channelId || 'قناة رادار عامة');
+}
+
+function resolveClientLabel(clientId, clientsMap) {
+  const id = String(clientId || '').trim();
+  if (!id) return 'عام / بدون عميل محدد';
+  if (!clientsMap) return id;
+
+  let found = null;
+  if (clientsMap instanceof Map) {
+    found = clientsMap.get(id) || null;
+  } else if (Array.isArray(clientsMap)) {
+    found = clientsMap.find((c) => c && c.id === id) || null;
+  } else if (typeof clientsMap === 'object') {
+    found = clientsMap[id] || null;
+  }
+
+  if (!found) return id;
+  if (typeof found === 'string') return found;
+  return found.name || id;
+}
+
+function findMatchingWorkshopSeries(targetSeriesText) {
+  const raw = String(targetSeriesText || '').trim();
+  if (!raw || !WORKSHOP_CHEATSHEET || !Array.isArray(WORKSHOP_CHEATSHEET.series)) {
+    return null;
+  }
+  const lower = raw.toLowerCase();
+  return (
+    WORKSHOP_CHEATSHEET.series.find(
+      (s) =>
+        raw.includes(s.tag) ||
+        lower.includes(String(s.id || '').toLowerCase()) ||
+        raw.includes(s.titleAr)
+    ) || null
+  );
+}
+
+function appendMultilineBlockquote(lines, text, indent = '  ') {
+  for (const line of String(text || '').split(/\r?\n/)) {
+    lines.push(`${indent}> ${line}`);
+  }
+}
+
+function appendClientStructuredSummaryLines(lines, safeClient) {
+  const clientName = safeClient.name || 'عميل بدون اسم';
+  const clientNiche = safeClient.niche || 'غير محدد';
+  const competitors = Array.isArray(safeClient.competitors)
+    ? safeClient.competitors.map((c) => String(c || '').trim()).filter(Boolean)
+    : [];
+
+  lines.push(`- **العميل / المشروع:** ${clientName}`);
+  lines.push(`- **المجال / Niche:** ${clientNiche}`);
+  if (safeClient.role) {
+    lines.push(`- **الدور والمسؤولية:** ${safeClient.role}`);
+  }
+  lines.push(
+    `- **المنافسين المرصودين:** ${
+      competitors.length > 0 ? competitors.join(' · ') : 'لا يوجد منافسين مضافين بعد'
+    }`
+  );
+  if (safeClient.positioning) {
+    lines.push(`- **التموضع (Positioning):** ${safeClient.positioning}`);
+  }
+  if (safeClient.audience) {
+    lines.push(`- **الجمهور المستهدف (Audience):** ${safeClient.audience}`);
+  }
+  if (safeClient.tone) {
+    lines.push(`- **نبرة الصوت (Brand Voice & Tone):** ${safeClient.tone}`);
+  }
+
+  const pillars = Array.isArray(safeClient.pillars)
+    ? safeClient.pillars.map((p) => String(p || '').trim()).filter(Boolean)
+    : [];
+  if (pillars.length > 0) {
+    lines.push('- **محاور المحتوى (Content Pillars):**');
+    for (const pillar of pillars) {
+      lines.push(`  - ${pillar}`);
+    }
+  }
+
+  if (safeClient.verifiedProof) {
+    lines.push(`- **الإثبات والنتائج الموثقة:** ${safeClient.verifiedProof}`);
+  }
+  if (safeClient.proofBoundary) {
+    lines.push(
+      `- **حد الإثبات الصارم (Fact-To-Copy Firewall):** ${safeClient.proofBoundary}`
+    );
+  }
+
+  const quickAngles = Array.isArray(safeClient.quickAngles)
+    ? safeClient.quickAngles.map((a) => String(a || '').trim()).filter(Boolean)
+    : [];
+  if (quickAngles.length > 0) {
+    lines.push('- **زوايا جاهزة ومجرّبة للكتابة (Quick Angles):**');
+    for (const angle of quickAngles) {
+      lines.push(`  - ${angle}`);
+    }
+  }
+}
+
+/* ==========================================================================
+   v1 HODA OS MARKDOWN ANALYSIS DOSSIER (PRESERVED 100%)
+   ========================================================================== */
+
 /**
  * Generates a crisp, structured Arabic/English Markdown Analysis Dossier
  * ready to paste straight into Hoda OS or Gemini.
@@ -73,7 +213,8 @@ export function buildHodaMarkdown(client, entries, options = {}) {
   // Collect unique competitors across client profile & entries
   const competitorGroups = new Map();
   for (const entry of safeEntries) {
-    const compName = String(entry.competitorName || '').trim() || 'ملاحظات عامة للبراند';
+    const compName =
+      String(entry.competitorName || '').trim() || 'ملاحظات عامة للبراند';
     if (!competitorGroups.has(compName)) {
       competitorGroups.set(compName, []);
     }
@@ -107,7 +248,9 @@ export function buildHodaMarkdown(client, entries, options = {}) {
   lines.push(`- **إجمالي الملاحظات المرصودة:** ${safeEntries.length}`);
   lines.push(
     `- **المنافسين المرصودين:** ${
-      knownCompetitors.size > 0 ? [...knownCompetitors].join(' · ') : 'لا يوجد منافسين مضافين بعد'
+      knownCompetitors.size > 0
+        ? [...knownCompetitors].join(' · ')
+        : 'لا يوجد منافسين مضافين بعد'
     }`
   );
   lines.push(
@@ -204,17 +347,13 @@ export function buildHodaMarkdown(client, entries, options = {}) {
         if (entry.note) {
           lines.push(`- **الملاحظة / التشخيص:**`);
           lines.push('');
-          for (const noteLine of String(entry.note).split(/\r?\n/)) {
-            lines.push(`  > ${noteLine}`);
-          }
+          appendMultilineBlockquote(lines, entry.note);
           lines.push('');
         }
         if (entry.transcript) {
           lines.push(`- **تفريغ الملاحظة الصوتية:**`);
           lines.push('');
-          for (const tLine of String(entry.transcript).split(/\r?\n/)) {
-            lines.push(`  > ${tLine}`);
-          }
+          appendMultilineBlockquote(lines, entry.transcript);
           lines.push('');
         }
 
@@ -253,16 +392,613 @@ export function buildHodaMarkdown(client, entries, options = {}) {
       } else {
         for (const entry of dimEntries) {
           const comp = entry.competitorName || 'عام';
-          const snippet = (entry.note || entry.transcript || entry.url || 'مرفق بدون نص')
+          const snippet = (
+            entry.note ||
+            entry.transcript ||
+            entry.url ||
+            'مرفق بدون نص'
+          )
             .replace(/\s+/g, ' ')
             .trim();
-          const urlPart = entry.url && snippet !== entry.url ? ` — ${entry.url}` : '';
+          const urlPart =
+            entry.url && snippet !== entry.url ? ` — ${entry.url}` : '';
           lines.push(`- **[${comp}]** ${snippet}${urlPart}`);
         }
       }
       lines.push('');
     }
   }
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/* ==========================================================================
+   v2 POWER EXPORTERS: CLIENT BRIEF, RADAR SIGNAL PROMPT, RADAR DIGEST &
+   SUPER HODA PROMPT
+   ========================================================================== */
+
+/**
+ * Formats a Client Master Brief in clean Arabic/English Markdown ready to
+ * copy/paste straight into Gemini, ChatGPT, or Hoda OS.
+ *
+ * @param {object} client
+ * @param {object} [options]
+ * @param {boolean} [options.includePromptHeader=true]
+ * @param {Date|string} [options.generatedAt]
+ * @returns {string}
+ */
+export function buildClientBriefMarkdown(client, options = {}) {
+  const { includePromptHeader = true, generatedAt = new Date() } = options;
+  const safeClient = client && typeof client === 'object' ? client : {};
+  const clientName = safeClient.name || 'عميل بدون اسم';
+  const exportTimestamp = formatDateTime(
+    generatedAt instanceof Date ? generatedAt.toISOString() : generatedAt
+  );
+
+  const lines = [];
+
+  if (includePromptHeader) {
+    lines.push('<!-- HODA OS / GEMINI CLIENT MASTER BRIEF -->');
+    lines.push(
+      '> **تعليمات لـ Hoda OS / Gemini:** اعتمد ملف البريف ده كمرجع أساسي وحيد لهوية وصوت وحدود إثبات العميل. ممنوع اختراع أرقام أو عروض أو جوائز أو كسر حدود الإثبات الموثقة (Fact-To-Copy Firewall). بعد استيعاب البريف، التزم بـ Copy DNA و6Ps واختبار جزمة المشتري (Buyer-Shoes) قبل أي مخرج.'
+    );
+    lines.push('');
+  }
+
+  lines.push(`# بريف العميل المعتمد (Master Brief) — ${clientName}`);
+  lines.push('');
+  lines.push(`- **تاريخ التصدير:** ${exportTimestamp}`);
+  appendClientStructuredSummaryLines(lines, safeClient);
+  lines.push('');
+
+  if (safeClient.masterBriefMd) {
+    lines.push('---');
+    lines.push('');
+    lines.push('## المرجع التشغيلي الكامل (Full Master Brief)');
+    lines.push('');
+    lines.push(String(safeClient.masterBriefMd).trim());
+    lines.push('');
+  }
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
+ * Builds a 1-tap ready-to-paste Hoda OS / Gemini prompt that converts a spotted
+ * Radar signal into publish-ready copy calibrated to Copy DNA + 6Ps + Client Voice
+ * or Workshop Series.
+ *
+ * @param {object} signal
+ * @param {object|null} [client=null]
+ * @param {object} [mahmoudProfile=MAHMOUD_PROFILE]
+ * @param {object} [options]
+ * @param {boolean} [options.includeFullBrief=false]
+ * @returns {string}
+ */
+export function buildRadarSignalPrompt(
+  signal,
+  client = null,
+  mahmoudProfile = MAHMOUD_PROFILE,
+  options = {}
+) {
+  const { includeFullBrief = false } = options;
+  const safeSignal = signal && typeof signal === 'object' ? signal : {};
+  const safeClient = client && typeof client === 'object' ? client : null;
+  const profile =
+    mahmoudProfile && typeof mahmoudProfile === 'object'
+      ? mahmoudProfile
+      : MAHMOUD_PROFILE;
+
+  const channelObj = getRadarChannelById(safeSignal.channelId);
+  const urgencyLabel = formatRadarUrgency(safeSignal.urgency);
+  const statusLabel = formatRadarStatus(safeSignal.status);
+  const matchedSeries = findMatchingWorkshopSeries(safeSignal.targetSeries);
+  const six =
+    safeSignal.sixPs && typeof safeSignal.sixPs === 'object'
+      ? safeSignal.sixPs
+      : {};
+
+  const lines = [];
+
+  lines.push(
+    `# برومبت تحويل إشارة رادار إلى بوست جاهز — ${safeSignal.title || 'إشارة رادار جديدة'}`
+  );
+  lines.push('');
+  lines.push(
+    `أنت الآن تعمل كـ **Hoda OS** (Junior Strategist & Conversion Copywriter) مع **${profile.nameAr || 'محمود متولي'}** (${profile.title || 'Creative Strategist & Conversion Copywriter'}).`
+  );
+  lines.push(
+    'المطلوب تحويل إشارة الرادار المرصودة بالأسفل إلى محتوى جاهز للنشر بالعامية المصرية الأصيلة بدون اختراع أي خبر أو رقم أو عرض غير موجود في البيانات.'
+  );
+  lines.push('');
+
+  lines.push('## 1. الإشارة المرصودة من الرادار (Spotted Radar Signal)');
+  lines.push(`- **العنوان:** ${safeSignal.title || 'بدون عنوان'}`);
+  lines.push(
+    `- **قناة الرادار:** ${channelObj ? channelObj.labelAr : formatRadarChannel(safeSignal.channelId)}`
+  );
+  lines.push(`- **الاستعجال (Urgency):** ${urgencyLabel}`);
+  lines.push(`- **الحالة:** ${statusLabel}`);
+  if (safeSignal.targetSeries) {
+    lines.push(`- **السلسلة / المسار المستهدف:** ${safeSignal.targetSeries}`);
+  }
+  if (safeSignal.source) {
+    lines.push(`- **المصدر:** ${safeSignal.source}`);
+  }
+  if (safeSignal.url) {
+    lines.push(`- **الرابط المرجعي:** ${safeSignal.url}`);
+  }
+  if (safeSignal.createdAt) {
+    lines.push(`- **وقت الرصد:** ${formatDateTime(safeSignal.createdAt)}`);
+  }
+  if (safeSignal.angle) {
+    lines.push('- **الزاوية المقترحة (Angle):**');
+    lines.push('');
+    appendMultilineBlockquote(lines, safeSignal.angle);
+    lines.push('');
+  }
+  if (safeSignal.note) {
+    lines.push('- **ملاحظة ميدانية:**');
+    lines.push('');
+    appendMultilineBlockquote(lines, safeSignal.note);
+    lines.push('');
+  }
+
+  lines.push('## 2. تقييم 6Ps Value Design السريع');
+  lines.push(
+    `- **Purpose (الهدف):** ${six.purpose || 'غير محدد — اقترح الهدف الأنسب للتحويل أو التفاعل'}`
+  );
+  lines.push(
+    `- **Person (الجمهور الدقيق):** ${six.person || safeClient?.audience || 'غير محدد — حدد شريحة القارئ بدقة'}`
+  );
+  lines.push(
+    `- **Point (الزاوية الواحدة والرسالة):** ${six.point || safeSignal.angle || 'استخرج زاوية واحدة حادة وغير مكررة'}`
+  );
+  lines.push(
+    `- **Value Trigger (المحفّز النفسي):** ${six.valueTrigger || 'تجنب الخسارة / فضول / انتماء / إثبات عملي'}`
+  );
+  lines.push('');
+
+  if (matchedSeries) {
+    lines.push(`## 3. توجيهات سلسلة الورشة (${matchedSeries.tag})`);
+    lines.push(`- **فلسفة السلسلة:** ${matchedSeries.titleAr}`);
+    lines.push(
+      `- **المنصة الأساسية (Home Turf):** ${matchedSeries.homeTurf} · **الثانوية:** ${matchedSeries.secondary}`
+    );
+    lines.push(`- **أهم KPI:** ${matchedSeries.kpi}`);
+    lines.push(`- **الفورمات المعتمد:** ${matchedSeries.format}`);
+    lines.push(`- **النبرة المطلوبة:** ${matchedSeries.voice}`);
+    lines.push('');
+  }
+
+  lines.push(
+    matchedSeries
+      ? '## 4. سياق العميل وصوت البراند وحدود الإثبات'
+      : '## 3. سياق العميل وصوت البراند وحدود الإثبات'
+  );
+  if (safeClient) {
+    appendClientStructuredSummaryLines(lines, safeClient);
+    if (includeFullBrief && safeClient.masterBriefMd) {
+      lines.push('');
+      lines.push('### المرجع الكامل للعميل');
+      lines.push(String(safeClient.masterBriefMd).trim());
+    }
+  } else {
+    lines.push(`- **البراند:** ${profile.nameAr || 'ورشة محمود متولي'}`);
+    if (profile.personaTitle) {
+      lines.push(`- **الشخصية الصوتية:** ${profile.personaTitle}`);
+    }
+    if (profile.philosophy) {
+      lines.push(`- **الفلسفة:** ${profile.philosophy}`);
+    }
+    if (profile.bioShortAr) {
+      lines.push(`- **التعريف:** ${profile.bioShortAr}`);
+    }
+  }
+  lines.push('');
+
+  const rulesSectionNum = matchedSeries ? 5 : 4;
+  lines.push(`## ${rulesSectionNum}. قواعد Copy DNA غير القابلة للكسر`);
+  const dnaRules =
+    Array.isArray(profile.copyDnaRules) && profile.copyDnaRules.length > 0
+      ? profile.copyDnaRules
+      : MAHMOUD_PROFILE.copyDnaRules;
+  for (const rule of dnaRules) {
+    lines.push(`- ${rule}`);
+  }
+  lines.push('');
+
+  lines.push(`## ${rulesSectionNum + 1}. المطلوب إنتاجه الآن`);
+  lines.push(
+    '1. اقترح **3 زوايا (Angles)** مختلفة لاستغلال الإشارة دي وحدد أنهي زاوية هي الأقوى ولماذا.'
+  );
+  lines.push(
+    '2. اكتب **المسودة النهائية الجاهزة للنشر** على المنصة الأنسب بالعامية المصرية الصافية (صفر نقط `.` أو فواصل `,` / `،` أو أقواس `()` أو `الـ` قبل إنجليزي) مع Hook يوقف السكرول ويفتح `See more` في أول سطرين.'
+  );
+  lines.push(
+    '3. اعمل فحص **عين المشتري (Buyer-Shoes)** و**محاكاة القارئ المصري (KNOW-0107)** ونبّهني لأي تفصيلة أو رقم محتاج تأكيد قبل النشر.'
+  );
+  lines.push('4. اختم المخرج بـ `READY FOR MAHMOUD REVIEW`.');
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
+ * Generates a full Markdown Radar Digest grouped by urgency priority (`hot` -> `soon` -> `vault`).
+ *
+ * @param {Array<object>} signals
+ * @param {Map|Record<string, object|string>|Array<object>|null} [clientsMap=null]
+ * @param {object} [options]
+ * @param {boolean} [options.includePromptHeader=true]
+ * @param {Date|string} [options.generatedAt]
+ * @returns {string}
+ */
+export function buildRadarDigestMarkdown(
+  signals,
+  clientsMap = null,
+  options = {}
+) {
+  const { includePromptHeader = true, generatedAt = new Date() } = options;
+  const safeSignals = Array.isArray(signals) ? signals : [];
+  const exportTimestamp = formatDateTime(
+    generatedAt instanceof Date ? generatedAt.toISOString() : generatedAt
+  );
+
+  const urgencyCounts = { hot: 0, soon: 0, vault: 0 };
+  const statusCounts = { new: 0, written: 0, published: 0, archived: 0 };
+
+  for (const sig of safeSignals) {
+    const urg = String(sig?.urgency || 'soon').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(urgencyCounts, urg)) {
+      urgencyCounts[urg] += 1;
+    }
+    const st = String(sig?.status || 'new').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(statusCounts, st)) {
+      statusCounts[st] += 1;
+    }
+  }
+
+  const lines = [];
+
+  if (includePromptHeader) {
+    lines.push('<!-- HODA OS / GEMINI RADAR DIGEST -->');
+    lines.push(
+      '> **تعليمات لـ Hoda OS / Gemini:** ده ملخص إشارات الرادار المرصودة من موبايل محمود متولي بأداة **مسطرة الورشة**. رتّب الأولوية حسب الاستعجال (`حرق النهارده` أولاً)، التزم بـ Fact-To-Copy Firewall بدون اختراع أخبار أو أرقام، واقترح خطة نشر فورية للفرص الجاهزة.'
+    );
+    lines.push('');
+  }
+
+  lines.push('# ملخص رادار الفرص والتريندات — مسطرة الورشة');
+  lines.push('');
+  lines.push(`- **تاريخ التصدير:** ${exportTimestamp}`);
+  lines.push(`- **إجمالي الإشارات:** ${safeSignals.length}`);
+  lines.push(
+    `- **حسب الاستعجال:** حرق النهارده (${urgencyCounts.hot}) · موجة 48 ساعة (${urgencyCounts.soon}) · مخزون الورشة (${urgencyCounts.vault})`
+  );
+  lines.push(
+    `- **حسب الحالة:** جديد (${statusCounts.new}) · اتكتب (${statusCounts.written}) · اتنشر (${statusCounts.published})`
+  );
+  lines.push('');
+
+  if (safeSignals.length === 0) {
+    lines.push('> لا توجد إشارات رادار محفوظة حالياً.');
+    lines.push('');
+    return lines.join('\n').trim() + '\n';
+  }
+
+  const sorted = [...safeSignals].sort((a, b) => {
+    const rankA = URGENCY_SORT_RANK[a?.urgency] ?? 9;
+    const rankB = URGENCY_SORT_RANK[b?.urgency] ?? 9;
+    if (rankA !== rankB) return rankA - rankB;
+    const timeA = Date.parse(a?.createdAt || '') || 0;
+    const timeB = Date.parse(b?.createdAt || '') || 0;
+    return timeB - timeA;
+  });
+
+  const urgencyOrder = RADAR_URGENCY_LEVELS.map((u) => u.id);
+  for (const urgId of urgencyOrder) {
+    const group = sorted.filter(
+      (s) => String(s?.urgency || 'soon').toLowerCase() === urgId
+    );
+    if (group.length === 0) continue;
+
+    lines.push(`## ${formatRadarUrgency(urgId)} — ${group.length} إشارة`);
+    lines.push('');
+
+    group.forEach((sig, idx) => {
+      const six = sig.sixPs && typeof sig.sixPs === 'object' ? sig.sixPs : {};
+      lines.push(`### ${idx + 1}. ${sig.title || 'إشارة بدون عنوان'}`);
+      lines.push(
+        `- **العميل:** ${resolveClientLabel(sig.clientId, clientsMap)}`
+      );
+      lines.push(`- **القناة:** ${formatRadarChannel(sig.channelId)}`);
+      lines.push(`- **الحالة:** ${formatRadarStatus(sig.status)}`);
+      if (sig.targetSeries) {
+        lines.push(`- **السلسلة / المسار:** ${sig.targetSeries}`);
+      }
+      if (sig.source) {
+        lines.push(`- **المصدر:** ${sig.source}`);
+      }
+      if (sig.url) {
+        lines.push(`- **الرابط:** ${sig.url}`);
+      }
+      if (sig.createdAt) {
+        lines.push(`- **وقت الرصد:** ${formatDateTime(sig.createdAt)}`);
+      }
+      if (sig.angle) {
+        lines.push('- **الزاوية المقترحة:**');
+        lines.push('');
+        appendMultilineBlockquote(lines, sig.angle);
+        lines.push('');
+      }
+      if (six.purpose || six.person || six.point || six.valueTrigger) {
+        lines.push('- **تقييم 6Ps:**');
+        if (six.purpose) lines.push(`  - Purpose: ${six.purpose}`);
+        if (six.person) lines.push(`  - Person: ${six.person}`);
+        if (six.point) lines.push(`  - Point: ${six.point}`);
+        if (six.valueTrigger) lines.push(`  - Value Trigger: ${six.valueTrigger}`);
+      }
+      if (sig.note) {
+        lines.push('- **ملاحظة:**');
+        lines.push('');
+        appendMultilineBlockquote(lines, sig.note);
+        lines.push('');
+      }
+      lines.push('');
+    });
+  }
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
+ * THE KILLER MOBILE FEATURE:
+ * Bundles Mahmoud Metwally's Identity & Strict Copy DNA rules + Selected Client
+ * Master Brief (e.g., RAGE Mena, Shish Beef, Workshop) + Captured Competitor/VoC
+ * SOP Analysis Entries + Active Radar Signals into ONE crisp, structured prompt
+ * ready to copy in 1 tap on mobile and paste straight into Gemini Gem / ChatGPT / Antigravity.
+ *
+ * @param {object} client
+ * @param {Array<object>} [entries=[]]
+ * @param {Array<object>} [radarSignals=[]]
+ * @param {object} [mahmoudProfile=MAHMOUD_PROFILE]
+ * @param {object} [options]
+ * @param {Date|string} [options.generatedAt]
+ * @param {boolean} [options.includeWorkshopCheatsheet]
+ * @returns {string}
+ */
+export function buildSuperHodaPrompt(
+  client,
+  entries = [],
+  radarSignals = [],
+  mahmoudProfile = MAHMOUD_PROFILE,
+  options = {}
+) {
+  const { generatedAt = new Date() } = options;
+  const safeClient = client && typeof client === 'object' ? client : {};
+  const clientName = safeClient.name || 'عميل بدون اسم';
+  const safeEntries = Array.isArray(entries) ? entries : [];
+  const safeSignals = Array.isArray(radarSignals) ? radarSignals : [];
+  const profile =
+    mahmoudProfile && typeof mahmoudProfile === 'object'
+      ? mahmoudProfile
+      : MAHMOUD_PROFILE;
+
+  const includeWorkshopCheatsheet =
+    options.includeWorkshopCheatsheet !== undefined
+      ? Boolean(options.includeWorkshopCheatsheet)
+      : safeClient.id === 'client-mahmoud-workshop';
+
+  const exportTimestamp = formatDateTime(
+    generatedAt instanceof Date ? generatedAt.toISOString() : generatedAt
+  );
+  const coverage = computeSopCoverage(safeEntries);
+
+  const lines = [];
+
+  lines.push(`# SUPER HODA PROMPT — غرفة عمليات ${clientName}`);
+  lines.push(`> **تاريخ التجهيز:** ${exportTimestamp} · **المصدر:** مسطرة الورشة v2 (Mobile Pocket OS)`);
+  lines.push('');
+  lines.push(
+    `أنت الآن تعمل كـ **Hoda (حودة)** — Junior Strategist & Conversion Copywriter Agent تحت قيادة **${profile.nameAr || 'محمود متولي'}** (${profile.title || 'Creative Strategist & Conversion Copywriter'}).`
+  );
+  lines.push(
+    'الملف ده بيجمع كل السياق الحي للعميل النشط في مكان واحد: هوية محمود وقواعد Copy DNA الصارمة + بريف العميل الكامل وحدود الإثبات + رصد المنافسين وكلام الزباين (SOP) + إشارات الرادار النشطة. اشتغل على الحقائق الموثقة هنا فقط بدون اختراع أي أرقام أو عروض.'
+  );
+  lines.push('');
+
+  /* ---------- SECTION 1: MAHMOUD IDENTITY & STRICT COPY DNA ---------- */
+  lines.push('## 1. هوية محمود متولي وقواعد Copy DNA غير القابلة للكسر');
+  lines.push('');
+  lines.push(
+    `- **الاستراتيجي:** ${profile.nameAr || 'محمود متولي'} (${profile.nameEn || 'Mahmoud Metwally'}) — ${profile.title || 'Creative Strategist & Conversion Copywriter'}`
+  );
+  if (profile.personaTitle) {
+    lines.push(`- **الشخصية الصوتية:** ${profile.personaTitle}`);
+  }
+  if (profile.philosophy) {
+    lines.push(`- **الفلسفة الحاكمة:** ${profile.philosophy}`);
+  }
+  if (profile.creed) {
+    lines.push(`- **المبدأ:** ${profile.creed}`);
+  }
+  if (profile.background) {
+    lines.push(`- **الخلفية المهنية:** ${profile.background}`);
+  }
+  lines.push('');
+  lines.push('### قواعد Copy DNA و Fact-To-Copy Firewall الإلزامية في أي نص تسويقي تكتبه');
+  const dnaRules =
+    Array.isArray(profile.copyDnaRules) && profile.copyDnaRules.length > 0
+      ? profile.copyDnaRules
+      : MAHMOUD_PROFILE.copyDnaRules;
+  dnaRules.forEach((rule, idx) => {
+    lines.push(`${idx + 1}. ${rule}`);
+  });
+  lines.push('');
+
+  if (includeWorkshopCheatsheet && WORKSHOP_CHEATSHEET) {
+    lines.push('### مرجع سلاسل ومنصات الورشة (Core-2 + Multiplier-2)');
+    lines.push(`- **الموديل:** ${WORKSHOP_CHEATSHEET.modelName}`);
+    lines.push(`- **قاعدة التصميم:** ${WORKSHOP_CHEATSHEET.designHack}`);
+    for (const s of WORKSHOP_CHEATSHEET.series || []) {
+      lines.push(
+        `- **${s.tag}** (${s.titleAr}): Home ${s.homeTurf} · Secondary ${s.secondary} · KPI: ${s.kpi} · Voice: ${s.voice}`
+      );
+    }
+    for (const p of WORKSHOP_CHEATSHEET.platforms || []) {
+      lines.push(
+        `- **${p.nameAr}:** إشارة الخوارزمية (${p.topSignal}) · الصوت (${p.voice}) · القيود (${p.limits})`
+      );
+    }
+    lines.push('');
+  }
+
+  /* ---------- SECTION 2: SELECTED CLIENT MASTER BRIEF ---------- */
+  lines.push(`## 2. بريف العميل الكامل (Client Master Brief) — ${clientName}`);
+  lines.push('');
+  appendClientStructuredSummaryLines(lines, safeClient);
+  lines.push('');
+
+  if (safeClient.masterBriefMd) {
+    lines.push('### المرجع التشغيلي التفصيلي للعميل');
+    lines.push('');
+    lines.push(String(safeClient.masterBriefMd).trim());
+    lines.push('');
+  }
+
+  /* ---------- SECTION 3: CAPTURED COMPETITOR / VOC ANALYSIS ENTRIES ---------- */
+  lines.push(
+    `## 3. الرصد الميداني وتحليل المنافسين وكلام الزباين (${safeEntries.length} ملاحظة · تغطية SOP ${coverage.percent}%)`
+  );
+  lines.push('');
+
+  if (coverage.coveredIds.length > 0) {
+    const coveredText = coverage.coveredIds
+      .map((id) => {
+        const d = getDimensionById(id);
+        const count = coverage.countsByDimension[id] || 0;
+        return `${d ? d.labelAr : id} (${count})`;
+      })
+      .join(' · ');
+    lines.push(`- **الأبعاد المغطاة (${coverage.coveredCount}/${coverage.totalDimensions}):** ${coveredText}`);
+  }
+  if (coverage.missingIds.length > 0) {
+    const missingText = coverage.missingIds
+      .map((id) => {
+        const d = getDimensionById(id);
+        return d ? d.labelAr : id;
+      })
+      .join(' · ');
+    lines.push(`- **أبعاد SOP لسه ناقصة رصد:** ${missingText}`);
+  }
+  lines.push('');
+
+  if (safeEntries.length === 0) {
+    lines.push('> لا توجد ملاحظات رصد منافسين/VoC مسجلة لهذا العميل حتى الآن — اعتمد على بريف العميل وإشارات الرادار ونبّهني لأهم 3 أبعاد SOP أرصدها الأول.');
+    lines.push('');
+  } else {
+    const competitorGroups = new Map();
+    for (const entry of safeEntries) {
+      const compName =
+        String(entry.competitorName || '').trim() || 'ملاحظات عامة للبراند';
+      if (!competitorGroups.has(compName)) {
+        competitorGroups.set(compName, []);
+      }
+      competitorGroups.get(compName).push(entry);
+    }
+
+    for (const [compName, compEntries] of competitorGroups.entries()) {
+      lines.push(`### المنافس / المصدر: ${compName} (${compEntries.length})`);
+      lines.push('');
+      compEntries.forEach((entry, idx) => {
+        const platformObj = getPlatformById(entry.platform);
+        const stageObj = getAwarenessStageById(entry.awarenessStage);
+        const dimsLine =
+          Array.isArray(entry.dimensions) && entry.dimensions.length > 0
+            ? entry.dimensions.map((id) => formatDimensionTag(id)).join(' | ')
+            : 'غير مصنف';
+
+        lines.push(`#### لقطة #${idx + 1} · ${dimsLine}`);
+        lines.push(
+          `- **المنصة:** ${platformObj ? platformObj.labelAr : entry.platform || 'غير محدد'} · **الأولوية:** ${formatRating(entry.rating)}${
+            stageObj ? ` · **الوعي:** ${stageObj.labelEn} (${stageObj.shortAr})` : ''
+          }`
+        );
+        if (entry.url) {
+          lines.push(`- **الرابط:** ${entry.url}`);
+        }
+        if (entry.note) {
+          lines.push('- **الملاحظة:**');
+          appendMultilineBlockquote(lines, entry.note);
+        }
+        if (entry.transcript) {
+          lines.push('- **تفريغ صوتي:**');
+          appendMultilineBlockquote(lines, entry.transcript);
+        }
+        lines.push('');
+      });
+    }
+  }
+
+  /* ---------- SECTION 4: ACTIVE RADAR SIGNALS ---------- */
+  const sortedSignals = [...safeSignals].sort((a, b) => {
+    const rankA = URGENCY_SORT_RANK[a?.urgency] ?? 9;
+    const rankB = URGENCY_SORT_RANK[b?.urgency] ?? 9;
+    if (rankA !== rankB) return rankA - rankB;
+    return (Date.parse(b?.createdAt || '') || 0) - (Date.parse(a?.createdAt || '') || 0);
+  });
+
+  lines.push(`## 4. إشارات الرادار والتريندات النشطة (${sortedSignals.length} إشارة)`);
+  lines.push('');
+
+  if (sortedSignals.length === 0) {
+    lines.push('> لا توجد إشارات رادار نشطة مرتبطة بهذا العميل حالياً.');
+    lines.push('');
+  } else {
+    sortedSignals.forEach((sig, idx) => {
+      const six = sig.sixPs && typeof sig.sixPs === 'object' ? sig.sixPs : {};
+      lines.push(
+        `### إشارة #${idx + 1}: ${sig.title || 'بدون عنوان'} [${formatRadarUrgency(sig.urgency)}]`
+      );
+      lines.push(
+        `- **القناة:** ${formatRadarChannel(sig.channelId)} · **الحالة:** ${formatRadarStatus(sig.status)}${
+          sig.targetSeries ? ` · **السلسلة/المسار:** ${sig.targetSeries}` : ''
+        }`
+      );
+      if (sig.source) lines.push(`- **المصدر:** ${sig.source}`);
+      if (sig.url) lines.push(`- **الرابط:** ${sig.url}`);
+      if (sig.angle) lines.push(`- **الزاوية المقترحة:** ${sig.angle}`);
+      if (six.purpose || six.person || six.point || six.valueTrigger) {
+        const parts = [];
+        if (six.purpose) parts.push(`Purpose: ${six.purpose}`);
+        if (six.person) parts.push(`Person: ${six.person}`);
+        if (six.point) parts.push(`Point: ${six.point}`);
+        if (six.valueTrigger) parts.push(`Trigger: ${six.valueTrigger}`);
+        lines.push(`- **6Ps:** ${parts.join(' | ')}`);
+      }
+      if (sig.note) {
+        lines.push('- **ملاحظة:**');
+        appendMultilineBlockquote(lines, sig.note);
+      }
+      lines.push('');
+    });
+  }
+
+  /* ---------- SECTION 5: EXECUTION PROTOCOL ---------- */
+  lines.push('## 5. بروتوكول التشغيل والمطلوب منك الآن');
+  lines.push('');
+  lines.push(
+    '1. اقرأ كل السياق اللي فوق بدقة والتزم التزاماً مطلقاً بـ **Fact-To-Copy Firewall** وبحدود الإثبات الخاصة بالعميل (ممنوع اختراع عروض أو أرقام أو كسر قواعد البراند).'
+  );
+  lines.push(
+    '2. لو أنا ما كتبتش طلب محدد تحت البرومبت ده، ابدأ فوراً بملخص تنفيذي حاد من 4 نقاط: (أ) أقوى 3 زوايا محتوى قابلة للنشر الأسبوع ده بناءً على البريف والرصد والرادار، (ب) أهم اعتراض بيعي محتاج نكسره، (ج) أي فجوات ناقصة في SOP، (د) اسألني أنهي بوست أو سكريبت نبدأ نكتبه الأول.'
+  );
+  lines.push(
+    '3. في أي بوست أو كوبي تسويقي تكتبه: طبّق **Copy DNA** حرفياً (عامية مصرية صافية، صفر نقط `.` وفواصل `,` / `،` وأقواس `()` و`الـ`+إنجليزي، صفر حشو AI)، مرّره على **6Ps + Buyer-Shoes + KNOW-0107 Final Reader Simulation**، واختم كل مسودة بـ `READY FOR MAHMOUD REVIEW`.'
+  );
+  lines.push('');
+  lines.push('---');
+  lines.push('**طلبي المحدد الآن (عدّله أو اكتب تحت السطر ده مباشرة):**');
 
   return lines.join('\n').trim() + '\n';
 }
@@ -394,7 +1130,9 @@ export function downloadTextFile(
     'mastara-export.txt';
 
   const resolvedMime =
-    mimeType && !/charset=/i.test(mimeType) && /^(text\/|application\/json)/i.test(mimeType)
+    mimeType &&
+    !/charset=/i.test(mimeType) &&
+    /^(text\/|application\/json)/i.test(mimeType)
       ? `${mimeType};charset=utf-8`
       : mimeType || 'text/plain;charset=utf-8';
 
