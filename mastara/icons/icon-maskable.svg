@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="أيقونة مسطرة الورشة القابلة للتكيف">
+  <rect width="512" height="512" fill="#0A0A0A"/>
+  <rect x="64" y="64" width="384" height="384" rx="76" fill="#111317" stroke="#262A34" stroke-width="5"/>
+  <g transform="translate(244 278) rotate(-38) translate(-244 -278)">
+    <rect x="122" y="232" width="244" height="92" rx="18" fill="#FF6A00"/>
+    <rect x="154" y="232" width="10" height="34" rx="3" fill="#0A0A0A"/>
+    <rect x="182" y="232" width="8" height="22" rx="3" fill="#0A0A0A"/>
+    <rect x="208" y="232" width="10" height="42" rx="3" fill="#0A0A0A"/>
+    <rect x="236" y="232" width="8" height="22" rx="3" fill="#0A0A0A"/>
+    <rect x="262" y="232" width="10" height="34" rx="3" fill="#0A0A0A"/>
+    <rect x="290" y="232" width="8" height="22" rx="3" fill="#0A0A0A"/>
+    <rect x="316" y="232" width="10" height="34" rx="3" fill="#0A0A0A"/>
+    <rect x="154" y="294" width="172" height="8" rx="4" fill="#0A0A0A" opacity="0.28"/>
+  </g>
+  <path d="M356 104 L365 134 L395 143 L365 152 L356 182 L347 152 L317 143 L347 134 Z" fill="#F7F8F8"/>
+  <circle cx="150" cy="370" r="11" fill="#FF8533"/>
+</svg>

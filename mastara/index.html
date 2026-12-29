@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0A0A">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="مسطرة الورشة">
+  <meta name="description" content="مسطرة الورشة — أداة ورشة محمود متولي لتحليل المنافسين وجمع كلام الزبون VoC من الموبايل وتصديره إلى Hoda OS">
+  <title>مسطرة الورشة — ورشة محمود متولي</title>
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=Cairo:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Sticky Header -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="header-top-row">
+          <div class="brand-lockup">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="8" fill="#111317" stroke="#262A34" stroke-width="1.5"/>
+                <g transform="translate(16 16) rotate(-38) translate(-16 -16)">
+                  <rect x="6" y="12" width="20" height="8" rx="2" fill="#FF6A00"/>
+                  <rect x="9.5" y="12" width="1.4" height="3.2" rx="0.5" fill="#0A0A0A"/>
+                  <rect x="13" y="12" width="1.2" height="2.2" rx="0.5" fill="#0A0A0A"/>
+                  <rect x="16" y="12" width="1.4" height="3.8" rx="0.5" fill="#0A0A0A"/>
+                  <rect x="19.5" y="12" width="1.2" height="2.2" rx="0.5" fill="#0A0A0A"/>
+                  <rect x="22.5" y="12" width="1.4" height="3.2" rx="0.5" fill="#0A0A0A"/>
+                </g>
+                <path d="M23.5 5.5L24.3 8L26.8 8.8L24.3 9.6L23.5 12.1L22.7 9.6L20.2 8.8L22.7 8Z" fill="#F7F8F8"/>
+              </svg>
+            </span>
+            <div class="brand-copy">
+              <h1 class="brand-title">مسطرة الورشة</h1>
+              <span class="brand-sub">ورشة محمود متولي</span>
+            </div>
+          </div>
+
+          <div class="header-actions">
+            <button type="button" id="btn-install-pwa" class="btn-install" hidden aria-label="تثبيت مسطرة الورشة كتطبيق">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/>
+                <path d="m7 10 5 5 5-5"/>
+                <path d="M5 20h14"/>
+              </svg>
+              <span>تثبيت</span>
+            </button>
+
+            <button type="button" id="btn-toggle-search" class="icon-btn" aria-label="بحث سريع في الملاحظات" aria-expanded="false" aria-controls="board-search-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m20 20-3.5-3.5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="btn-client-switcher" class="client-switcher" aria-haspopup="dialog" aria-controls="modal-clients">
+          <span class="client-switcher-start">
+            <span class="workspace-dot" aria-hidden="true"></span>
+            <span class="client-switcher-label">العميل:</span>
+            <span id="active-client-name" class="client-switcher-name">مساحة تجريبية</span>
+          </span>
+          <svg class="client-switcher-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main App Content -->
+    <main class="app-main" id="app-main">
+      <!-- VIEW 1: Analysis Board -->
+      <section id="view-board" class="view is-active" aria-label="لوحة التحليل">
+        <!-- SOP Coverage Card -->
+        <div class="card sop-card">
+          <div class="sop-card-head">
+            <div class="sop-title-group">
+              <h2 class="card-title">تغطية مسطرة التحليل</h2>
+              <span id="sop-coverage-count" class="muted-meta mono-stat">0 / 8</span>
+            </div>
+            <span id="sop-coverage-pct" class="sop-pct mono-stat">0%</span>
+          </div>
+
+          <div id="sop-coverage-track" class="progress-track" role="progressbar" aria-label="نسبة تغطية أبعاد مسطرة التحليل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="sop-coverage-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div id="sop-missing-wrap" class="sop-missing-wrap">
+            <p class="sop-missing-label">أبعاد ناقصة — اضغط لإضافتها فوراً</p>
+            <div id="sop-missing-pills" class="pills-wrap" aria-label="الأبعاد الناقصة في التحليل"></div>
+          </div>
+        </div>
+
+        <!-- Filters & Search Panel -->
+        <div class="filters-panel">
+          <div id="board-search-wrap" class="search-wrap">
+            <label for="search-entries" class="sr-only">بحث في الملاحظات وكلام الزبون والروابط</label>
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"/>
+              <path d="m20 20-3.5-3.5"/>
+            </svg>
+            <input type="search" id="search-entries" class="input-field search-input" placeholder="ابحث في الملاحظات وكلام الزبون والروابط..." autocomplete="off">
+            <button type="button" id="btn-clear-search" class="icon-btn search-clear-btn" aria-label="مسح البحث" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18"/>
+                <path d="m6 6 12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="filter-row">
+            <div class="select-wrap">
+              <label for="filter-competitor" class="sr-only">تصفية حسب المنافس</label>
+              <select id="filter-competitor" class="select-field">
+                <option value="">كل المنافسين</option>
+              </select>
+            </div>
+            <span id="entries-count-badge" class="count-badge mono-stat" aria-live="polite">0 ملاحظة</span>
+          </div>
+
+          <div id="filter-dimensions" class="chips-scroll" role="group" aria-label="تصفية حسب أبعاد المسطرة"></div>
+        </div>
+
+        <!-- Entries Feed -->
+        <div id="entries-list" class="entries-list" aria-live="polite"></div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state card">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="8" y1="13" x2="16" y2="13"/>
+              <line x1="8" y1="17" x2="13" y2="17"/>
+            </svg>
+          </div>
+          <h3 class="empty-title">مسطرة التحليل جاهزة لأول عينة</h3>
+          <p class="empty-desc">التقط بوست منافس أو جملة زبون بالصوت أو لقطة شاشة في أقل من 10 ثواني</p>
+          <button type="button" id="btn-empty-capture" class="btn btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14"/>
+              <path d="M5 12h14"/>
+            </svg>
+            <span>التقاط أول ملاحظة</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Competitors Matrix -->
+      <section id="view-competitors" class="view" hidden aria-label="المنافسين">
+        <div class="view-head">
+          <h2 class="view-title">خريطة المنافسين</h2>
+          <p class="view-subtitle">تابع تغطية كل منافس على أبعاد المسطرة وسجّل عينات جديدة بضغطة واحدة</p>
+        </div>
+
+        <div class="card add-competitor-card">
+          <form id="form-add-competitor" class="inline-form" novalidate>
+            <label for="input-new-competitor" class="field-label">إضافة منافس جديد للمساحة</label>
+            <div class="inline-input-row">
+              <input type="text" id="input-new-competitor" name="competitorName" class="input-field" placeholder="اسم المنافس أو البراند" required autocomplete="off">
+              <button type="submit" id="btn-add-competitor" class="btn btn-primary">إضافة</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="competitors-grid" class="competitors-grid" aria-live="polite"></div>
+      </section>
+
+      <!-- VIEW 3: Export & Sync Hub -->
+      <section id="view-export" class="view" hidden aria-label="تصدير لـ Hoda OS">
+        <div class="view-head">
+          <h2 class="view-title">تصدير لـ Hoda OS</h2>
+          <p class="view-subtitle">جهّز ملف التحليل لضغطة واحدة داخل Hoda OS أو Notion أو احتفظ بنسخة كاملة</p>
+        </div>
+
+        <div class="card export-actions-card">
+          <button type="button" id="btn-copy-md" class="btn btn-primary btn-block">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+            </svg>
+            <span>نسخ Markdown جاهز لـ Hoda OS / Gemini</span>
+          </button>
+
+          <div class="export-grid">
+            <button type="button" id="btn-download-md" class="btn btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="M12 18v-6"/>
+                <path d="m9 15 3 3 3-3"/>
+              </svg>
+              <span>تحميل ملف Markdown</span>
+            </button>
+
+            <button type="button" id="btn-download-csv" class="btn btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2"/>
+                <path d="M3 9h18"/>
+                <path d="M3 15h18"/>
+                <path d="M9 3v18"/>
+              </svg>
+              <span>تصدير CSV لـ Notion</span>
+            </button>
+
+            <button type="button" id="btn-backup-json" class="btn btn-secondary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>نسخ احتياطي كامل JSON</span>
+            </button>
+
+            <label for="input-restore-json" class="btn btn-secondary btn-file-label" role="button" tabindex="0">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              <span>استعادة نسخة JSON</span>
+              <input type="file" id="input-restore-json" accept="application/json,.json" class="sr-only">
+            </label>
+          </div>
+        </div>
+
+        <div class="card preview-card">
+          <div class="preview-head">
+            <h3 class="card-title">معاينة Markdown المباشرة</h3>
+            <span id="md-preview-meta" class="mono-stat muted-meta">Hoda OS</span>
+          </div>
+          <pre id="md-preview" class="md-preview" dir="rtl" tabindex="0"></pre>
+        </div>
+
+        <div id="install-guide-card" class="card install-guide-card">
+          <div class="install-guide-head">
+            <div class="install-guide-title-wrap">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
+                <line x1="12" y1="18" x2="12.01" y2="18"/>
+              </svg>
+              <h3 class="card-title">إزاي تثبتها على شاشة الموبايل</h3>
+            </div>
+            <span id="pwa-install-status" class="status-pill">جاهز للتثبيت</span>
+          </div>
+
+          <div class="install-steps-grid">
+            <div class="install-platform-box">
+              <h4 class="platform-guide-title">أندرويد · Chrome</h4>
+              <ol class="guide-steps">
+                <li><span class="step-num mono-stat">1</span><span>افتح الأداة في Chrome واضغط زر تثبيت بالأعلى أو قائمة المتصفح</span></li>
+                <li><span class="step-num mono-stat">2</span><span>اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية</span></li>
+                <li><span class="step-num mono-stat">3</span><span>اعمل Share لأي بوست من فيسبوك أو تيك توك مباشرة على مسطرة الورشة</span></li>
+              </ol>
+            </div>
+
+            <div class="install-platform-box">
+              <h4 class="platform-guide-title">آيفون · Safari</h4>
+              <ol class="guide-steps">
+                <li><span class="step-num mono-stat">1</span><span>افتح الرابط في Safari واضغط زر المشاركة في شريط المتصفح</span></li>
+                <li><span class="step-num mono-stat">2</span><span>اختر إضافة إلى الشاشة الرئيسية Add to Home Screen</span></li>
+                <li><span class="step-num mono-stat">3</span><span>افتح الأداة من الشاشة الرئيسية واشتغل بسرعة حتى بدون إنترنت</span></li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Thumb-Zone Nav Bar -->
+    <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+      <div class="bottom-nav-inner">
+        <button type="button" id="nav-board" class="nav-item is-active" data-view="board" aria-current="page">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="7" height="9" x="3" y="3" rx="1"/>
+            <rect width="7" height="5" x="14" y="3" rx="1"/>
+            <rect width="7" height="9" x="14" y="12" rx="1"/>
+            <rect width="7" height="5" x="3" y="16" rx="1"/>
+          </svg>
+          <span>لوحة التحليل</span>
+        </button>
+
+        <button type="button" id="nav-competitors" class="nav-item" data-view="competitors">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>المنافسين</span>
+        </button>
+
+        <div class="nav-fab-slot">
+          <button type="button" id="btn-open-capture" class="nav-fab" aria-label="إضافة ملاحظة جديدة">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14"/>
+              <path d="M5 12h14"/>
+            </svg>
+          </button>
+        </div>
+
+        <button type="button" id="nav-export" class="nav-item" data-view="export">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+          <span>تصدير</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: Quick Capture Bottom Sheet -->
+  <div id="modal-capture" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="capture-modal-title" hidden>
+    <div class="modal-dialog sheet-dialog">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-header">
+        <div>
+          <h2 id="capture-modal-title" class="modal-title">التقاط ملاحظة سريعة</h2>
+          <p class="modal-subtitle">سجّل العينة في أقل من 10 ثواني بصوتك أو نص أو صورة</p>
+        </div>
+        <button type="button" id="btn-close-capture-x" class="icon-btn" data-close-capture aria-label="إغلاق نافذة الالتقاط">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-capture" class="capture-form" novalidate>
+        <input type="hidden" id="entry-id" name="id" value="">
+
+        <div class="sheet-body">
+          <!-- Competitor + Platform -->
+          <div class="form-row-2">
+            <div class="field-group">
+              <label for="input-competitor" class="field-label">المنافس <span class="req" aria-hidden="true">*</span></label>
+              <input type="text" id="input-competitor" name="competitorName" list="datalist-competitors" class="input-field" placeholder="اسم البراند المنافس" required autocomplete="off">
+              <datalist id="datalist-competitors"></datalist>
+            </div>
+
+            <div class="field-group">
+              <label for="input-platform" class="field-label">المنصة</label>
+              <select id="input-platform" name="platform" class="select-field"></select>
+            </div>
+          </div>
+
+          <!-- SOP Dimensions Multi-Select Chips -->
+          <fieldset class="field-group fieldset-reset">
+            <legend class="field-label">أبعاد مسطرة التحليل <span class="req" aria-hidden="true">*</span></legend>
+            <div id="capture-dimensions" class="chips-grid" role="group" aria-label="اختر أبعاد مسطرة التحليل"></div>
+            <div id="dimension-hint-box" class="hint-box" hidden aria-live="polite"></div>
+          </fieldset>
+
+          <!-- Post / Ad URL + Paste -->
+          <div class="field-group">
+            <label for="input-url" class="field-label">رابط البوست أو الإعلان</label>
+            <div class="input-with-action">
+              <input type="url" id="input-url" name="url" class="input-field" dir="ltr" placeholder="https://..." inputmode="url" autocomplete="off">
+              <button type="button" id="btn-paste-url" class="btn btn-secondary btn-compact" aria-label="لصق الرابط من الحافظة">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                </svg>
+                <span>لصق</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Voice Note Studio -->
+          <div class="voice-studio">
+            <div class="voice-studio-head">
+              <span class="voice-studio-title">استوديو الصوت السريع</span>
+              <div class="voice-meta">
+                <span id="record-status" class="voice-status" aria-live="polite">جاهز</span>
+                <span id="record-timer" class="voice-timer mono-stat">00:00</span>
+              </div>
+            </div>
+
+            <div class="voice-controls">
+              <button type="button" id="btn-record-audio" class="btn btn-voice" aria-pressed="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <span>تسجيل صوتي</span>
+              </button>
+
+              <button type="button" id="btn-dictate-ar" class="btn btn-secondary" aria-pressed="false">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 10v3"/>
+                  <path d="M6 6v11"/>
+                  <path d="M10 3v18"/>
+                  <path d="M14 8v7"/>
+                  <path d="M18 5v13"/>
+                  <path d="M22 10v3"/>
+                </svg>
+                <span>إملاء عربي مباشر</span>
+              </button>
+            </div>
+
+            <div id="audio-preview-wrap" class="audio-preview-wrap" hidden></div>
+          </div>
+
+          <!-- Note / VoC Textarea -->
+          <div class="field-group">
+            <label for="input-note" class="field-label">الملاحظة أو كلام الزبون VoC</label>
+            <textarea id="input-note" name="note" class="textarea-field" rows="4" placeholder="اكتب الفجوة أو جملة الزبون زي ما قالها بالظبط أو استخدم الإملاء الصوتي..."></textarea>
+          </div>
+
+          <!-- Screenshots Upload Zone -->
+          <div class="field-group">
+            <span class="field-label">لقطات شاشة · حتى 4 صور</span>
+            <label for="input-screenshots" class="upload-dropzone" tabindex="0">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                <circle cx="9" cy="9" r="2"/>
+                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+              </svg>
+              <span class="upload-dropzone-text">اضغط لإرفاق صور من المعرض أو الكاميرا</span>
+              <span class="upload-dropzone-hint">تُضغط تلقائياً للحفاظ على مساحة الجهاز</span>
+            </label>
+            <input type="file" id="input-screenshots" accept="image/*" multiple class="sr-only">
+            <div id="screenshots-preview" class="screenshots-preview" aria-live="polite"></div>
+          </div>
+
+          <!-- Awareness Stage + Rating -->
+          <div class="form-row-2">
+            <div class="field-group">
+              <label for="input-awareness" class="field-label">مرحلة الوعي</label>
+              <select id="input-awareness" name="awarenessStage" class="select-field"></select>
+            </div>
+
+            <div class="field-group">
+              <label for="input-rating" class="field-label">قوة العينة</label>
+              <select id="input-rating" name="rating" class="select-field">
+                <option value="3">عينة ذهبية · عالية</option>
+                <option value="2" selected>ملاحظة مهمة · متوسطة</option>
+                <option value="1">ملاحظة سريعة · عادية</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-footer">
+          <button type="submit" id="btn-save-entry" class="btn btn-primary btn-grow">حفظ الملاحظة</button>
+          <button type="button" id="btn-close-capture" class="btn btn-ghost">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Client Manager -->
+  <div id="modal-clients" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="clients-modal-title" hidden>
+    <div class="modal-dialog sheet-dialog">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-header">
+        <div>
+          <h2 id="clients-modal-title" class="modal-title">مساحات العملاء</h2>
+          <p class="modal-subtitle">افصل تحليل كل عميل ومنافسينه في مساحة مستقلة</p>
+        </div>
+        <button type="button" id="btn-close-clients" class="icon-btn" aria-label="إغلاق مدير العملاء">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <div id="clients-list" class="clients-list" aria-live="polite"></div>
+
+        <hr class="sheet-divider">
+
+        <form id="form-add-client" class="stack-form" novalidate>
+          <h3 class="subsection-title">إضافة عميل جديد</h3>
+          <div class="field-group">
+            <label for="input-client-name" class="field-label">اسم العميل أو البراند <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="input-client-name" name="name" class="input-field" placeholder="مثال: عيادة د. أحمد أو براند ملابس" required autocomplete="off">
+          </div>
+
+          <div class="field-group">
+            <label for="input-client-niche" class="field-label">المجال والنيتش</label>
+            <input type="text" id="input-client-niche" name="niche" class="input-field" placeholder="مثال: تجميل وأسنان · القاهرة" autocomplete="off">
+          </div>
+
+          <button type="submit" id="btn-add-client" class="btn btn-primary btn-block">إنشاء مساحة العميل</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Fullscreen Screenshot Lightbox -->
+  <div id="modal-lightbox" class="modal-overlay modal-lightbox" role="dialog" aria-modal="true" aria-label="معاينة لقطة الشاشة" hidden>
+    <button type="button" id="lightbox-close" class="icon-btn lightbox-close" aria-label="إغلاق معاينة الصورة">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 6 6 18"/>
+        <path d="m6 6 12 12"/>
+      </svg>
+    </button>
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" class="lightbox-img" src="" alt="لقطة شاشة محفوظة">
+    </figure>
+  </div>
+
+  <!-- Feedback Toast Container -->
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

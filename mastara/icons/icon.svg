@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="أيقونة مسطرة الورشة">
+  <rect width="512" height="512" rx="112" fill="#0A0A0A"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="#111317" stroke="#262A34" stroke-width="6"/>
+  <!-- Calibrated Diagonal Precision Ruler -->
+  <g transform="translate(242 280) rotate(-38) translate(-242 -280)">
+    <rect x="96" y="224" width="292" height="112" rx="22" fill="#FF6A00"/>
+    <!-- Ruler calibration ticks cleanly flush with top edge -->
+    <rect x="134" y="224" width="12" height="42" rx="4" fill="#0A0A0A"/>
+    <rect x="168" y="224" width="10" height="26" rx="4" fill="#0A0A0A"/>
+    <rect x="200" y="224" width="12" height="50" rx="4" fill="#0A0A0A"/>
+    <rect x="234" y="224" width="10" height="26" rx="4" fill="#0A0A0A"/>
+    <rect x="266" y="224" width="12" height="42" rx="4" fill="#0A0A0A"/>
+    <rect x="300" y="224" width="10" height="26" rx="4" fill="#0A0A0A"/>
+    <rect x="332" y="224" width="12" height="42" rx="4" fill="#0A0A0A"/>
+    <rect x="134" y="298" width="210" height="10" rx="5" fill="#0A0A0A" opacity="0.28"/>
+  </g>
+  <!-- Four-point Insight Spark with clean breathing room -->
+  <path d="M376 82 L387 120 L425 131 L387 142 L376 180 L365 142 L327 131 L365 120 Z" fill="#F7F8F8"/>
+  <circle cx="130" cy="390" r="14" fill="#FF8533"/>
+</svg>
