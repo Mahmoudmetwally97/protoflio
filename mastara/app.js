@@ -1,11 +1,12 @@
 /**
- * مسطرة الورشة v2 (Mastara El-Warsha) — Application Controller
+ * مسطرة الورشة v6 (Mastara El-Warsha) — Application Controller
  * Pure ES module (zero external dependencies)
- * Handles PWA lifecycle, Web Share Target, Preloaded Real Client Workspaces & Master Briefs,
- * One-Handed Quick Capture (Voice Note + Arabic ar-EG STT + 1-4 Compressed Screenshots),
- * Analysis Board, Trend Radar Hub (6Ps + Live Launchers + IndexedDB v2),
- * Mahmoud OS Brain Vault (Identity, Proof Firewall, Workshop Cheat Sheet, 12-Point Checklist,
- * Mobile Remote Guide) & Super Hoda Prompt Exporter.
+ * Handles PWA lifecycle, Web Share Target + Live Auto-Classifier,
+ * Automated Auto-Radar Inbox (IndexedDB v4 + GitHub Actions auto_feed.json sync + 1-Tap Promote),
+ * Desktop+Mobile Executive Bento Dashboard, Reference Idea Bank (4 Live Inline SVG Charts),
+ * Preloaded Real Client Workspaces & Master Briefs, One-Handed Quick Capture,
+ * Analysis Board, Trend Radar Hub (6Ps + Live Launchers),
+ * Mahmoud OS Brain Vault & Super Hoda Prompt Exporter.
  */
 
 import {
@@ -48,6 +49,19 @@ import {
   getRadarSignal,
   saveRadarSignal,
   deleteRadarSignal,
+  IDEA_STATUS_META,
+  IDEA_FORMATS,
+  listIdeas,
+  getIdea,
+  saveIdea,
+  cycleIdeaStatus,
+  deleteIdea,
+  seedStarterIdeas,
+  computeIdeaAnalytics,
+  listAutoInbox,
+  getAutoInboxItem,
+  markAutoInboxStatus,
+  promoteAutoItemToIdea,
   saveMediaBlob,
   getMediaBlob,
   getEntryMedia,
@@ -59,12 +73,22 @@ import {
 } from './db.js';
 
 import {
+  NICHES,
+  getNicheById,
+  classifyTextToBrandAndNiche,
+  fetchAndSyncAutoFeed,
+  getLastAutoFeedSyncMeta,
+} from './niche-classifier.js';
+
+import {
   buildHodaMarkdown,
   buildClientBriefMarkdown,
   buildRadarSignalPrompt,
   buildRadarDigestMarkdown,
   buildSuperHodaPrompt,
   buildPersonalBrandPostAndDesignPrompt,
+  buildMonthlyCalendarPrompt,
+  buildIdeaBankNotionCSV,
   buildNotionCSV,
   downloadTextFile,
   copyTextToClipboard,
@@ -92,11 +116,19 @@ const RADAR_STATUS_OPTIONS = [
 ];
 
 const state = {
-  activeView: 'board',
+  activeView: 'ideas',
   activeBrainSubtab: 'identity',
   exportPreviewMode: 'super',
   clients: [],
   activeClientId: '',
+  allIdeas: [],
+  filteredIdeas: [],
+  ideaFilters: {
+    scope: 'all',
+    status: '',
+    monthKey: '',
+    query: '',
+  },
   allClientEntries: [],
   filteredEntries: [],
   filters: {
@@ -112,10 +144,21 @@ const state = {
     status: '',
     query: '',
   },
+  allAutoInbox: [],
+  filteredAutoInbox: [],
+  autoInboxFilters: {
+    nicheId: '',
+    clientId: '',
+    status: '',
+    query: '',
+  },
+  autoFeedSyncing: false,
+  lastAutoSyncMeta: null,
   checkedChecklistIds: new Set(),
   pendingDeleteClientId: null,
   pendingDeleteEntryId: null,
   pendingDeleteRadarId: null,
+  pendingDeleteIdeaId: null,
   deferredInstallPrompt: null,
 };
 
@@ -144,6 +187,7 @@ const captureState = {
   isDictating: false,
   dictationBaseNote: '',
   dictationFinalText: '',
+  lastClassification: null,
 };
 
 const radarModalState = {
@@ -152,11 +196,25 @@ const radarModalState = {
   status: 'new',
 };
 
+const ideaModalState = {
+  editingIdeaId: '',
+  // null or { existingMediaId, blob, objectUrl, isNew }
+  screenshot: null,
+  imageProcessingPromise: Promise.resolve(),
+  lastClassification: null,
+};
+
 let boardObjectUrls = [];
+let ideaListObjectUrls = [];
 let lightboxObjectUrl = null;
 let entriesRenderToken = 0;
+let ideasRenderToken = 0;
 let searchDebounceTimer = null;
 let radarSearchDebounceTimer = null;
+let ideasSearchDebounceTimer = null;
+let autoSearchDebounceTimer = null;
+let ideaClassifyDebounceTimer = null;
+let captureClassifyDebounceTimer = null;
 let lastFocusedBeforeModal = null;
 
 /* ==========================================================================
@@ -171,12 +229,73 @@ const dom = {
   btnToggleSearch: document.getElementById('btn-toggle-search'),
 
   // Views & Bottom Nav
+  viewIdeas: document.getElementById('view-ideas'),
   viewBoard: document.getElementById('view-board'),
   viewRadar: document.getElementById('view-radar'),
   viewCompetitors: document.getElementById('view-competitors'),
   viewBrain: document.getElementById('view-brain'),
   navButtons: Array.from(document.querySelectorAll('.nav-item[data-view]')),
+  radarBadgeCount: document.getElementById('radar-badge-count'),
   btnOpenCapture: document.getElementById('btn-open-capture'),
+
+  // Bento Overview & Idea Bank View
+  kpiActiveClients: document.getElementById('kpi-active-clients'),
+  kpiTotalIdeas: document.getElementById('kpi-total-ideas'),
+  kpiDoneIdeas: document.getElementById('kpi-done-ideas'),
+  btnOpenIdeaModal: document.getElementById('btn-open-idea-modal'),
+  btnExportCalendarPrompt: document.getElementById('btn-export-calendar-prompt'),
+  btnExportIdeasCsv: document.getElementById('btn-export-ideas-csv'),
+  btnIdeasOpenAutoRadar: document.getElementById('btn-ideas-open-auto-radar'),
+  ideasRadarPillCount: document.getElementById('ideas-radar-pill-count'),
+  ideasBentoGrid: document.getElementById('ideas-bento-grid'),
+  chartIdeaStatus: document.getElementById('chart-idea-status'),
+  chartIdeaGrowth: document.getElementById('chart-idea-growth'),
+  chartIdeaExecution: document.getElementById('chart-idea-execution'),
+  chartIdeasByClient: document.getElementById('chart-ideas-by-client'),
+  ideasPanel: document.getElementById('ideas-panel'),
+  ideasCountBadge: document.getElementById('ideas-count-badge'),
+  ideasScopeGroup: document.getElementById('ideas-scope-group'),
+  ideasStatusFilters: document.getElementById('ideas-status-filters'),
+  searchIdeas: document.getElementById('search-ideas'),
+  btnClearIdeasSearch: document.getElementById('btn-clear-ideas-search'),
+  filterIdeaMonth: document.getElementById('filter-idea-month'),
+  ideasList: document.getElementById('ideas-list'),
+  ideasEmptyState: document.getElementById('ideas-empty-state'),
+  ideasEmptyTitle: document.getElementById('ideas-empty-title'),
+  ideasEmptyDesc: document.getElementById('ideas-empty-desc'),
+  btnEmptyIdea: document.getElementById('btn-empty-idea'),
+  ideasClientsPanel: document.getElementById('ideas-clients-panel'),
+  ideasClientsList: document.getElementById('ideas-clients-list'),
+  btnIdeasAddClient: document.getElementById('btn-ideas-add-client'),
+
+  // Quick Idea Modal
+  modalIdea: document.getElementById('modal-idea'),
+  ideaModalTitle: document.getElementById('idea-modal-title'),
+  btnCloseIdeaX: document.getElementById('btn-close-idea-x'),
+  btnCloseIdea: document.getElementById('btn-close-idea'),
+  btnSwitchToCapture: document.getElementById('btn-switch-to-capture'),
+  btnSwitchToIdea: document.getElementById('btn-switch-to-idea'),
+  ideaAutoClassifyBar: document.getElementById('idea-auto-classify-bar'),
+  ideaAutoClassifyText: document.getElementById('idea-auto-classify-text'),
+  btnApplyIdeaClassify: document.getElementById('btn-apply-idea-classify'),
+  formIdea: document.getElementById('form-idea'),
+  ideaId: document.getElementById('idea-id'),
+  ideaTitle: document.getElementById('idea-title'),
+  ideaClient: document.getElementById('idea-client'),
+  ideaStatus: document.getElementById('idea-status'),
+  ideaMonth: document.getElementById('idea-month'),
+  ideaPlatform: document.getElementById('idea-platform'),
+  ideaFormat: document.getElementById('idea-format'),
+  ideaPillar: document.getElementById('idea-pillar'),
+  ideaUrl: document.getElementById('idea-url'),
+  btnPasteIdeaUrl: document.getElementById('btn-paste-idea-url'),
+  ideaWhatLiked: document.getElementById('idea-what-liked'),
+  ideaHowAdapt: document.getElementById('idea-how-adapt'),
+  ideaInsight: document.getElementById('idea-insight'),
+  ideaScreenshotInput: document.getElementById('idea-screenshot-input'),
+  ideaScreenshotDropzone: document.querySelector('label[for="idea-screenshot-input"]'),
+  ideaScreenshotPreview: document.getElementById('idea-screenshot-preview'),
+  btnSaveIdea: document.getElementById('btn-save-idea'),
 
   // Board
   sopCoverageBar: document.getElementById('sop-coverage-bar'),
@@ -197,6 +316,21 @@ const dom = {
   emptyTitle: document.querySelector('#empty-state .empty-title'),
   emptyDesc: document.querySelector('#empty-state .empty-desc'),
   btnEmptyCapture: document.getElementById('btn-empty-capture'),
+
+  // Auto-Radar Inbox (NEW v6)
+  autoFeedCard: document.getElementById('auto-feed-card'),
+  autoFeedMeta: document.getElementById('auto-feed-meta'),
+  btnSyncAutoFeed: document.getElementById('btn-sync-auto-feed'),
+  autoNicheFilters: document.getElementById('auto-niche-filters'),
+  autoBrandFilter: document.getElementById('auto-brand-filter'),
+  autoStatusFilter: document.getElementById('auto-status-filter'),
+  searchAutoInbox: document.getElementById('search-auto-inbox'),
+  btnClearAutoSearch: document.getElementById('btn-clear-auto-search'),
+  autoInboxList: document.getElementById('auto-inbox-list'),
+  autoInboxEmpty: document.getElementById('auto-inbox-empty'),
+  autoInboxEmptyTitle: document.getElementById('auto-inbox-empty-title'),
+  autoInboxEmptyDesc: document.getElementById('auto-inbox-empty-desc'),
+  btnResetAutoFilters: document.getElementById('btn-reset-auto-filters'),
 
   // Radar View
   btnOpenRadarModal: document.getElementById('btn-open-radar-modal'),
@@ -306,6 +440,9 @@ const dom = {
   captureModalTitle: document.getElementById('capture-modal-title'),
   btnCloseCaptureX: document.getElementById('btn-close-capture-x'),
   btnCloseCapture: document.getElementById('btn-close-capture'),
+  captureAutoClassifyBar: document.getElementById('capture-auto-classify-bar'),
+  captureAutoClassifyText: document.getElementById('capture-auto-classify-text'),
+  btnApplyCaptureClassify: document.getElementById('btn-apply-capture-classify'),
   formCapture: document.getElementById('form-capture'),
   entryId: document.getElementById('entry-id'),
   inputCompetitor: document.getElementById('input-competitor'),
@@ -364,6 +501,11 @@ const ICONS = {
   filter: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`,
   arrowLeft: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
   shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`,
+  trendUp: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>`,
+  clock: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>`,
+  bars: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
+  layers: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>`,
+  cycle: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
 };
 
 /* ==========================================================================
@@ -410,6 +552,44 @@ function sanitizeExternalUrl(rawUrl) {
   } catch {
     return '';
   }
+}
+
+function sanitizeUrl(rawUrl) {
+  return sanitizeExternalUrl(rawUrl);
+}
+
+function getCurrentMonthKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+function getIdeaStatusMeta(status) {
+  const key = String(status || 'bank').trim().toLowerCase();
+  return IDEA_STATUS_META[key] || IDEA_STATUS_META.bank;
+}
+
+function getIdeaFormatLabel(formatId) {
+  const key = String(formatId || 'text').trim().toLowerCase();
+  const found = IDEA_FORMATS.find((f) => f.id === key);
+  return found ? found.labelAr : key || 'بوست نصي';
+}
+
+function truncateAxisLabel(text, maxChars = 7) {
+  const clean = String(text || '').trim();
+  if (!clean) return 'عميل';
+  const firstPart = clean.split(/[—–\-·|]/)[0].trim() || clean;
+  if (firstPart.length <= maxChars) return firstPart;
+  return `${firstPart.slice(0, maxChars - 1).trimEnd()}…`;
+}
+
+function formatArabicCount(count, singular, dual, plural) {
+  const n = Number(count) || 0;
+  if (n === 1) return `1 ${singular}`;
+  if (n === 2) return dual;
+  if (n >= 3 && n <= 10) return `${n} ${plural}`;
+  return `${n} ${singular}`;
 }
 
 function extractFirstUrlFromText(text) {
@@ -787,6 +967,7 @@ function consumeShareTargetParams() {
   }
 
   return {
+    title: rawTitle && rawTitle !== resolvedUrl ? rawTitle : '',
     url: resolvedUrl || rawUrl,
     note: noteParts.join('\n'),
     platform: detectPlatformFromUrl(resolvedUrl || rawUrl) || 'facebook',
@@ -799,6 +980,7 @@ function consumeShareTargetParams() {
 
 function syncBodyModalLock() {
   const anyOpen =
+    (dom.modalIdea && !dom.modalIdea.hidden) ||
     (dom.modalCapture && !dom.modalCapture.hidden) ||
     (dom.modalRadar && !dom.modalRadar.hidden) ||
     (dom.modalClients && !dom.modalClients.hidden) ||
@@ -850,12 +1032,13 @@ function switchView(viewName, options = {}) {
     subtabOverride = subtabOverride || 'export';
   }
 
-  if (!['board', 'radar', 'competitors', 'brain'].includes(target)) {
-    target = 'board';
+  if (!['ideas', 'board', 'radar', 'competitors', 'brain'].includes(target)) {
+    target = 'ideas';
   }
   state.activeView = target;
 
   const viewMap = {
+    ideas: dom.viewIdeas,
     board: dom.viewBoard,
     radar: dom.viewRadar,
     competitors: dom.viewCompetitors,
@@ -879,10 +1062,29 @@ function switchView(viewName, options = {}) {
     }
   }
 
-  if (target === 'competitors') {
+  if (dom.btnOpenCapture) {
+    const fabLabel =
+      target === 'ideas'
+        ? 'إضافة فكرة أو ريفرنس جديد'
+        : target === 'radar'
+          ? 'رصد تريند أو إشارة رادار جديدة'
+          : 'إضافة ملاحظة تحليل جديدة';
+    dom.btnOpenCapture.setAttribute('aria-label', fabLabel);
+  }
+
+  if (target === 'ideas') {
+    renderIdeasBentoDashboard();
+    renderIdeasClientsPanel();
+    renderIdeasFilterControls();
+    renderIdeasList();
+  } else if (target === 'competitors') {
     renderClientMasterBrief();
     renderCompetitorsView();
   } else if (target === 'radar') {
+    renderAutoRadarBadges();
+    renderAutoNicheFilters();
+    syncAutoBrandFilterOptions();
+    renderAutoInboxList();
     renderRadarChannelChips();
     renderRadarLaunchers();
     renderRadarSignalsList();
@@ -948,6 +1150,26 @@ async function setActiveClient(clientId, { announce = true } = {}) {
   }
 }
 
+async function refreshIdeasData() {
+  state.allIdeas = await listIdeas();
+  state.filteredIdeas = await listIdeas({
+    clientId:
+      state.ideaFilters.scope === 'active'
+        ? state.activeClientId || undefined
+        : undefined,
+    status: state.ideaFilters.status || undefined,
+    monthKey: state.ideaFilters.monthKey || undefined,
+    query: state.ideaFilters.query || undefined,
+  });
+
+  syncIdeaMonthFilterOptions();
+  renderIdeasBentoDashboard();
+  renderIdeasClientsPanel();
+  renderIdeasFilterControls();
+  await renderIdeasList();
+  renderExportPreview();
+}
+
 async function refreshRadarData() {
   state.allRadarSignals = await listRadarSignals();
   state.filteredRadarSignals = await listRadarSignals({
@@ -1002,6 +1224,9 @@ async function refreshWorkspaceData() {
 
   syncCompetitorSelectors(knownCompetitors);
   syncRadarClientOptions();
+  syncIdeaClientOptions();
+  await refreshIdeasData();
+  await refreshAutoInboxData();
   renderSopCoverage();
   renderFilterDimensions();
   await applyEntryFiltersAndRender();
@@ -1024,6 +1249,912 @@ async function applyEntryFiltersAndRender() {
   });
 
   await renderEntriesList();
+}
+
+/* ==========================================================================
+   RENDERERS: VIEW 0 — BENTO DASHBOARD, 4 SVG CHARTS, IDEA BANK & MODAL (v5)
+   ========================================================================== */
+
+function populateIdeaStaticSelects() {
+  if (dom.ideaStatus) {
+    dom.ideaStatus.innerHTML = Object.values(IDEA_STATUS_META)
+      .map(
+        (st) =>
+          `<option value="${escapeHtml(st.id)}">${escapeHtml(st.labelAr)}</option>`
+      )
+      .join('');
+  }
+
+  if (dom.ideaPlatform) {
+    dom.ideaPlatform.innerHTML = PLATFORMS.map(
+      (p) =>
+        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.labelAr)} · ${escapeHtml(p.labelEn)}</option>`
+    ).join('');
+  }
+
+  if (dom.ideaFormat) {
+    dom.ideaFormat.innerHTML = IDEA_FORMATS.map(
+      (f) =>
+        `<option value="${escapeHtml(f.id)}">${escapeHtml(f.labelAr)}</option>`
+    ).join('');
+  }
+}
+
+function syncIdeaClientOptions() {
+  if (!dom.ideaClient) return;
+  const currentValue = dom.ideaClient.value;
+  const options = [
+    ...state.clients.map(
+      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`
+    ),
+    `<option value="">عام / بدون عميل محدد</option>`,
+  ];
+  dom.ideaClient.innerHTML = options.join('');
+  if (currentValue && state.clients.some((c) => c.id === currentValue)) {
+    dom.ideaClient.value = currentValue;
+  } else if (state.activeClientId && state.clients.some((c) => c.id === state.activeClientId)) {
+    dom.ideaClient.value = state.activeClientId;
+  }
+}
+
+function syncIdeaMonthFilterOptions() {
+  if (!dom.filterIdeaMonth) return;
+  const monthSet = new Set([getCurrentMonthKey()]);
+  for (const idea of state.allIdeas) {
+    if (idea && idea.monthKey) monthSet.add(String(idea.monthKey).trim());
+  }
+  const sortedMonths = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+  const selectedMonth = state.ideaFilters.monthKey || '';
+
+  dom.filterIdeaMonth.innerHTML = [
+    `<option value="">كل الشهور</option>`,
+    ...sortedMonths.map(
+      (m) =>
+        `<option value="${escapeHtml(m)}"${m === selectedMonth ? ' selected' : ''}>شهر ${escapeHtml(m)}</option>`
+    ),
+  ].join('');
+}
+
+function renderIdeasFilterControls() {
+  if (dom.ideasScopeGroup) {
+    const scopeBtns = dom.ideasScopeGroup.querySelectorAll('[data-ideas-scope]');
+    for (const btn of scopeBtns) {
+      const isActive = btn.dataset.ideasScope === state.ideaFilters.scope;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+  }
+
+  if (dom.ideasStatusFilters) {
+    const statusBtns = dom.ideasStatusFilters.querySelectorAll('[data-idea-status]');
+    for (const btn of statusBtns) {
+      const isActive = (btn.dataset.ideaStatus || '') === (state.ideaFilters.status || '');
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+  }
+}
+
+function buildStatusChartHtml(analytics) {
+  const total = analytics.totalIdeas || 0;
+  const done = analytics.doneCount || 0;
+  const inProg = analytics.inProgressCount || 0;
+  const bank = analytics.bankCount || 0;
+
+  const barW = 220;
+  const doneW = total > 0 ? Math.round((done / total) * barW) : 0;
+  const progW = total > 0 ? Math.round((inProg / total) * barW) : 0;
+  const bankW = total > 0 ? Math.max(0, barW - doneW - progW) : 0;
+  const barLabel = total > 0 ? '100%' : '0%';
+
+  return `
+    <div class="bento-card-head">
+      <div class="bento-head-start">
+        <span class="bento-icon-chip" aria-hidden="true">${ICONS.layers}</span>
+        <h3 class="bento-card-title">حالة الأفكار</h3>
+      </div>
+      <span class="bento-big-num mono-stat">${total}</span>
+    </div>
+
+    <div class="bento-svg-wrap">
+      <svg class="bento-status-svg" direction="ltr" viewBox="0 0 220 34" role="img" aria-label="شريط توزيع حالات الأفكار: تمت ${done} وشغال عليها ${inProg} وفي البنك ${bank}">
+        <defs>
+          <clipPath id="mastara-status-clip">
+            <rect x="0" y="0" width="220" height="34" rx="10"></rect>
+          </clipPath>
+        </defs>
+        <rect x="0.5" y="0.5" width="219" height="33" rx="10" fill="#1A1D24" stroke="#262A34"></rect>
+        <g clip-path="url(#mastara-status-clip)">
+          ${doneW > 0 ? `<rect x="0" y="0" width="${doneW}" height="34" fill="#14AE5C"></rect>` : ''}
+          ${progW > 0 ? `<rect x="${doneW}" y="0" width="${progW}" height="34" fill="#FF6A00"></rect>` : ''}
+          ${bankW > 0 ? `<rect x="${doneW + progW}" y="0" width="${bankW}" height="34" fill="#282E3C"></rect>` : ''}
+        </g>
+        <text x="110" y="21" text-anchor="middle" fill="#F7F8F8" font-family="JetBrains Mono, Cairo, sans-serif" font-size="12" font-weight="700">${barLabel}</text>
+      </svg>
+    </div>
+
+    <div class="bento-legend">
+      <div class="bento-legend-row">
+        <span class="bento-legend-start"><span class="bento-dot is-done" aria-hidden="true"></span><span>تمت</span></span>
+        <span class="bento-legend-val mono-stat">${done}</span>
+      </div>
+      <div class="bento-legend-row">
+        <span class="bento-legend-start"><span class="bento-dot is-progress" aria-hidden="true"></span><span>شغال عليها</span></span>
+        <span class="bento-legend-val mono-stat">${inProg}</span>
+      </div>
+      <div class="bento-legend-row">
+        <span class="bento-legend-start"><span class="bento-dot is-bank" aria-hidden="true"></span><span>في البنك</span></span>
+        <span class="bento-legend-val mono-stat">${bank}</span>
+      </div>
+    </div>
+  `;
+}
+
+function buildGrowthSparklineHtml(analytics) {
+  const total = analytics.totalIdeas || 0;
+  const series =
+    Array.isArray(analytics.growthSeries) && analytics.growthSeries.length > 0
+      ? analytics.growthSeries
+      : Array.from({ length: 7 }, (_, idx) => ({
+          label: `D${idx + 1}`,
+          count: 0,
+          cumulative: 0,
+        }));
+
+  const values = series.map((pt) => Number(pt.cumulative || 0));
+  const maxVal = Math.max(1, ...values);
+  const padX = 16;
+  const topY = 16;
+  const bottomY = 72;
+  const spanX = 220 - padX * 2;
+  const stepX = series.length > 1 ? spanX / (series.length - 1) : 0;
+
+  const coords = series.map((pt, idx) => {
+    const val = Number(pt.cumulative || 0);
+    const x = Number((padX + idx * stepX).toFixed(1));
+    const y = Number((bottomY - (val / maxVal) * (bottomY - topY)).toFixed(1));
+    return { x, y, label: pt.label || '', count: pt.count || 0, cumulative: val };
+  });
+
+  const linePoints = coords.map((p) => `${p.x},${p.y}`).join(' ');
+  const areaPath =
+    coords.length > 0
+      ? `M ${coords[0].x} ${bottomY} ` +
+        coords.map((p) => `L ${p.x} ${p.y}`).join(' ') +
+        ` L ${coords[coords.length - 1].x} ${bottomY} Z`
+      : '';
+
+  const dotsHtml = coords
+    .map(
+      (p) => `
+        <circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#111317" stroke="#FF6A00" stroke-width="2">
+          <title>${escapeHtml(p.label)}: ${p.cumulative} إجمالي (+${p.count})</title>
+        </circle>
+      `
+    )
+    .join('');
+
+  const firstLabel = coords[0]?.label || '';
+  const lastLabel = coords[coords.length - 1]?.label || '';
+
+  return `
+    <div class="bento-card-head">
+      <div class="bento-head-start">
+        <span class="bento-icon-chip" aria-hidden="true">${ICONS.trendUp}</span>
+        <h3 class="bento-card-title">نمو الأفكار</h3>
+      </div>
+      <span class="bento-big-num mono-stat">${total}</span>
+    </div>
+
+    <div class="bento-svg-wrap">
+      <svg class="bento-growth-svg" direction="ltr" viewBox="0 0 220 94" role="img" aria-label="منحنى نمو الأفكار خلال آخر 7 أيام بإجمالي ${total} فكرة">
+        <defs>
+          <linearGradient id="mastara-growth-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FF6A00" stop-opacity="0.34"></stop>
+            <stop offset="100%" stop-color="#FF6A00" stop-opacity="0.02"></stop>
+          </linearGradient>
+        </defs>
+        <line x1="12" y1="20" x2="208" y2="20" stroke="#262A34" stroke-dasharray="3 3" stroke-width="1"></line>
+        <line x1="12" y1="46" x2="208" y2="46" stroke="#262A34" stroke-dasharray="3 3" stroke-width="1"></line>
+        <line x1="12" y1="72" x2="208" y2="72" stroke="#262A34" stroke-width="1"></line>
+        ${areaPath ? `<path d="${areaPath}" fill="url(#mastara-growth-grad)"></path>` : ''}
+        ${linePoints ? `<polyline points="${linePoints}" fill="none" stroke="#FF6A00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>` : ''}
+        ${dotsHtml}
+        <text x="12" y="89" text-anchor="start" direction="ltr" unicode-bidi="isolate" fill="#94A0B2" font-family="JetBrains Mono, sans-serif" font-size="9">${escapeHtml(firstLabel)}</text>
+        <text x="208" y="89" text-anchor="end" direction="ltr" unicode-bidi="isolate" fill="#94A0B2" font-family="JetBrains Mono, sans-serif" font-size="9">${escapeHtml(lastLabel)}</text>
+      </svg>
+    </div>
+
+    <div class="bento-caption">تراكم الأفكار · آخر 7 أيام</div>
+  `;
+}
+
+function buildExecutionDonutHtml(analytics) {
+  const pct = Math.max(0, Math.min(100, Number(analytics.executionPct || 0)));
+  const done = analytics.doneCount || 0;
+  const total = analytics.totalIdeas || 0;
+  const totalTicks = 24;
+  const litTicks = pct === 0 ? 0 : Math.max(1, Math.round((pct / 100) * totalTicks));
+  const activeStroke = pct === 100 ? '#14AE5C' : '#FF6A00';
+
+  const ticksHtml = Array.from({ length: totalTicks }, (_, idx) => {
+    const angle = idx * (360 / totalTicks);
+    const isLit = idx < litTicks;
+    return `<line x1="70" y1="14" x2="70" y2="25" stroke="${isLit ? activeStroke : '#2A303D'}" stroke-width="3.8" stroke-linecap="round" transform="rotate(${angle} 70 70)"></line>`;
+  }).join('');
+
+  return `
+    <div class="bento-card-head">
+      <div class="bento-head-start">
+        <span class="bento-icon-chip" aria-hidden="true">${ICONS.clock}</span>
+        <h3 class="bento-card-title">نسبة التنفيذ</h3>
+      </div>
+    </div>
+
+    <div class="bento-svg-wrap">
+      <svg class="bento-donut-svg" direction="ltr" viewBox="0 0 140 140" role="img" aria-label="نسبة تنفيذ الأفكار ${pct}%">
+        ${ticksHtml}
+        <text x="70" y="76" text-anchor="middle" fill="#F7F8F8" font-family="JetBrains Mono, Cairo, sans-serif" font-size="22" font-weight="700">${pct}%</text>
+      </svg>
+    </div>
+
+    <div class="bento-caption">${done} من ${total} فكرة تمت</div>
+  `;
+}
+
+function buildIdeasByClientChartHtml(analytics) {
+  const total = analytics.totalIdeas || 0;
+  const rows = (Array.isArray(analytics.ideasByClient) ? analytics.ideasByClient : []).slice(0, 6);
+  const displayRows =
+    rows.length > 0
+      ? rows
+      : [{ clientId: 'empty', name: 'لا عملاء', count: 0, doneCount: 0 }];
+
+  const maxCount = Math.max(1, ...displayRows.map((r) => Number(r.count || 0)));
+  const svgW = 220;
+  const baselineY = 82;
+  const maxBarH = 56;
+  const slotW = svgW / displayRows.length;
+  const barW = Math.min(20, Math.max(10, Math.floor(slotW * 0.46)));
+
+  const barsHtml = displayRows
+    .map((item, idx) => {
+      const count = Number(item.count || 0);
+      const centerX = slotW * idx + slotW / 2;
+      const x = Number((centerX - barW / 2).toFixed(1));
+      const barH = count > 0 ? Math.max(10, Math.round((count / maxCount) * maxBarH)) : 6;
+      const y = baselineY - barH;
+      const isTop = count > 0 && count === maxCount;
+      const fill = count === 0 ? '#262A34' : isTop ? '#FF6A00' : '#D96B27';
+      const shortLabel = truncateAxisLabel(item.name, displayRows.length >= 5 ? 6 : 8);
+      const labelDir = /[\u0600-\u06FF]/.test(shortLabel) ? 'rtl' : 'ltr';
+
+      return `
+        <g>
+          <title>${escapeHtml(item.name)}: ${count} فكرة (${item.doneCount || 0} تمت)</title>
+          ${
+            count > 0
+              ? `<text x="${centerX.toFixed(1)}" y="${Math.max(11, y - 5)}" text-anchor="middle" direction="ltr" fill="#F7F8F8" font-family="JetBrains Mono, sans-serif" font-size="9.5" font-weight="700">${count}</text>`
+              : ''
+          }
+          <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${fill}"></rect>
+          <text x="${centerX.toFixed(1)}" y="99" text-anchor="middle" direction="${labelDir}" unicode-bidi="isolate" fill="#94A0B2" font-family="Cairo, sans-serif" font-size="8.5" font-weight="600">${escapeHtml(shortLabel)}</text>
+        </g>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="bento-card-head">
+      <div class="bento-head-start">
+        <span class="bento-icon-chip" aria-hidden="true">${ICONS.bars}</span>
+        <h3 class="bento-card-title">الأفكار على العميل</h3>
+      </div>
+      <span class="bento-big-num mono-stat">${total}</span>
+    </div>
+
+    <div class="bento-svg-wrap">
+      <svg class="bento-bars-svg" direction="ltr" viewBox="0 0 220 108" role="img" aria-label="توزيع الأفكار حسب كل عميل">
+        <line x1="8" y1="${baselineY}" x2="212" y2="${baselineY}" stroke="#262A34" stroke-width="1"></line>
+        ${barsHtml}
+      </svg>
+    </div>
+
+    <div class="bento-caption">مقارنة سريعة بين العملاء</div>
+  `;
+}
+
+function renderIdeasBentoDashboard() {
+  const analytics = computeIdeaAnalytics(state.allIdeas, state.clients);
+
+  if (dom.kpiActiveClients) {
+    dom.kpiActiveClients.textContent = String(analytics.activeClientsCount);
+  }
+  if (dom.kpiTotalIdeas) {
+    dom.kpiTotalIdeas.textContent = String(analytics.totalIdeas);
+  }
+  if (dom.kpiDoneIdeas) {
+    dom.kpiDoneIdeas.textContent = String(analytics.doneCount);
+  }
+
+  if (dom.chartIdeaStatus) {
+    dom.chartIdeaStatus.innerHTML = buildStatusChartHtml(analytics);
+  }
+  if (dom.chartIdeaGrowth) {
+    dom.chartIdeaGrowth.innerHTML = buildGrowthSparklineHtml(analytics);
+  }
+  if (dom.chartIdeaExecution) {
+    dom.chartIdeaExecution.innerHTML = buildExecutionDonutHtml(analytics);
+  }
+  if (dom.chartIdeasByClient) {
+    dom.chartIdeasByClient.innerHTML = buildIdeasByClientChartHtml(analytics);
+  }
+}
+
+function renderIdeasClientsPanel() {
+  if (!dom.ideasClientsList) return;
+  const analytics = computeIdeaAnalytics(state.allIdeas, state.clients);
+  const byClientId = new Map(
+    (analytics.ideasByClient || []).map((row) => [row.clientId, row])
+  );
+
+  const clientRows = state.clients.map((client) => {
+    const stat = byClientId.get(client.id) || { count: 0, doneCount: 0 };
+    return {
+      client,
+      count: stat.count || 0,
+      doneCount: stat.doneCount || 0,
+    };
+  });
+
+  clientRows.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    if (a.client.id === state.activeClientId) return -1;
+    if (b.client.id === state.activeClientId) return 1;
+    return 0;
+  });
+
+  const allSelected = state.ideaFilters.scope === 'all';
+
+  const allClientsBtn = `
+    <button
+      type="button"
+      class="client-quick-item${allSelected ? ' is-selected' : ''}"
+      data-action="select-ideas-all-clients"
+      aria-pressed="${allSelected ? 'true' : 'false'}"
+    >
+      <span class="client-quick-meta">
+        <span class="client-quick-name">كل العملاء</span>
+        <span class="client-quick-niche">عرض كل أفكار الورشة مرة واحدة</span>
+      </span>
+      <span class="client-quick-counts">
+        <span class="client-idea-pill">${escapeHtml(formatArabicCount(analytics.totalIdeas, 'فكرة', 'فكرتين', 'أفكار'))}</span>
+      </span>
+    </button>
+  `;
+
+  const itemsHtml = clientRows
+    .map(({ client, count, doneCount }) => {
+      const isSelected =
+        state.ideaFilters.scope === 'active' && client.id === state.activeClientId;
+      return `
+        <button
+          type="button"
+          class="client-quick-item${isSelected ? ' is-selected' : ''}"
+          data-action="filter-ideas-client"
+          data-client-id="${escapeHtml(client.id)}"
+          aria-pressed="${isSelected ? 'true' : 'false'}"
+        >
+          <span class="client-quick-meta">
+            <span class="client-quick-name">${escapeHtml(client.name)}</span>
+            ${
+              client.niche
+                ? `<span class="client-quick-niche">${escapeHtml(client.niche)}</span>`
+                : ''
+            }
+          </span>
+          <span class="client-quick-counts">
+            ${
+              doneCount > 0
+                ? `<span class="client-done-pill">${doneCount} تمت</span>`
+                : ''
+            }
+            <span class="client-idea-pill">${escapeHtml(formatArabicCount(count, 'فكرة', 'فكرتين', 'أفكار'))}</span>
+          </span>
+        </button>
+      `;
+    })
+    .join('');
+
+  dom.ideasClientsList.innerHTML = allClientsBtn + itemsHtml;
+}
+
+function revokeIdeaListObjectUrls() {
+  for (const url of ideaListObjectUrls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore
+    }
+  }
+  ideaListObjectUrls = [];
+}
+
+async function renderIdeasList() {
+  if (!dom.ideasList) return;
+
+  const renderToken = ++ideasRenderToken;
+  const ideas = state.filteredIdeas;
+  const totalCount = state.allIdeas.length;
+  const hasFilters = Boolean(
+    state.ideaFilters.scope === 'active' ||
+      state.ideaFilters.status ||
+      state.ideaFilters.monthKey ||
+      state.ideaFilters.query
+  );
+
+  if (dom.ideasCountBadge) {
+    dom.ideasCountBadge.textContent = hasFilters
+      ? `${ideas.length} من ${totalCount} فكرة`
+      : formatArabicCount(ideas.length, 'فكرة', 'فكرتين', 'أفكار');
+  }
+
+  if (ideas.length === 0) {
+    revokeIdeaListObjectUrls();
+    dom.ideasList.innerHTML = '';
+    if (dom.ideasEmptyState) {
+      dom.ideasEmptyState.hidden = false;
+      if (dom.ideasEmptyTitle && dom.ideasEmptyDesc) {
+        if (hasFilters && totalCount > 0) {
+          dom.ideasEmptyTitle.textContent = 'لا توجد أفكار مطابقة للفلاتر الحالية';
+          dom.ideasEmptyDesc.textContent =
+            'جرّب اختيار «كل العملاء» أو غيّر الحالة أو أضف فكرة جديدة لهذا العميل';
+        } else {
+          dom.ideasEmptyTitle.textContent = 'بنك الأفكار جاهز لأول ريفرنس';
+          dom.ideasEmptyDesc.textContent =
+            'احفظ أي فكرة أو ريل أو تصميم لفت نظرك واكتب إزاي تطوّره لعميلك بدون Copy&Paste';
+        }
+      }
+    }
+    return;
+  }
+
+  if (dom.ideasEmptyState) dom.ideasEmptyState.hidden = true;
+
+  const mediaRecords = await Promise.all(
+    ideas.map((idea) =>
+      idea.screenshotId
+        ? getMediaBlob(idea.screenshotId).catch(() => null)
+        : Promise.resolve(null)
+    )
+  );
+
+  if (renderToken !== ideasRenderToken) {
+    return;
+  }
+
+  const nextObjectUrls = [];
+  const cardsHtml = ideas.map((idea, idx) => {
+    const mediaRec = mediaRecords[idx];
+    const clientObj = getClientById(idea.clientId);
+    const clientName = clientObj ? clientObj.name : 'أفكار عامة';
+    const platformObj = getPlatformById(idea.platform);
+    const platformLabel = platformObj ? platformObj.labelAr : idea.platform || 'منصة';
+    const formatLabel = getIdeaFormatLabel(idea.format);
+    const statusMeta = getIdeaStatusMeta(idea.status);
+    const statusClass =
+      statusMeta.id === 'done'
+        ? 'is-done'
+        : statusMeta.id === 'in_progress'
+          ? 'is-in-progress'
+          : 'is-bank';
+    const safeRefUrl = sanitizeUrl(idea.referenceUrl);
+    const isPendingDelete = state.pendingDeleteIdeaId === idea.id;
+
+    let thumbHtml = '';
+    if (mediaRec && mediaRec.blob instanceof Blob) {
+      const thumbUrl = URL.createObjectURL(mediaRec.blob);
+      nextObjectUrls.push(thumbUrl);
+      thumbHtml = `
+        <button
+          type="button"
+          class="idea-thumb-btn"
+          data-action="open-lightbox"
+          data-media-id="${escapeHtml(mediaRec.id)}"
+          aria-label="عرض صورة الريفرنس لفكرة ${escapeHtml(idea.title)}"
+        >
+          <img src="${thumbUrl}" alt="صورة مرجعية لفكرة ${escapeHtml(idea.title)}" loading="lazy">
+        </button>
+      `;
+    }
+
+    const actionsHtml = isPendingDelete
+      ? `
+        <button type="button" class="btn btn-danger btn-compact" data-action="confirm-delete-idea" data-idea-id="${escapeHtml(idea.id)}">تأكيد الحذف</button>
+        <button type="button" class="btn btn-ghost btn-compact" data-action="cancel-delete-idea">إلغاء</button>
+      `
+      : `
+        <button type="button" class="icon-btn" data-action="edit-idea" data-idea-id="${escapeHtml(idea.id)}" aria-label="تعديل الفكرة">
+          ${ICONS.edit}
+        </button>
+        <button type="button" class="icon-btn is-danger" data-action="request-delete-idea" data-idea-id="${escapeHtml(idea.id)}" aria-label="حذف الفكرة">
+          ${ICONS.trash}
+        </button>
+      `;
+
+    return `
+      <article class="idea-card" data-idea-id="${escapeHtml(idea.id)}">
+        <div class="idea-card-top">
+          <div class="idea-card-head-main">
+            ${thumbHtml}
+            <div class="idea-head-text">
+              <div class="idea-badges-row">
+                <span class="idea-client-badge">${escapeHtml(clientName)}</span>
+                <span class="platform-tag">${escapeHtml(formatLabel)}</span>
+                <span class="platform-tag">${escapeHtml(platformLabel)}</span>
+                ${
+                  idea.monthKey
+                    ? `<span class="idea-month-pill mono-stat">${escapeHtml(idea.monthKey)}</span>`
+                    : ''
+                }
+                ${
+                  idea.pillarOrSeries
+                    ? `<span class="series-tag">${escapeHtml(idea.pillarOrSeries)}</span>`
+                    : ''
+                }
+              </div>
+              <h4 class="idea-card-title">${escapeHtml(idea.title)}</h4>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="idea-status-btn ${statusClass}"
+            data-action="cycle-idea-status"
+            data-idea-id="${escapeHtml(idea.id)}"
+            aria-label="تغيير حالة الفكرة — الحالية: ${escapeHtml(statusMeta.labelAr)}"
+            title="اضغط لتبديل الحالة: في البنك ← شغال عليها ← تمت"
+          >
+            ${statusMeta.id === 'done' ? ICONS.check : ICONS.cycle}
+            <span>${escapeHtml(statusMeta.labelAr)}</span>
+          </button>
+        </div>
+
+        ${
+          idea.whatILiked || idea.howToAdapt || idea.insight
+            ? `
+              <div class="idea-detail-stack">
+                ${
+                  idea.whatILiked
+                    ? `
+                      <div class="idea-liked-box">
+                        <span class="idea-detail-label">إيه اللي عجبني فيه</span>
+                        <p class="idea-detail-text">${escapeHtml(idea.whatILiked)}</p>
+                      </div>
+                    `
+                    : ''
+                }
+                ${
+                  idea.howToAdapt
+                    ? `
+                      <div class="idea-adapt-box">
+                        <span class="idea-detail-label">التطوير للعميل بدون Copy&amp;Paste</span>
+                        <p class="idea-detail-text">${escapeHtml(idea.howToAdapt)}</p>
+                      </div>
+                    `
+                    : ''
+                }
+                ${
+                  idea.insight
+                    ? `
+                      <div class="idea-insight-box">
+                        <span class="idea-detail-label">جوهر الفكرة (Insight / Hook)</span>
+                        <p class="idea-detail-text">${escapeHtml(idea.insight)}</p>
+                      </div>
+                    `
+                    : ''
+                }
+              </div>
+            `
+            : ''
+        }
+
+        ${
+          safeRefUrl
+            ? `
+              <a class="entry-url" href="${escapeHtml(safeRefUrl)}" target="_blank" rel="noopener noreferrer">
+                ${ICONS.externalLink}
+                <span class="entry-url-text">${escapeHtml(safeRefUrl)}</span>
+              </a>
+            `
+            : ''
+        }
+
+        <div class="idea-card-footer">
+          <div class="idea-footer-start">
+            <time class="entry-time" datetime="${escapeHtml(idea.createdAt || '')}">
+              ${escapeHtml(formatEntryDate(idea.createdAt))}
+            </time>
+          </div>
+          <div class="entry-actions">${actionsHtml}</div>
+        </div>
+      </article>
+    `;
+  });
+
+  revokeIdeaListObjectUrls();
+  ideaListObjectUrls = nextObjectUrls;
+  dom.ideasList.innerHTML = cardsHtml.join('');
+}
+
+/* ---------- QUICK IDEA MODAL LIFECYCLE ---------- */
+
+function clearIdeaModalMedia() {
+  if (ideaModalState.screenshot && ideaModalState.screenshot.objectUrl) {
+    try {
+      URL.revokeObjectURL(ideaModalState.screenshot.objectUrl);
+    } catch {
+      // Ignore
+    }
+  }
+  ideaModalState.screenshot = null;
+}
+
+function renderIdeaScreenshotPreview() {
+  if (!dom.ideaScreenshotPreview) return;
+  const shot = ideaModalState.screenshot;
+  if (!shot || !shot.objectUrl) {
+    dom.ideaScreenshotPreview.innerHTML = '';
+    return;
+  }
+
+  dom.ideaScreenshotPreview.innerHTML = `
+    <div class="thumb-preview-item">
+      <img src="${shot.objectUrl}" alt="معاينة لقطة شاشة الريفرنس">
+      <button
+        type="button"
+        class="thumb-remove-btn"
+        data-action="remove-idea-shot"
+        aria-label="حذف لقطة شاشة الريفرنس"
+      >
+        ${ICONS.close}
+      </button>
+    </div>
+  `;
+}
+
+function handleIdeaScreenshotFile(file) {
+  if (!(file instanceof Blob)) return ideaModalState.imageProcessingPromise;
+  if (file.type && !file.type.startsWith('image/')) {
+    showToast('اختر ملف صورة صالح لسكرين شوت الريفرنس', 'error');
+    return ideaModalState.imageProcessingPromise;
+  }
+
+  const task = ideaModalState.imageProcessingPromise.then(async () => {
+    try {
+      const compressed = await compressImageFile(file, 1280, 0.8);
+      if (!dom.modalIdea || dom.modalIdea.hidden) return;
+      clearIdeaModalMedia();
+      ideaModalState.screenshot = {
+        existingMediaId: null,
+        blob: compressed,
+        objectUrl: URL.createObjectURL(compressed),
+        isNew: true,
+      };
+      renderIdeaScreenshotPreview();
+    } catch {
+      showToast('تعذر ضغط صورة الريفرنس', 'error');
+    }
+  });
+
+  ideaModalState.imageProcessingPromise = task.catch(() => {});
+  return ideaModalState.imageProcessingPromise;
+}
+
+function resetIdeaModalState() {
+  clearIdeaModalMedia();
+  ideaModalState.editingIdeaId = '';
+  ideaModalState.lastClassification = null;
+  if (ideaClassifyDebounceTimer) {
+    window.clearTimeout(ideaClassifyDebounceTimer);
+    ideaClassifyDebounceTimer = null;
+  }
+  renderIdeaClassifyBar(null);
+
+  if (dom.formIdea) dom.formIdea.reset();
+  if (dom.ideaId) dom.ideaId.value = '';
+  if (dom.ideaStatus) dom.ideaStatus.value = 'bank';
+  if (dom.ideaMonth) dom.ideaMonth.value = getCurrentMonthKey();
+  if (dom.ideaPlatform) dom.ideaPlatform.value = PLATFORMS[0]?.id || 'facebook';
+  if (dom.ideaFormat) dom.ideaFormat.value = IDEA_FORMATS[0]?.id || 'reel';
+  if (dom.ideaScreenshotInput) dom.ideaScreenshotInput.value = '';
+  renderIdeaScreenshotPreview();
+}
+
+async function openIdeaModal(options = {}) {
+  if (!dom.modalIdea) return;
+
+  lastFocusedBeforeModal = document.activeElement;
+  syncIdeaClientOptions();
+  resetIdeaModalState();
+
+  const {
+    editIdeaId = '',
+    prefillUrl = '',
+    prefillPlatform = '',
+    prefillInsight = '',
+    prefillTitle = '',
+    prefillClientId = '',
+    prefillPillar = '',
+    prefillFormat = '',
+    prefillHowAdapt = '',
+    autoClassifyResult = null,
+    autoClassifyApplied = false,
+  } = options;
+
+  if (editIdeaId) {
+    const existing = await getIdea(editIdeaId);
+    if (!existing) {
+      showToast('لم يتم العثور على الفكرة المطلوبة', 'error');
+      return;
+    }
+
+    ideaModalState.editingIdeaId = existing.id;
+    if (dom.ideaModalTitle) dom.ideaModalTitle.textContent = 'تعديل فكرة في البنك';
+    if (dom.btnSaveIdea) dom.btnSaveIdea.textContent = 'حفظ التعديلات';
+    if (dom.ideaId) dom.ideaId.value = existing.id;
+    if (dom.ideaTitle) dom.ideaTitle.value = existing.title || '';
+    if (dom.ideaClient) dom.ideaClient.value = existing.clientId || '';
+    if (dom.ideaStatus) dom.ideaStatus.value = existing.status || 'bank';
+    if (dom.ideaMonth) dom.ideaMonth.value = existing.monthKey || getCurrentMonthKey();
+    if (dom.ideaPlatform) dom.ideaPlatform.value = existing.platform || 'facebook';
+    if (dom.ideaFormat) dom.ideaFormat.value = existing.format || 'reel';
+    if (dom.ideaPillar) dom.ideaPillar.value = existing.pillarOrSeries || '';
+    if (dom.ideaUrl) dom.ideaUrl.value = existing.referenceUrl || '';
+    if (dom.ideaWhatLiked) dom.ideaWhatLiked.value = existing.whatILiked || '';
+    if (dom.ideaHowAdapt) dom.ideaHowAdapt.value = existing.howToAdapt || '';
+    if (dom.ideaInsight) dom.ideaInsight.value = existing.insight || '';
+
+    if (existing.screenshotId) {
+      const mediaRec = await getMediaBlob(existing.screenshotId).catch(() => null);
+      if (mediaRec && mediaRec.blob instanceof Blob) {
+        ideaModalState.screenshot = {
+          existingMediaId: mediaRec.id,
+          blob: mediaRec.blob,
+          objectUrl: URL.createObjectURL(mediaRec.blob),
+          isNew: false,
+        };
+        renderIdeaScreenshotPreview();
+      }
+    }
+  } else {
+    if (dom.ideaModalTitle) dom.ideaModalTitle.textContent = 'فكرة / Reference جديدة';
+    if (dom.btnSaveIdea) dom.btnSaveIdea.textContent = 'حفظ في بنك الأفكار';
+    if (dom.ideaClient) {
+      const targetClientId =
+        prefillClientId || state.activeClientId || state.clients[0]?.id || '';
+      dom.ideaClient.value = targetClientId;
+    }
+    if (prefillTitle && dom.ideaTitle) dom.ideaTitle.value = prefillTitle;
+    if (prefillUrl && dom.ideaUrl) dom.ideaUrl.value = prefillUrl;
+    if (prefillPlatform && dom.ideaPlatform && hasSelectOption(dom.ideaPlatform, prefillPlatform)) {
+      dom.ideaPlatform.value = prefillPlatform;
+    }
+    if (prefillFormat && dom.ideaFormat && hasSelectOption(dom.ideaFormat, prefillFormat)) {
+      dom.ideaFormat.value = prefillFormat;
+    }
+    if (prefillPillar && dom.ideaPillar) dom.ideaPillar.value = prefillPillar;
+    if (prefillHowAdapt && dom.ideaHowAdapt) dom.ideaHowAdapt.value = prefillHowAdapt;
+    if (prefillInsight && dom.ideaInsight) dom.ideaInsight.value = prefillInsight;
+
+    if (autoClassifyResult && autoClassifyResult.confidence > 0) {
+      renderIdeaClassifyBar(autoClassifyResult, { applied: autoClassifyApplied });
+    } else if (prefillTitle || prefillUrl || prefillInsight) {
+      scheduleIdeaAutoClassify({ immediate: true });
+    }
+  }
+
+  dom.modalIdea.hidden = false;
+  syncBodyModalLock();
+  dom.ideaTitle?.focus();
+}
+
+function closeIdeaModal() {
+  if (!dom.modalIdea || dom.modalIdea.hidden) return;
+  resetIdeaModalState();
+  dom.modalIdea.hidden = true;
+  syncBodyModalLock();
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+  }
+}
+
+async function handleSaveIdeaSubmit(event) {
+  event.preventDefault();
+
+  await ideaModalState.imageProcessingPromise;
+
+  const title = (dom.ideaTitle?.value || '').trim();
+  if (!title) {
+    showToast('اكتب عنوان الفكرة أو الإعلان الأول', 'error');
+    dom.ideaTitle?.focus();
+    return;
+  }
+
+  const rawUrl = (dom.ideaUrl?.value || '').trim();
+  let safeUrl = '';
+  if (rawUrl) {
+    safeUrl = sanitizeUrl(rawUrl);
+    if (!safeUrl) {
+      showToast('رابط الريفرنس غير صالح — استخدم رابط يبدأ بـ https:// أو http://', 'error');
+      dom.ideaUrl?.focus();
+      return;
+    }
+  }
+
+  if (dom.btnSaveIdea) dom.btnSaveIdea.disabled = true;
+
+  try {
+    const isEdit = Boolean(ideaModalState.editingIdeaId);
+    const ideaId = isEdit ? ideaModalState.editingIdeaId : generateId('idea');
+
+    let screenshotId = null;
+    if (ideaModalState.screenshot) {
+      if (ideaModalState.screenshot.existingMediaId) {
+        screenshotId = ideaModalState.screenshot.existingMediaId;
+      } else if (ideaModalState.screenshot.blob instanceof Blob) {
+        screenshotId = await saveMediaBlob(ideaId, 'image', ideaModalState.screenshot.blob);
+      }
+    }
+
+    await saveIdea({
+      id: ideaId,
+      clientId: dom.ideaClient?.value || '',
+      title,
+      status: dom.ideaStatus?.value || 'bank',
+      monthKey: (dom.ideaMonth?.value || '').trim() || getCurrentMonthKey(),
+      platform: dom.ideaPlatform?.value || 'facebook',
+      format: dom.ideaFormat?.value || 'reel',
+      pillarOrSeries: (dom.ideaPillar?.value || '').trim(),
+      referenceUrl: safeUrl,
+      whatILiked: (dom.ideaWhatLiked?.value || '').trim(),
+      howToAdapt: (dom.ideaHowAdapt?.value || '').trim(),
+      insight: (dom.ideaInsight?.value || '').trim(),
+      screenshotId,
+    });
+
+    closeIdeaModal();
+    await refreshIdeasData();
+    showToast(
+      isEdit ? 'تم تحديث الفكرة في بنك الأفكار' : 'تم حفظ الفكرة في بنك الأفكار بنجاح',
+      'success'
+    );
+  } catch (err) {
+    showToast(err?.message || 'حدث خطأ أثناء حفظ الفكرة', 'error');
+  } finally {
+    if (dom.btnSaveIdea) dom.btnSaveIdea.disabled = false;
+  }
+}
+
+function getScopedIdeasForCalendarExport() {
+  const scopeActive = state.ideaFilters.scope === 'active';
+  const monthFilter = state.ideaFilters.monthKey || '';
+  const activeClient = getActiveClient();
+
+  let targetIdeas = state.allIdeas.slice();
+  if (scopeActive && activeClient) {
+    targetIdeas = targetIdeas.filter((i) => i.clientId === activeClient.id);
+  }
+  if (monthFilter) {
+    targetIdeas = targetIdeas.filter((i) => String(i.monthKey || '') === monthFilter);
+  }
+
+  return {
+    scopeActive,
+    activeClient,
+    monthFilter,
+    targetIdeas,
+  };
 }
 
 /* ==========================================================================
@@ -1307,7 +2438,7 @@ async function renderEntriesList() {
         ${thumbsHtml}
 
         <div class="entry-card-footer">
-          <time class="entry-time mono-stat" datetime="${escapeHtml(entry.createdAt || '')}">
+          <time class="entry-time" datetime="${escapeHtml(entry.createdAt || '')}">
             ${escapeHtml(formatEntryDate(entry.createdAt))}
           </time>
           <div class="entry-actions">${actionsHtml}</div>
@@ -1319,6 +2450,591 @@ async function renderEntriesList() {
   revokeBoardObjectUrls();
   boardObjectUrls = nextObjectUrls;
   dom.entriesList.innerHTML = cardsHtml.join('');
+}
+
+/* ==========================================================================
+   AUTO-RADAR INBOX ENGINE & SMART LIVE AUTO-CLASSIFIER (NEW v6)
+   ========================================================================== */
+
+function hasSelectOption(selectEl, value) {
+  if (!selectEl || !value) return false;
+  return Array.from(selectEl.options || []).some((opt) => opt.value === value);
+}
+
+async function refreshAutoInboxData() {
+  state.allAutoInbox = await listAutoInbox();
+  state.filteredAutoInbox = await listAutoInbox({
+    nicheId: state.autoInboxFilters.nicheId || undefined,
+    clientId: state.autoInboxFilters.clientId || undefined,
+    status: state.autoInboxFilters.status || undefined,
+    query: state.autoInboxFilters.query || undefined,
+  });
+  state.lastAutoSyncMeta = getLastAutoFeedSyncMeta();
+
+  renderAutoRadarBadges();
+  renderAutoNicheFilters();
+  syncAutoBrandFilterOptions();
+  renderAutoInboxList();
+}
+
+function setAutoSyncButtonLoading(loading) {
+  if (!dom.btnSyncAutoFeed) return;
+  dom.btnSyncAutoFeed.disabled = Boolean(loading);
+  dom.btnSyncAutoFeed.classList.toggle('is-syncing', Boolean(loading));
+  const labelSpan = dom.btnSyncAutoFeed.querySelector('span');
+  if (labelSpan) {
+    labelSpan.textContent = loading ? 'جاري المزامنة...' : 'مزامنة تلقائية الآن';
+  }
+}
+
+async function syncAutoFeedNow({ silent = false } = {}) {
+  if (state.autoFeedSyncing) return null;
+  state.autoFeedSyncing = true;
+  setAutoSyncButtonLoading(true);
+
+  try {
+    const res = await fetchAndSyncAutoFeed({ clients: state.clients });
+    await refreshAutoInboxData();
+
+    if (!silent) {
+      if (res && res.synced) {
+        if (res.newlyAdded > 0) {
+          showToast(
+            `تمت المزامنة: ${formatArabicCount(res.newlyAdded, 'فكرة جديدة', 'فكرتين جديدتين', 'أفكار جديدة')} في صندوق الرادار`,
+            'success'
+          );
+        } else {
+          showToast(
+            `صندوق الأفكار التلقائي محدّث بالفعل (${formatArabicCount(res.totalInbox, 'فكرة', 'فكرتين', 'أفكار')})`,
+            'info'
+          );
+        }
+      } else {
+        showToast(
+          `أنت تعمل Offline — يتم عرض ${formatArabicCount(state.allAutoInbox.length, 'فكرة محفوظة', 'فكرتين محفوظتين', 'أفكار محفوظة')}`,
+          'info'
+        );
+      }
+    }
+    return res;
+  } catch {
+    if (!silent) {
+      showToast('تعذر الاتصال بتغذية الرادار — يمكنك العمل على الأفكار المحفوظة محلياً', 'info');
+    }
+    return null;
+  } finally {
+    state.autoFeedSyncing = false;
+    setAutoSyncButtonLoading(false);
+  }
+}
+
+function renderAutoRadarBadges() {
+  const activeItems = Array.isArray(state.allAutoInbox) ? state.allAutoInbox : [];
+  const newCount = activeItems.filter(
+    (item) => String(item.status || 'new').toLowerCase() === 'new'
+  ).length;
+
+  if (dom.radarBadgeCount) {
+    if (newCount > 0) {
+      dom.radarBadgeCount.hidden = false;
+      dom.radarBadgeCount.textContent = newCount > 99 ? '99+' : String(newCount);
+      dom.radarBadgeCount.setAttribute(
+        'aria-label',
+        `${formatArabicCount(newCount, 'فكرة جديدة', 'فكرتين جديدتين', 'أفكار جديدة')} في الرادار التلقائي`
+      );
+    } else {
+      dom.radarBadgeCount.hidden = true;
+      dom.radarBadgeCount.textContent = '0';
+    }
+  }
+
+  if (dom.ideasRadarPillCount) {
+    dom.ideasRadarPillCount.textContent =
+      newCount > 0
+        ? `${newCount} جديدة`
+        : `${activeItems.length} بالصندوق`;
+  }
+
+  if (dom.autoFeedMeta) {
+    const syncIso =
+      state.lastAutoSyncMeta?.syncedAt ||
+      state.lastAutoSyncMeta?.generatedAt ||
+      '';
+    const syncLabel = syncIso ? formatEntryDate(syncIso) : 'الآن';
+    const countLabel = formatArabicCount(
+      newCount,
+      'فكرة جديدة',
+      'فكرتين جديدتين',
+      'أفكار جديدة'
+    );
+    dom.autoFeedMeta.textContent = `${countLabel} · آخر مزامنة ${syncLabel}`;
+    dom.autoFeedMeta.classList.toggle('has-fresh', newCount > 0);
+  }
+}
+
+function getAutoInboxStatusScopedItems() {
+  const statusFilter = state.autoInboxFilters.status || '';
+  if (!statusFilter) return state.allAutoInbox;
+  return state.allAutoInbox.filter(
+    (item) => String(item.status || 'new').toLowerCase() === statusFilter
+  );
+}
+
+function renderAutoNicheFilters() {
+  if (!dom.autoNicheFilters) return;
+  const scopedItems = getAutoInboxStatusScopedItems();
+  const activeNiche = state.autoInboxFilters.nicheId || '';
+
+  const counts = {};
+  for (const item of scopedItems) {
+    if (item.matchedNicheId) {
+      counts[item.matchedNicheId] = (counts[item.matchedNicheId] || 0) + 1;
+    }
+  }
+
+  const allPill = `
+    <button
+      type="button"
+      class="chip${activeNiche === '' ? ' is-active' : ''}"
+      data-auto-niche=""
+      aria-pressed="${activeNiche === '' ? 'true' : 'false'}"
+    >
+      <span>كل النيشات</span>
+      <span class="mono-stat">(${scopedItems.length})</span>
+    </button>
+  `;
+
+  const nichePills = NICHES.map((niche) => {
+    const isActive = activeNiche === niche.id;
+    const count = counts[niche.id] || 0;
+    return `
+      <button
+        type="button"
+        class="chip${isActive ? ' is-active' : ''}"
+        data-auto-niche="${escapeHtml(niche.id)}"
+        aria-pressed="${isActive ? 'true' : 'false'}"
+        style="--chip-color: ${escapeHtml(niche.color)}"
+      >
+        <span class="chip-dot" aria-hidden="true"></span>
+        <span>${escapeHtml(niche.labelAr)}</span>
+        <span class="mono-stat">(${count})</span>
+      </button>
+    `;
+  });
+
+  dom.autoNicheFilters.innerHTML = [allPill, ...nichePills].join('');
+}
+
+function syncAutoBrandFilterOptions() {
+  if (!dom.autoBrandFilter) return;
+  const scopedItems = getAutoInboxStatusScopedItems();
+  const currentBrand = state.autoInboxFilters.clientId || '';
+
+  const counts = {};
+  for (const item of scopedItems) {
+    if (item.matchedClientId) {
+      counts[item.matchedClientId] = (counts[item.matchedClientId] || 0) + 1;
+    }
+  }
+
+  const seenClientIds = new Set();
+  const brandOptions = [];
+
+  for (const client of state.clients) {
+    if (!client || !client.id) continue;
+    seenClientIds.add(client.id);
+    const count = counts[client.id] || 0;
+    brandOptions.push(
+      `<option value="${escapeHtml(client.id)}"${client.id === currentBrand ? ' selected' : ''}>${escapeHtml(client.name)} (${count})</option>`
+    );
+  }
+
+  for (const item of scopedItems) {
+    const cid = String(item.matchedClientId || '').trim();
+    if (!cid || seenClientIds.has(cid)) continue;
+    seenClientIds.add(cid);
+    const count = counts[cid] || 0;
+    const label = item.matchedClientName || cid;
+    brandOptions.push(
+      `<option value="${escapeHtml(cid)}"${cid === currentBrand ? ' selected' : ''}>${escapeHtml(label)} (${count})</option>`
+    );
+  }
+
+  dom.autoBrandFilter.innerHTML = [
+    `<option value=""${currentBrand === '' ? ' selected' : ''}>كل البراندات (${scopedItems.length})</option>`,
+    ...brandOptions,
+  ].join('');
+}
+
+function renderAutoInboxList() {
+  if (!dom.autoInboxList) return;
+  const items = state.filteredAutoInbox;
+  const totalCount = state.allAutoInbox.length;
+  const hasFilters = Boolean(
+    state.autoInboxFilters.nicheId ||
+      state.autoInboxFilters.clientId ||
+      state.autoInboxFilters.status ||
+      state.autoInboxFilters.query
+  );
+
+  if (items.length === 0) {
+    dom.autoInboxList.innerHTML = '';
+    if (dom.autoInboxEmpty) {
+      dom.autoInboxEmpty.hidden = false;
+      if (dom.autoInboxEmptyTitle && dom.autoInboxEmptyDesc) {
+        if (hasFilters && totalCount > 0) {
+          dom.autoInboxEmptyTitle.textContent = 'لا توجد أفكار تلقائية مطابقة للفلاتر الحالية';
+          dom.autoInboxEmptyDesc.textContent =
+            'جرّب اختيار «كل النيشات» أو «كل البراندات» أو امسح كلمة البحث';
+        } else {
+          dom.autoInboxEmptyTitle.textContent = 'صندوق الأفكار التلقائي جاهز للمزامنة';
+          dom.autoInboxEmptyDesc.textContent =
+            'اضغط «مزامنة تلقائية الآن» لجلب أحدث الأفكار والتريندات الحية المتصنّفة حسب البراند والنيش';
+        }
+      }
+      if (dom.btnResetAutoFilters) {
+        dom.btnResetAutoFilters.hidden = !hasFilters;
+      }
+    }
+    return;
+  }
+
+  if (dom.autoInboxEmpty) dom.autoInboxEmpty.hidden = true;
+
+  dom.autoInboxList.innerHTML = items
+    .map((item) => {
+      const clientObj = getClientById(item.matchedClientId);
+      const brandLabel =
+        clientObj?.name || item.matchedClientName || 'ورشة محمود متولي';
+      const nicheObj = getNicheById(item.matchedNicheId);
+      const nicheLabel =
+        nicheObj?.labelAr || item.matchedNicheLabel || 'تسويق وكوبي وAI';
+      const nicheColor = nicheObj?.color || '#FF6A00';
+      const confidence = Math.max(
+        0,
+        Math.min(100, Math.round(Number(item.confidence) || 0))
+      );
+      const safeSourceUrl = sanitizeUrl(item.url);
+      const isSaved = String(item.status || 'new').toLowerCase() === 'saved';
+      const relDate = formatEntryDate(item.publishedAt || item.fetchedAt);
+
+      const promoteBtnHtml = isSaved
+        ? `
+          <button
+            type="button"
+            class="btn btn-secondary auto-btn-promoted"
+            data-action="open-promoted-idea"
+            data-auto-id="${escapeHtml(item.id)}"
+            data-idea-id="${escapeHtml(item.promotedIdeaId || '')}"
+          >
+            ${ICONS.check}
+            <span>في بنك الأفكار</span>
+          </button>
+        `
+        : `
+          <button
+            type="button"
+            class="btn btn-primary auto-btn-promote"
+            data-action="promote-auto-item"
+            data-auto-id="${escapeHtml(item.id)}"
+          >
+            ${ICONS.plus}
+            <span>أضف لبنك الأفكار</span>
+          </button>
+        `;
+
+      const sourceLinkHtml = safeSourceUrl
+        ? `
+          <a
+            class="btn btn-secondary auto-btn-source"
+            href="${escapeHtml(safeSourceUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            ${ICONS.externalLink}
+            <span>فتح المصدر</span>
+          </a>
+        `
+        : '';
+
+      return `
+        <article class="auto-inbox-card${isSaved ? ' is-saved' : ''}" data-auto-id="${escapeHtml(item.id)}">
+          <div class="auto-card-body">
+            <div class="auto-card-meta">
+              <span class="auto-card-source">
+                <span>${escapeHtml(item.sourceName || 'مصدر حي')}</span>
+                ${
+                  relDate
+                    ? `<span class="auto-meta-sep" aria-hidden="true">·</span><time datetime="${escapeHtml(item.publishedAt || item.fetchedAt || '')}">${escapeHtml(relDate)}</time>`
+                    : ''
+                }
+              </span>
+              <span class="auto-confidence-pill mono-stat" dir="ltr" title="ثقة التصنيف التلقائي">${confidence}%</span>
+            </div>
+
+            <div class="auto-card-badges">
+              <span class="auto-brand-pill">${escapeHtml(brandLabel)}</span>
+              <span class="auto-niche-pill">
+                <span class="chip-dot" style="--chip-color: ${escapeHtml(nicheColor)}" aria-hidden="true"></span>
+                <span>${escapeHtml(nicheLabel)}</span>
+              </span>
+              ${
+                item.suggestedSeries
+                  ? `<span class="series-tag">${escapeHtml(item.suggestedSeries)}</span>`
+                  : ''
+              }
+              ${
+                isSaved
+                  ? `<span class="auto-saved-pill">${ICONS.check}<span>محفوظة</span></span>`
+                  : ''
+              }
+            </div>
+
+            <h4 class="auto-card-title" dir="auto">${escapeHtml(item.title)}</h4>
+
+            ${
+              item.summary
+                ? `<p class="auto-card-summary" dir="auto">${escapeHtml(item.summary)}</p>`
+                : ''
+            }
+
+            ${
+              item.suggestedAngle
+                ? `
+                  <div class="auto-angle-box">
+                    <span class="auto-angle-label">الزاوية المقترحة بدون Copy&amp;Paste</span>
+                    <p class="auto-angle-text">${escapeHtml(item.suggestedAngle)}</p>
+                  </div>
+                `
+                : ''
+            }
+          </div>
+
+          <div class="auto-card-actions">
+            ${promoteBtnHtml}
+            ${sourceLinkHtml}
+            <button
+              type="button"
+              class="btn btn-ghost auto-btn-dismiss"
+              data-action="dismiss-auto-item"
+              data-auto-id="${escapeHtml(item.id)}"
+            >
+              <span>تجاهل</span>
+            </button>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+async function handlePromoteAutoItem(autoId, triggerBtn) {
+  if (!autoId) return;
+  if (triggerBtn) triggerBtn.disabled = true;
+
+  try {
+    const { idea } = await promoteAutoItemToIdea(autoId);
+    await refreshIdeasData();
+    await refreshAutoInboxData();
+    const shortTitle = idea?.title
+      ? idea.title.length > 44
+        ? `${idea.title.slice(0, 44)}...`
+        : idea.title
+      : 'الفكرة';
+    showToast(`تمت الإضافة لبنك الأفكار: ${shortTitle}`, 'success', 3600);
+  } catch (err) {
+    if (triggerBtn) triggerBtn.disabled = false;
+    showToast(err?.message || 'تعذر نقل الفكرة لبنك الأفكار', 'error');
+  }
+}
+
+async function handleDismissAutoItem(autoId, cardEl) {
+  if (!autoId) return;
+  if (cardEl) {
+    cardEl.classList.add('is-dismissing');
+  }
+
+  try {
+    await markAutoInboxStatus(autoId, 'dismissed');
+    const prefersReduced =
+      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+    if (cardEl && !prefersReduced) {
+      await new Promise((resolve) => window.setTimeout(resolve, 180));
+    }
+    await refreshAutoInboxData();
+    showToast('تم تجاهل الفكرة وإزالتها من الصندوق', 'info');
+  } catch (err) {
+    if (cardEl) cardEl.classList.remove('is-dismissing');
+    showToast(err?.message || 'تعذر تجاهل الفكرة', 'error');
+  }
+}
+
+/* ---------- SMART LIVE AUTO-CLASSIFIER (IDEA MODAL & CAPTURE MODAL) ---------- */
+
+function renderIdeaClassifyBar(result, { applied = false } = {}) {
+  if (!dom.ideaAutoClassifyBar || !dom.ideaAutoClassifyText) return;
+  if (!result || !result.confidence || !result.matchedClientId) {
+    ideaModalState.lastClassification = null;
+    dom.ideaAutoClassifyBar.hidden = true;
+    dom.ideaAutoClassifyBar.classList.remove('is-applied');
+    return;
+  }
+
+  ideaModalState.lastClassification = result;
+  dom.ideaAutoClassifyText.textContent = `تصنيف تلقائي مقترح: ${result.matchedClientName} · ${result.matchedNicheLabel} (${result.confidence}%)`;
+  dom.ideaAutoClassifyBar.classList.toggle('is-applied', Boolean(applied));
+  if (dom.btnApplyIdeaClassify) {
+    dom.btnApplyIdeaClassify.textContent = applied ? 'تم التطبيق' : 'تطبيق التصنيف';
+  }
+  dom.ideaAutoClassifyBar.hidden = false;
+}
+
+function scheduleIdeaAutoClassify({ immediate = false } = {}) {
+  if (ideaClassifyDebounceTimer) {
+    window.clearTimeout(ideaClassifyDebounceTimer);
+    ideaClassifyDebounceTimer = null;
+  }
+
+  const run = () => {
+    if (!dom.modalIdea || dom.modalIdea.hidden) return;
+    const text = [
+      dom.ideaTitle?.value || '',
+      dom.ideaWhatLiked?.value || '',
+      dom.ideaInsight?.value || '',
+      dom.ideaPillar?.value || '',
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' ');
+    const url = (dom.ideaUrl?.value || '').trim();
+    if (!text && !url) {
+      renderIdeaClassifyBar(null);
+      return;
+    }
+    const result = classifyTextToBrandAndNiche(text, url, state.clients);
+    renderIdeaClassifyBar(result && result.confidence > 0 ? result : null);
+  };
+
+  if (immediate) {
+    run();
+  } else {
+    ideaClassifyDebounceTimer = window.setTimeout(run, 200);
+  }
+}
+
+function applyIdeaClassification({ silent = false } = {}) {
+  const result = ideaModalState.lastClassification;
+  if (!result || !result.matchedClientId) return false;
+
+  syncIdeaClientOptions();
+  if (dom.ideaClient && hasSelectOption(dom.ideaClient, result.matchedClientId)) {
+    dom.ideaClient.value = result.matchedClientId;
+  }
+  if (dom.ideaPillar && result.suggestedSeries) {
+    dom.ideaPillar.value = result.suggestedSeries;
+  }
+  if (dom.ideaPlatform && result.suggestedPlatform && hasSelectOption(dom.ideaPlatform, result.suggestedPlatform)) {
+    dom.ideaPlatform.value = result.suggestedPlatform;
+  }
+  if (dom.ideaFormat && result.suggestedFormat && hasSelectOption(dom.ideaFormat, result.suggestedFormat)) {
+    dom.ideaFormat.value = result.suggestedFormat;
+  }
+  if (dom.ideaHowAdapt && !dom.ideaHowAdapt.value.trim() && result.suggestedAngle) {
+    dom.ideaHowAdapt.value = result.suggestedAngle;
+  }
+
+  renderIdeaClassifyBar(result, { applied: true });
+  if (!silent) {
+    showToast(
+      `تم تطبيق التصنيف: ${result.matchedClientName} · ${result.matchedNicheLabel}`,
+      'success'
+    );
+  }
+  return true;
+}
+
+function renderCaptureClassifyBar(result, { applied = false } = {}) {
+  if (!dom.captureAutoClassifyBar || !dom.captureAutoClassifyText) return;
+  if (!result || !result.confidence || !result.matchedClientId) {
+    captureState.lastClassification = null;
+    dom.captureAutoClassifyBar.hidden = true;
+    dom.captureAutoClassifyBar.classList.remove('is-applied');
+    return;
+  }
+
+  captureState.lastClassification = result;
+  dom.captureAutoClassifyText.textContent = `تصنيف تلقائي مقترح: ${result.matchedClientName} · ${result.matchedNicheLabel} (${result.confidence}%)`;
+  dom.captureAutoClassifyBar.classList.toggle('is-applied', Boolean(applied));
+  if (dom.btnApplyCaptureClassify) {
+    dom.btnApplyCaptureClassify.textContent = applied ? 'تم التطبيق' : 'تطبيق التصنيف';
+  }
+  dom.captureAutoClassifyBar.hidden = false;
+}
+
+function scheduleCaptureAutoClassify({ immediate = false } = {}) {
+  if (captureClassifyDebounceTimer) {
+    window.clearTimeout(captureClassifyDebounceTimer);
+    captureClassifyDebounceTimer = null;
+  }
+
+  const run = () => {
+    if (!dom.modalCapture || dom.modalCapture.hidden) return;
+    const text = [
+      dom.inputCompetitor?.value || '',
+      dom.inputNote?.value || '',
+    ]
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' ');
+    const url = (dom.inputUrl?.value || '').trim();
+    if (!text && !url) {
+      renderCaptureClassifyBar(null);
+      return;
+    }
+    const result = classifyTextToBrandAndNiche(text, url, state.clients);
+    renderCaptureClassifyBar(result && result.confidence > 0 ? result : null);
+  };
+
+  if (immediate) {
+    run();
+  } else {
+    captureClassifyDebounceTimer = window.setTimeout(run, 200);
+  }
+}
+
+async function applyCaptureClassification({ silent = false } = {}) {
+  const result = captureState.lastClassification;
+  if (!result || !result.matchedClientId) return false;
+
+  if (
+    result.matchedClientId !== state.activeClientId &&
+    state.clients.some((c) => c.id === result.matchedClientId)
+  ) {
+    await setActiveClient(result.matchedClientId, { announce: false });
+  }
+
+  if (
+    dom.inputPlatform &&
+    result.suggestedPlatform &&
+    hasSelectOption(dom.inputPlatform, result.suggestedPlatform)
+  ) {
+    dom.inputPlatform.value = result.suggestedPlatform;
+  }
+
+  if (result.suggestedDimensionId && getDimensionById(result.suggestedDimensionId)) {
+    captureState.selectedDimensions.add(result.suggestedDimensionId);
+    captureState.lastSelectedDimensionId = result.suggestedDimensionId;
+    renderCaptureDimensions();
+  }
+
+  renderCaptureClassifyBar(result, { applied: true });
+  if (!silent) {
+    showToast(
+      `تم تطبيق التصنيف: ${result.matchedClientName} · ${result.matchedNicheLabel}`,
+      'success'
+    );
+  }
+  return true;
 }
 
 /* ==========================================================================
@@ -2024,7 +3740,7 @@ function renderCompetitorsView() {
         <article class="competitor-card">
           <div class="competitor-card-head">
             <h3 class="competitor-card-name">${escapeHtml(name)}</h3>
-            <span class="competitor-count-pill mono-stat">${entries.length} ملاحظة</span>
+            <span class="competitor-count-pill">${entries.length} ملاحظة</span>
           </div>
 
           <div class="competitor-dims">${dimsHtml}</div>
@@ -2550,6 +4266,14 @@ function renderExportPreview() {
   if (state.exportPreviewMode === 'dossier') {
     previewText = buildHodaMarkdown(activeClient, state.allClientEntries);
     metaText = `${state.allClientEntries.length} ملاحظة · ${coverage.percent}% SOP`;
+  } else if (state.exportPreviewMode === 'calendar') {
+    const clientIdeas = activeClient
+      ? state.allIdeas.filter((i) => i.clientId === activeClient.id)
+      : state.allIdeas;
+    previewText = buildMonthlyCalendarPrompt(activeClient, clientIdeas, MAHMOUD_PROFILE, {
+      monthKey: state.ideaFilters.monthKey || undefined,
+    });
+    metaText = `كالندر الشهر · ${clientIdeas.length} فكرة`;
   } else if (state.exportPreviewMode === 'radar') {
     previewText = buildRadarDigestMarkdown(state.allRadarSignals, state.clients);
     metaText = `${state.allRadarSignals.length} إشارة رادار`;
@@ -3098,6 +4822,7 @@ function toggleArabicDictation() {
         dom.inputNote.value = [captureState.dictationBaseNote, combinedDictation]
           .filter(Boolean)
           .join(captureState.dictationBaseNote ? '\n' : '');
+        scheduleCaptureAutoClassify();
       }
     };
 
@@ -3180,6 +4905,12 @@ function resetCaptureFormState() {
   captureState.editingTranscript = '';
   captureState.selectedDimensions = new Set();
   captureState.lastSelectedDimensionId = '';
+  captureState.lastClassification = null;
+  if (captureClassifyDebounceTimer) {
+    window.clearTimeout(captureClassifyDebounceTimer);
+    captureClassifyDebounceTimer = null;
+  }
+  renderCaptureClassifyBar(null);
 
   if (dom.formCapture) dom.formCapture.reset();
   if (dom.entryId) dom.entryId.value = '';
@@ -3295,6 +5026,10 @@ async function openCaptureModal(options = {}) {
 
   dom.modalCapture.hidden = false;
   syncBodyModalLock();
+
+  if (!editEntryId && (prefillCompetitor || prefillUrl || prefillNote)) {
+    scheduleCaptureAutoClassify({ immediate: true });
+  }
 
   if (dom.inputCompetitor && !dom.inputCompetitor.value.trim()) {
     dom.inputCompetitor.focus();
@@ -3508,9 +5243,15 @@ function bindEvents() {
     });
   }
 
-  // Open Quick Capture FAB & Empty State button
+  // Open Context-Aware FAB & Empty State button
   dom.btnOpenCapture?.addEventListener('click', () => {
-    openCaptureModal();
+    if (state.activeView === 'ideas') {
+      openIdeaModal();
+    } else if (state.activeView === 'radar') {
+      openRadarModal();
+    } else {
+      openCaptureModal();
+    }
   });
   dom.btnEmptyCapture?.addEventListener('click', () => {
     openCaptureModal();
@@ -3518,9 +5259,13 @@ function bindEvents() {
 
   // Header Quick Search button
   dom.btnToggleSearch?.addEventListener('click', () => {
-    if (state.activeView === 'radar') {
-      dom.searchRadar?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      dom.searchRadar?.focus();
+    if (state.activeView === 'ideas') {
+      dom.searchIdeas?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      dom.searchIdeas?.focus();
+    } else if (state.activeView === 'radar') {
+      const radarSearchTarget = dom.searchAutoInbox || dom.searchRadar;
+      radarSearchTarget?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      radarSearchTarget?.focus();
     } else {
       if (state.activeView !== 'board') {
         switchView('board');
@@ -3529,6 +5274,285 @@ function bindEvents() {
       dom.searchEntries?.focus();
     }
     dom.btnToggleSearch.setAttribute('aria-expanded', 'true');
+  });
+
+  /* ---------- VIEW 0: BENTO DASHBOARD & IDEA BANK EVENTS (v5) ---------- */
+
+  dom.btnOpenIdeaModal?.addEventListener('click', () => {
+    openIdeaModal();
+  });
+  dom.btnEmptyIdea?.addEventListener('click', () => {
+    openIdeaModal();
+  });
+  dom.btnIdeasAddClient?.addEventListener('click', openClientsModal);
+  dom.btnIdeasOpenAutoRadar?.addEventListener('click', () => {
+    switchView('radar');
+    dom.autoFeedCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  dom.btnExportCalendarPrompt?.addEventListener('click', async () => {
+    const { scopeActive, activeClient, monthFilter, targetIdeas } =
+      getScopedIdeasForCalendarExport();
+    const promptText = buildMonthlyCalendarPrompt(
+      scopeActive ? activeClient : null,
+      targetIdeas,
+      MAHMOUD_PROFILE,
+      { monthKey: monthFilter || undefined }
+    );
+    const ok = await copyTextToClipboard(promptText);
+    showToast(
+      ok
+        ? `تم نسخ برومبت كالندر الشهر (${targetIdeas.length} فكرة) جاهز لـ Hoda / Gemini`
+        : 'تعذر النسخ التلقائي للحافظة',
+      ok ? 'success' : 'error'
+    );
+  });
+
+  dom.btnExportIdeasCsv?.addEventListener('click', () => {
+    const { scopeActive, activeClient, targetIdeas } = getScopedIdeasForCalendarExport();
+    const csv = buildIdeaBankNotionCSV(
+      scopeActive ? activeClient : state.clients,
+      targetIdeas
+    );
+    const slug = scopeActive && activeClient ? `${activeClient.name}-ideas` : 'ideabank-calendar';
+    const filename = buildSafeExportFilename(slug, 'csv');
+    downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+    showToast(`تم تصدير CSV لكالندر Notion (${targetIdeas.length} فكرة)`, 'success');
+  });
+
+  dom.ideasScopeGroup?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-ideas-scope]');
+    if (!btn) return;
+    const nextScope = btn.dataset.ideasScope === 'active' ? 'active' : 'all';
+    if (state.ideaFilters.scope === nextScope) return;
+    state.ideaFilters.scope = nextScope;
+    await refreshIdeasData();
+  });
+
+  dom.ideasStatusFilters?.addEventListener('click', async (event) => {
+    const chip = event.target.closest('[data-idea-status]');
+    if (!chip) return;
+    const nextStatus = chip.dataset.ideaStatus || '';
+    state.ideaFilters.status =
+      state.ideaFilters.status === nextStatus && nextStatus !== '' ? '' : nextStatus;
+    await refreshIdeasData();
+  });
+
+  dom.filterIdeaMonth?.addEventListener('change', async () => {
+    state.ideaFilters.monthKey = dom.filterIdeaMonth.value || '';
+    await refreshIdeasData();
+  });
+
+  dom.searchIdeas?.addEventListener('input', () => {
+    const val = dom.searchIdeas.value || '';
+    if (dom.btnClearIdeasSearch) dom.btnClearIdeasSearch.hidden = !val.trim();
+    if (ideasSearchDebounceTimer) window.clearTimeout(ideasSearchDebounceTimer);
+    ideasSearchDebounceTimer = window.setTimeout(async () => {
+      state.ideaFilters.query = val.trim();
+      await refreshIdeasData();
+    }, 100);
+  });
+
+  dom.btnClearIdeasSearch?.addEventListener('click', async () => {
+    if (dom.searchIdeas) {
+      dom.searchIdeas.value = '';
+      dom.searchIdeas.focus();
+    }
+    dom.btnClearIdeasSearch.hidden = true;
+    state.ideaFilters.query = '';
+    await refreshIdeasData();
+  });
+
+  dom.ideasClientsList?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+
+    if (action === 'select-ideas-all-clients') {
+      state.ideaFilters.scope = 'all';
+      await refreshIdeasData();
+      return;
+    }
+
+    if (action === 'filter-ideas-client') {
+      const clientId = btn.dataset.clientId || '';
+      if (!clientId) return;
+      if (state.ideaFilters.scope === 'active' && state.activeClientId === clientId) {
+        state.ideaFilters.scope = 'all';
+        await refreshIdeasData();
+      } else {
+        state.ideaFilters.scope = 'active';
+        if (state.activeClientId !== clientId) {
+          await setActiveClient(clientId, { announce: false });
+        } else {
+          await refreshIdeasData();
+        }
+        const matched = getClientById(clientId);
+        if (matched) {
+          showToast(`تمت التصفية على أفكار: ${matched.name}`, 'info');
+        }
+      }
+    }
+  });
+
+  dom.ideasList?.addEventListener('click', async (event) => {
+    const trigger = event.target.closest('[data-action]');
+    if (!trigger) return;
+    const action = trigger.dataset.action;
+
+    if (action === 'open-lightbox') {
+      const mediaId = trigger.dataset.mediaId || '';
+      const img = trigger.querySelector('img');
+      await openLightboxByMediaId(mediaId, img?.src || '');
+      return;
+    }
+
+    const ideaId = trigger.dataset.ideaId || '';
+    if (!ideaId) return;
+
+    if (action === 'cycle-idea-status') {
+      try {
+        const updated = await cycleIdeaStatus(ideaId);
+        if (updated) {
+          await refreshIdeasData();
+          const statusMeta = getIdeaStatusMeta(updated.status);
+          showToast(`تم تحديث الحالة إلى: ${statusMeta.labelAr}`, 'success');
+        }
+      } catch (err) {
+        showToast(err?.message || 'تعذر تحديث حالة الفكرة', 'error');
+      }
+      return;
+    }
+
+    if (action === 'edit-idea') {
+      await openIdeaModal({ editIdeaId: ideaId });
+      return;
+    }
+
+    if (action === 'request-delete-idea') {
+      state.pendingDeleteIdeaId = ideaId;
+      await renderIdeasList();
+      return;
+    }
+
+    if (action === 'cancel-delete-idea') {
+      state.pendingDeleteIdeaId = null;
+      await renderIdeasList();
+      return;
+    }
+
+    if (action === 'confirm-delete-idea') {
+      try {
+        await deleteIdea(ideaId);
+        state.pendingDeleteIdeaId = null;
+        await refreshIdeasData();
+        showToast('تم حذف الفكرة من بنك الأفكار', 'info');
+      } catch (err) {
+        showToast(err?.message || 'تعذر حذف الفكرة', 'error');
+      }
+    }
+  });
+
+  /* ---------- QUICK IDEA MODAL EVENTS ---------- */
+
+  dom.btnCloseIdea?.addEventListener('click', closeIdeaModal);
+  dom.btnCloseIdeaX?.addEventListener('click', closeIdeaModal);
+  dom.modalIdea?.addEventListener('click', (event) => {
+    if (event.target === dom.modalIdea) closeIdeaModal();
+  });
+  dom.formIdea?.addEventListener('submit', handleSaveIdeaSubmit);
+
+  dom.ideaUrl?.addEventListener('change', () => {
+    const detected = detectPlatformFromUrl(dom.ideaUrl.value);
+    if (detected && dom.ideaPlatform) {
+      dom.ideaPlatform.value = detected;
+    }
+    scheduleIdeaAutoClassify({ immediate: true });
+  });
+
+  // Smart Live Auto-Classifier listeners inside #modal-idea (debounced 200ms)
+  for (const el of [dom.ideaTitle, dom.ideaUrl, dom.ideaWhatLiked, dom.ideaInsight]) {
+    el?.addEventListener('input', () => scheduleIdeaAutoClassify());
+  }
+  dom.btnApplyIdeaClassify?.addEventListener('click', () => {
+    applyIdeaClassification({ silent: false });
+  });
+
+  dom.btnPasteIdeaUrl?.addEventListener('click', async () => {
+    if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+      dom.ideaUrl?.focus();
+      showToast('اضغط مطولاً داخل خانة الرابط واعمل لصق يدوياً', 'info');
+      return;
+    }
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        showToast('الحافظة فاضية حالياً', 'info');
+        return;
+      }
+      const extracted = extractFirstUrlFromText(text) || text;
+      if (dom.ideaUrl) dom.ideaUrl.value = extracted;
+      const detected = detectPlatformFromUrl(extracted);
+      if (detected && dom.ideaPlatform) dom.ideaPlatform.value = detected;
+      scheduleIdeaAutoClassify({ immediate: true });
+      showToast('تم لصق رابط الريفرنس بنجاح', 'success');
+    } catch {
+      dom.ideaUrl?.focus();
+      showToast('المتصفح منع القراءة التلقائية — الصق الرابط يدوياً في الخانة', 'info');
+    }
+  });
+
+  dom.ideaScreenshotInput?.addEventListener('change', async () => {
+    const file = dom.ideaScreenshotInput.files?.[0];
+    if (file) {
+      await handleIdeaScreenshotFile(file);
+    }
+    dom.ideaScreenshotInput.value = '';
+  });
+
+  dom.ideaScreenshotDropzone?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      dom.ideaScreenshotInput?.click();
+    }
+  });
+
+  dom.ideaScreenshotPreview?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action="remove-idea-shot"]');
+    if (!btn) return;
+    clearIdeaModalMedia();
+    renderIdeaScreenshotPreview();
+  });
+
+  // 1-Tap Switch between Quick Idea Modal and SOP Capture Modal
+  dom.btnSwitchToCapture?.addEventListener('click', async () => {
+    const carryUrl = (dom.ideaUrl?.value || '').trim();
+    const carryPlatform = dom.ideaPlatform?.value || '';
+    const carryNote = [
+      (dom.ideaTitle?.value || '').trim(),
+      (dom.ideaWhatLiked?.value || '').trim(),
+      (dom.ideaInsight?.value || '').trim(),
+    ]
+      .filter(Boolean)
+      .join('\n');
+    closeIdeaModal();
+    await openCaptureModal({
+      prefillUrl: carryUrl,
+      prefillPlatform: carryPlatform,
+      prefillNote: carryNote,
+    });
+  });
+
+  dom.btnSwitchToIdea?.addEventListener('click', async () => {
+    const carryUrl = (dom.inputUrl?.value || '').trim();
+    const carryPlatform = dom.inputPlatform?.value || '';
+    const carryNote = (dom.inputNote?.value || '').trim();
+    closeCaptureModal();
+    await openIdeaModal({
+      prefillUrl: carryUrl,
+      prefillPlatform: carryPlatform,
+      prefillInsight: carryNote,
+    });
   });
 
   // Client Switcher Modal triggers
@@ -3689,6 +5713,87 @@ function bindEvents() {
       } catch (err) {
         showToast(err?.message || 'تعذر حذف الملاحظة', 'error');
       }
+    }
+  });
+
+  /* ---------- AUTO-RADAR INBOX EVENTS (NEW v6) ---------- */
+
+  dom.btnSyncAutoFeed?.addEventListener('click', async () => {
+    await syncAutoFeedNow({ silent: false });
+  });
+
+  dom.autoNicheFilters?.addEventListener('click', async (event) => {
+    const chip = event.target.closest('[data-auto-niche]');
+    if (!chip) return;
+    const nicheId = chip.dataset.autoNiche || '';
+    state.autoInboxFilters.nicheId =
+      state.autoInboxFilters.nicheId === nicheId && nicheId !== '' ? '' : nicheId;
+    await refreshAutoInboxData();
+  });
+
+  dom.autoBrandFilter?.addEventListener('change', async () => {
+    state.autoInboxFilters.clientId = dom.autoBrandFilter.value || '';
+    await refreshAutoInboxData();
+  });
+
+  dom.autoStatusFilter?.addEventListener('change', async () => {
+    state.autoInboxFilters.status = dom.autoStatusFilter.value || '';
+    await refreshAutoInboxData();
+  });
+
+  dom.searchAutoInbox?.addEventListener('input', () => {
+    const val = dom.searchAutoInbox.value || '';
+    if (dom.btnClearAutoSearch) dom.btnClearAutoSearch.hidden = !val.trim();
+    if (autoSearchDebounceTimer) window.clearTimeout(autoSearchDebounceTimer);
+    autoSearchDebounceTimer = window.setTimeout(async () => {
+      state.autoInboxFilters.query = val.trim();
+      await refreshAutoInboxData();
+    }, 120);
+  });
+
+  dom.btnClearAutoSearch?.addEventListener('click', async () => {
+    if (dom.searchAutoInbox) {
+      dom.searchAutoInbox.value = '';
+      dom.searchAutoInbox.focus();
+    }
+    dom.btnClearAutoSearch.hidden = true;
+    state.autoInboxFilters.query = '';
+    await refreshAutoInboxData();
+  });
+
+  dom.btnResetAutoFilters?.addEventListener('click', async () => {
+    state.autoInboxFilters.nicheId = '';
+    state.autoInboxFilters.clientId = '';
+    state.autoInboxFilters.status = '';
+    state.autoInboxFilters.query = '';
+    if (dom.autoBrandFilter) dom.autoBrandFilter.value = '';
+    if (dom.autoStatusFilter) dom.autoStatusFilter.value = '';
+    if (dom.searchAutoInbox) dom.searchAutoInbox.value = '';
+    if (dom.btnClearAutoSearch) dom.btnClearAutoSearch.hidden = true;
+    await refreshAutoInboxData();
+  });
+
+  dom.autoInboxList?.addEventListener('click', async (event) => {
+    const trigger = event.target.closest('[data-action]');
+    if (!trigger) return;
+    const action = trigger.dataset.action;
+    const autoId = trigger.dataset.autoId || '';
+    if (!autoId) return;
+
+    if (action === 'promote-auto-item') {
+      await handlePromoteAutoItem(autoId, trigger);
+      return;
+    }
+
+    if (action === 'open-promoted-idea') {
+      switchView('ideas');
+      dom.ideasPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    if (action === 'dismiss-auto-item') {
+      const cardEl = trigger.closest('.auto-inbox-card');
+      await handleDismissAutoItem(autoId, cardEl);
     }
   });
 
@@ -4083,8 +6188,11 @@ function bindEvents() {
       await ensureActiveClientLoaded();
       await refreshWorkspaceData();
       const radarCount = Number(summary.importedRadarSignals || 0);
+      const ideasCount = Number(summary.importedIdeas || 0);
+      const autoCount = Number(summary.importedAutoInbox || 0);
+      const autoBit = autoCount > 0 ? ` · ${autoCount} فكرة رادار` : '';
       showToast(
-        `تمت الاستعادة: ${summary.importedClients} عميل · ${summary.importedEntries} ملاحظة · ${radarCount} إشارة رادار · ${summary.importedMedia} مرفق`,
+        `تمت الاستعادة: ${summary.importedClients} عميل · ${ideasCount} فكرة · ${summary.importedEntries} ملاحظة · ${radarCount} إشارة رادار${autoBit} · ${summary.importedMedia} مرفق`,
         'success',
         4500
       );
@@ -4125,6 +6233,15 @@ function bindEvents() {
     if (detected && dom.inputPlatform) {
       dom.inputPlatform.value = detected;
     }
+    scheduleCaptureAutoClassify({ immediate: true });
+  });
+
+  // Smart Live Auto-Classifier listeners inside #modal-capture (debounced 200ms)
+  for (const el of [dom.inputCompetitor, dom.inputUrl, dom.inputNote]) {
+    el?.addEventListener('input', () => scheduleCaptureAutoClassify());
+  }
+  dom.btnApplyCaptureClassify?.addEventListener('click', async () => {
+    await applyCaptureClassification({ silent: false });
   });
 
   dom.btnPasteUrl?.addEventListener('click', async () => {
@@ -4143,6 +6260,7 @@ function bindEvents() {
       if (dom.inputUrl) dom.inputUrl.value = extracted;
       const detected = detectPlatformFromUrl(extracted);
       if (detected && dom.inputPlatform) dom.inputPlatform.value = detected;
+      scheduleCaptureAutoClassify({ immediate: true });
       showToast('تم لصق الرابط بنجاح', 'success');
     } catch {
       dom.inputUrl?.focus();
@@ -4199,7 +6317,9 @@ function bindEvents() {
   });
 
   window.addEventListener('paste', async (event) => {
-    if (!dom.modalCapture || dom.modalCapture.hidden) return;
+    const captureOpen = dom.modalCapture && !dom.modalCapture.hidden;
+    const ideaOpen = dom.modalIdea && !dom.modalIdea.hidden;
+    if (!captureOpen && !ideaOpen) return;
     const items = Array.from(event.clipboardData?.items || []);
     const imageFiles = items
       .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
@@ -4207,7 +6327,11 @@ function bindEvents() {
       .filter(Boolean);
     if (imageFiles.length > 0) {
       event.preventDefault();
-      await handleAddScreenshotFiles(imageFiles);
+      if (ideaOpen) {
+        await handleIdeaScreenshotFile(imageFiles[0]);
+      } else {
+        await handleAddScreenshotFiles(imageFiles);
+      }
       showToast('تم إرفاق الصورة من الحافظة', 'success');
     }
   });
@@ -4296,6 +6420,8 @@ function bindEvents() {
     if (event.key !== 'Escape') return;
     if (dom.modalLightbox && !dom.modalLightbox.hidden) {
       closeLightbox();
+    } else if (dom.modalIdea && !dom.modalIdea.hidden) {
+      closeIdeaModal();
     } else if (dom.modalCapture && !dom.modalCapture.hidden) {
       closeCaptureModal();
     } else if (dom.modalRadar && !dom.modalRadar.hidden) {
@@ -4308,7 +6434,9 @@ function bindEvents() {
   // Clean up object URLs on page unload
   window.addEventListener('beforeunload', () => {
     revokeBoardObjectUrls();
+    revokeIdeaListObjectUrls();
     clearCaptureMediaUrls();
+    clearIdeaModalMedia();
     if (lightboxObjectUrl) {
       try {
         URL.revokeObjectURL(lightboxObjectUrl);
@@ -4325,6 +6453,7 @@ function bindEvents() {
 
 async function boot() {
   initPwaLifecycle();
+  populateIdeaStaticSelects();
   populateCaptureStaticSelects();
   populateRadarStaticControls();
   renderCaptureDimensions();
@@ -4340,16 +6469,60 @@ async function boot() {
     await initDB();
     await seedPreloadedClients(PRELOADED_CLIENTS);
     await seedStarterRadarSignals(RADAR_STARTER_SIGNALS);
+    await seedStarterIdeas();
     await ensureActiveClientLoaded();
     await refreshWorkspaceData();
+    switchView('ideas');
+
+    // Silent background auto-sync on boot so fresh GitHub Actions harvests always appear immediately
+    void syncAutoFeedNow({ silent: true });
 
     if (sharedPayload) {
-      await openCaptureModal({
+      const combinedSharedText = [sharedPayload.title, sharedPayload.note]
+        .filter(Boolean)
+        .join(' ');
+      const shareClassified = classifyTextToBrandAndNiche(
+        combinedSharedText,
+        sharedPayload.url,
+        state.clients
+      );
+      const hasAutoMatch = Boolean(
+        shareClassified && shareClassified.confidence > 0 && shareClassified.matchedClientId
+      );
+      const firstLineTitle =
+        sharedPayload.title ||
+        String(sharedPayload.note || '')
+          .split(/\r?\n/)[0]
+          .trim()
+          .slice(0, 120);
+
+      await openIdeaModal({
+        prefillTitle: firstLineTitle,
         prefillUrl: sharedPayload.url,
-        prefillNote: sharedPayload.note,
-        prefillPlatform: sharedPayload.platform,
+        prefillInsight: sharedPayload.note,
+        prefillPlatform:
+          (hasAutoMatch && shareClassified.suggestedPlatform) ||
+          sharedPayload.platform,
+        prefillClientId: hasAutoMatch ? shareClassified.matchedClientId : '',
+        prefillPillar: hasAutoMatch ? shareClassified.suggestedSeries : '',
+        prefillFormat: hasAutoMatch ? shareClassified.suggestedFormat : '',
+        prefillHowAdapt: hasAutoMatch ? shareClassified.suggestedAngle : '',
+        autoClassifyResult: hasAutoMatch ? shareClassified : null,
+        autoClassifyApplied: hasAutoMatch,
       });
-      showToast('تم استلام المشاركة — أكمل التصنيف واحفظ الملاحظة', 'info');
+
+      if (hasAutoMatch) {
+        showToast(
+          `تم التصنيف التلقائي للمشاركة: ${shareClassified.matchedClientName} · ${shareClassified.matchedNicheLabel} (${shareClassified.confidence}%)`,
+          'success',
+          4200
+        );
+      } else {
+        showToast(
+          'تم استلام المشاركة — احفظها في بنك الأفكار أو بدّل لرصد منافس SOP بضغطة',
+          'info'
+        );
+      }
     }
   } catch (err) {
     showToast(

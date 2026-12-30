@@ -1,6 +1,6 @@
 /**
- * مسطرة الورشة v2 — Hoda OS Super Prompt, Client Master Brief, Radar Prompt/Digest,
- * Markdown Dossier, Notion CSV & Mobile Export Utilities.
+ * مسطرة الورشة v3 — Hoda OS Super Prompt, Monthly Content Calendar Prompt,
+ * Client Master Brief, Radar Prompt/Digest, Markdown Dossier, Notion CSV & Mobile Export Utilities.
  * Pure ES module (zero external dependencies)
  */
 
@@ -10,7 +10,11 @@ import {
   getPlatformById,
   getAwarenessStageById,
 } from './sop-schema.js';
-import { computeSopCoverage } from './db.js';
+import {
+  computeSopCoverage,
+  IDEA_STATUS_META,
+  IDEA_FORMATS,
+} from './db.js';
 import {
   MAHMOUD_PROFILE,
   MAHMOUD_THINKING_OS,
@@ -1357,4 +1361,331 @@ export function buildPersonalBrandPostAndDesignPrompt(options = {}) {
   lines.push('');
 
   return lines.join('\n');
+}
+
+/* ==========================================================================
+   v3 IDEA BANK -> MONTHLY CONTENT CALENDAR POWER EXPORTERS
+   ========================================================================== */
+
+const IDEA_FORMAT_LOOKUP = Object.fromEntries(
+  IDEA_FORMATS.map((fmt) => [fmt.id, fmt.labelAr])
+);
+
+function formatIdeaStatusAr(status) {
+  const key = String(status || 'bank').trim().toLowerCase();
+  return IDEA_STATUS_META[key]?.labelAr || status || 'في البنك';
+}
+
+function formatIdeaFormatAr(format) {
+  const key = String(format || 'text').trim().toLowerCase();
+  return IDEA_FORMAT_LOOKUP[key] || format || 'بوست نصي';
+}
+
+/**
+ * Generates a structured Hoda OS / Gemini prompt that converts a client's saved
+ * Reference Idea Bank into a complete Monthly Content Calendar
+ * (6Ps + Platform-Native + Design Brief per post) with strict Anti-Copy-Paste adaptation.
+ *
+ * @param {object|null} client
+ * @param {Array<object>} [ideas=[]]
+ * @param {object} [mahmoudProfile=MAHMOUD_PROFILE]
+ * @param {object} [options]
+ * @param {string} [options.monthKey]
+ * @param {boolean} [options.includeFullBrief=true]
+ * @param {Date|string} [options.generatedAt]
+ * @returns {string}
+ */
+export function buildMonthlyCalendarPrompt(
+  client,
+  ideas = [],
+  mahmoudProfile = MAHMOUD_PROFILE,
+  options = {}
+) {
+  const {
+    monthKey = '',
+    includeFullBrief = true,
+    generatedAt = new Date(),
+  } = options && typeof options === 'object' ? options : {};
+
+  const safeClient =
+    client && typeof client === 'object' && !Array.isArray(client)
+      ? client
+      : null;
+  const clientName = safeClient?.name || 'ورشة محمود متولي — كل العملاء';
+  const profile =
+    mahmoudProfile && typeof mahmoudProfile === 'object'
+      ? mahmoudProfile
+      : MAHMOUD_PROFILE;
+
+  const normalizedMonthFilter =
+    monthKey && monthKey !== 'all' ? String(monthKey).trim() : '';
+
+  const safeIdeas = (Array.isArray(ideas) ? ideas : []).filter((item) => {
+    if (!item || typeof item !== 'object') return false;
+    if (
+      normalizedMonthFilter &&
+      String(item.monthKey || '').trim() !== normalizedMonthFilter
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const exportTimestamp = formatDateTime(
+    generatedAt instanceof Date ? generatedAt.toISOString() : generatedAt
+  );
+
+  const uniqueMonths = [
+    ...new Set(
+      safeIdeas.map((i) => String(i.monthKey || '').trim()).filter(Boolean)
+    ),
+  ].sort();
+  const targetMonthLabel =
+    normalizedMonthFilter ||
+    (uniqueMonths.length === 1
+      ? uniqueMonths[0]
+      : uniqueMonths.length > 1
+      ? uniqueMonths.join(' · ')
+      : new Date().toISOString().slice(0, 7));
+
+  const statusOrder = ['bank', 'in_progress', 'done'];
+  const grouped = {
+    bank: [],
+    in_progress: [],
+    done: [],
+  };
+
+  for (const idea of safeIdeas) {
+    const key = String(idea.status || 'bank').trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(grouped, key)) {
+      grouped[key].push(idea);
+    } else {
+      grouped.bank.push(idea);
+    }
+  }
+
+  const lines = [];
+
+  lines.push(
+    `# برومبت تحويل بنك الأفكار إلى Content Calendar شهري — ${clientName}`
+  );
+  lines.push(
+    `> **الشهر المستهدف:** ${targetMonthLabel} · **تاريخ التجهيز:** ${exportTimestamp} · **إجمالي أفكار البنك:** ${safeIdeas.length} (في البنك: ${grouped.bank.length} · شغال عليها: ${grouped.in_progress.length} · تمت: ${grouped.done.length})`
+  );
+  lines.push('');
+  lines.push(
+    `أنت الآن تعمل كـ **Hoda (حودة)** — Junior Strategist & Conversion Copywriter Agent تحت قيادة **${profile.nameAr || 'محمود متولي'}** (${profile.title || 'Creative Strategist & Conversion Copywriter'}).`
+  );
+  lines.push(
+    'المطلوب تحويل بنك الأفكار والريفرنسات المحفوظ بالأسفل إلى **Monthly Content Calendar** كامل ومنظم ومفصّل على صوت العميل في نص الوقت المعتاد — من غير بداية من صفحة فاضية ومن غير أي Copy&Paste أعمى من المراجع.'
+  );
+  lines.push('');
+
+  /* ---------- SECTION 1: MAHMOUD IDENTITY & STRICT COPY DNA ---------- */
+  lines.push('## 1. هوية محمود متولي وقواعد Copy DNA غير القابلة للكسر');
+  lines.push('');
+  lines.push(
+    `- **الاستراتيجي:** ${profile.nameAr || 'محمود متولي'} (${profile.nameEn || 'Mahmoud Metwally'}) — ${profile.title || 'Creative Strategist & Conversion Copywriter'}`
+  );
+  if (profile.personaTitle) {
+    lines.push(`- **الشخصية الصوتية:** ${profile.personaTitle}`);
+  }
+  if (profile.philosophy) {
+    lines.push(`- **الفلسفة الحاكمة:** ${profile.philosophy}`);
+  }
+  if (profile.creed) {
+    lines.push(`- **المبدأ:** ${profile.creed}`);
+  }
+  lines.push('');
+  lines.push('### قواعد Copy DNA و Fact-To-Copy Firewall الإلزامية');
+  const dnaRules =
+    Array.isArray(profile.copyDnaRules) && profile.copyDnaRules.length > 0
+      ? profile.copyDnaRules
+      : MAHMOUD_PROFILE.copyDnaRules;
+  dnaRules.forEach((rule, idx) => {
+    lines.push(`${idx + 1}. ${rule}`);
+  });
+  lines.push('');
+
+  /* ---------- SECTION 2: CLIENT MASTER BRIEF ---------- */
+  lines.push(`## 2. بريف العميل وحدود الإثبات — ${clientName}`);
+  lines.push('');
+  if (safeClient) {
+    appendClientStructuredSummaryLines(lines, safeClient);
+    if (includeFullBrief && safeClient.masterBriefMd) {
+      lines.push('');
+      lines.push('### المرجع التشغيلي الكامل للعميل');
+      lines.push('');
+      lines.push(String(safeClient.masterBriefMd).trim());
+    }
+  } else {
+    lines.push(`- **البراند:** ${profile.nameAr || 'ورشة محمود متولي'}`);
+    if (profile.bioShortAr) {
+      lines.push(`- **التعريف:** ${profile.bioShortAr}`);
+    }
+    lines.push(
+      '- **ملاحظة:** التصدير شامل بدون عميل محدد — التزم بسياق كل فكرة وبحدود Fact-To-Copy Firewall.'
+    );
+  }
+  lines.push('');
+
+  /* ---------- SECTION 3: SAVED REFERENCE IDEA BANK ---------- */
+  lines.push(
+    `## 3. بنك الأفكار والريفرنسات المحفوظ (${safeIdeas.length} فكرة · شهر ${targetMonthLabel})`
+  );
+  lines.push('');
+
+  if (safeIdeas.length === 0) {
+    lines.push(
+      '> لا توجد أفكار محفوظة في البنك لهذا الفلتر حالياً — استخدم بريف العميل فوق لاقتراح 8 أفكار أصلية لبناء بداية كالندر الشهر، وحدد لكل فكرة زاوية 6Ps وفورمات مناسب.'
+    );
+    lines.push('');
+  } else {
+    for (const statusKey of statusOrder) {
+      const group = grouped[statusKey];
+      const statusLabel = formatIdeaStatusAr(statusKey);
+      lines.push(`### حالة: ${statusLabel} (${group.length})`);
+      lines.push('');
+
+      if (group.length === 0) {
+        lines.push(`- لا توجد أفكار في حالة «${statusLabel}» حالياً.`);
+        lines.push('');
+        continue;
+      }
+
+      group.forEach((idea, idx) => {
+        const platformObj = getPlatformById(idea.platform);
+        const platformText = platformObj
+          ? `${platformObj.labelAr} · ${platformObj.labelEn}`
+          : idea.platform || 'غير محدد';
+        const formatText = formatIdeaFormatAr(idea.format);
+
+        lines.push(`#### فكرة #${idx + 1}: ${idea.title || 'فكرة بدون عنوان'}`);
+        lines.push(
+          `- **الحالة:** ${statusLabel} · **الشهر:** ${idea.monthKey || targetMonthLabel} · **المنصة:** ${platformText} · **الفورمات:** ${formatText}`
+        );
+        if (idea.pillarOrSeries) {
+          lines.push(`- **المحور / السلسلة:** ${idea.pillarOrSeries}`);
+        }
+        if (idea.referenceUrl) {
+          lines.push(`- **الرابط المرجعي (Reference URL):** ${idea.referenceUrl}`);
+        }
+        if (idea.screenshotId) {
+          lines.push('- **مرفق بصري:** سكرين شوت مرجعي محفوظ محلياً داخل مسطرة الورشة');
+        }
+        lines.push(
+          `- **اللي عجبني في Reference:** ${
+            idea.whatILiked || 'غير مكتوب — استخرج آلية الجذب من العنوان والمرجع'
+          }`
+        );
+        lines.push(
+          `- **إزاي هطوّره للعميل بدون Copy&Paste:** ${
+            idea.howToAdapt ||
+            'غير مكتوب — أعد تفصيل الفكرة بالكامل على صوت وجمهور وعرض العميل بدون أي تقليد سطحي'
+          }`
+        );
+        lines.push(
+          `- **جوهر الفكرة (Insight):** ${
+            idea.insight || 'استنتج الدافع النفسي الحقيقي وراء توقف المشتري عند الفكرة دي'
+          }`
+        );
+        lines.push('');
+      });
+    }
+  }
+
+  /* ---------- SECTION 4: MONTHLY CONTENT CALENDAR BLUEPRINT ---------- */
+  lines.push('## 4. المطلوب تسليمه الآن — خطة Content Calendar شهرية متكاملة');
+  lines.push('');
+  lines.push(
+    `1. **توزيع الشهر (${targetMonthLabel}) بذكاء:** حوّل الأفكار المصنفة **في البنك** و**شغال عليها** لجدول نشر أسبوعي متوازن (الأسبوع 1 ← الأسبوع 4) مع احترام ما تم تنفيذه في قسم **تمت** حتى لا يتكرر، واقتراح أفكار مكملة واضحة لو البنك محتاج عدد إضافي لتقفيل الشهر.`
+  );
+  lines.push(
+    '2. **قاعدة Anti-Copy-Paste الصارمة:** كل فكرة لازم تاخد **آلية النجاح** من خانة «اللي عجبني في Reference» وتعيد لحامها بالكامل على مقاس العميل بناءً على خانة «إزاي هطوّره للعميل بدون Copy&Paste» و «جوهر الفكرة (Insight)» — ممنوع نقل جمل أو هيكلة سطحية من أي مرجع.'
+  );
+  lines.push(
+    '3. **تجهيز 6Ps لكل بوست في الكالندر:** لكل بوست حدّد: اليوم المقترح ← المنصة ← السلسلة أو المحور ← الفورمات ← مرحلة القمع (TOFU / MOFU / BOFU) ← Purpose ← Person ← Point ← القيمة النفسية (Value Trigger) ← زاوية المعالجة ← CTA واحد واضح.'
+  );
+  lines.push(
+    '4. **صياغة Platform-Native لكل منصة:** التزم بصوت وإشارة خوارزمية كل منصة (Facebook تعليقات أول 60 دقيقة · LinkedIn حفظ وDwell Time بصفر إيموجي وأول سطرين <=140 حرفاً · Instagram Saves وDM Shares وSlide 2 خطاف مستقل · X ردود <=210 حرفاً) بصفر نسخ ولصق بين المنصات.'
+  );
+  lines.push(
+    '5. **Design Brief لكل بوست:** اكتب لكل بوست بريف تصميم مختصر وعملي يضم: جملة الهوك الحرفية على الصورة (OCR-Matched) + المقاس المناسب (مثل 4:5 أو 9:16) + وصف الكادر البصري أو برومبت جاهز لمحرك Gemini Nano Banana (ممنوع fal.ai نهائياً) أو توجيه تصوير موبايل Candid.'
+  );
+  lines.push(
+    '6. **فحص الجودة قبل التسليم:** طبّق Copy DNA حرفياً على أي نص مسودة (عامية مصرية صافية بلا خلط، صفر نقط وفواصل وأقواس، صفر «الـ» قبل أي كلمة إنجليزية)، مرّره على اختبار عين المشتري (Buyer-Shoes) ومحاكاة القارئ المصري (KNOW-0107)، نبّهني لأي معلومة محتاجة تأكيد من العميل (Fact-To-Copy Firewall)، واختم المخرج بـ `READY FOR MAHMOUD REVIEW`.'
+  );
+  lines.push('');
+  lines.push('---');
+  lines.push('**تعديلات أو ملاحظات إضافية لشهر العمل ده (اختياري):**');
+
+  return lines.join('\n').trim() + '\n';
+}
+
+/**
+ * Generates a UTF-8 BOM RFC-4180 CSV string for the Idea Bank tailored for Notion & Excel import.
+ * Columns:
+ * Client,Month,Title,Status,Format,Platform,PillarOrSeries,ReferenceURL,WhatILiked,HowToAdapt,Insight,CreatedAt
+ *
+ * @param {object|Map|Array<object>|null} client
+ * @param {Array<object>} [ideas=[]]
+ * @returns {string}
+ */
+export function buildIdeaBankNotionCSV(client, ideas = []) {
+  const headers = [
+    'Client',
+    'Month',
+    'Title',
+    'Status',
+    'Format',
+    'Platform',
+    'PillarOrSeries',
+    'ReferenceURL',
+    'WhatILiked',
+    'HowToAdapt',
+    'Insight',
+    'CreatedAt',
+  ];
+
+  const isSingleClientObj =
+    client &&
+    typeof client === 'object' &&
+    !Array.isArray(client) &&
+    !(client instanceof Map) &&
+    Object.prototype.hasOwnProperty.call(client, 'name');
+
+  const safeIdeas = Array.isArray(ideas) ? ideas : [];
+  const rows = [headers.map(escapeCsvCell).join(',')];
+
+  for (const idea of safeIdeas) {
+    if (!idea || typeof idea !== 'object') continue;
+
+    const clientName = isSingleClientObj
+      ? String(client.name || '')
+      : resolveClientLabel(idea.clientId, client);
+
+    const platformObj = getPlatformById(idea.platform);
+    const platformText = platformObj
+      ? platformObj.labelEn
+      : String(idea.platform || '');
+
+    const row = [
+      clientName,
+      idea.monthKey || '',
+      idea.title || '',
+      formatIdeaStatusAr(idea.status),
+      formatIdeaFormatAr(idea.format),
+      platformText,
+      idea.pillarOrSeries || '',
+      idea.referenceUrl || '',
+      idea.whatILiked || '',
+      idea.howToAdapt || '',
+      idea.insight || '',
+      idea.createdAt || '',
+    ];
+
+    rows.push(row.map(escapeCsvCell).join(','));
+  }
+
+  return '\uFEFF' + rows.join('\r\n') + '\r\n';
 }

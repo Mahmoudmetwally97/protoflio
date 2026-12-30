@@ -1,5 +1,6 @@
 /**
- * مسطرة الورشة v2 — Offline IndexedDB Storage, Radar Signals, Preloaded Briefs,
+ * مسطرة الورشة v4 — Offline IndexedDB Storage, Auto-Radar Inbox & 1-Tap Promotion,
+ * Idea Bank & Reference Analytics, Radar Signals, Preloaded Briefs,
  * Media Compression & Portable Backup Engine.
  * Pure browser ES module (zero external dependencies)
  * All multi-step IDB operations run via synchronous request callbacks inside
@@ -15,16 +16,46 @@ import {
 } from './mahmoud-vault.js';
 
 export const DB_NAME = 'MastaraWorkshopDB';
-export const DB_VERSION = 2;
+export const DB_VERSION = 4;
 
 const STORE_CLIENTS = 'clients';
 const STORE_ENTRIES = 'entries';
 const STORE_MEDIA = 'media';
 const STORE_RADAR_SIGNALS = 'radar_signals';
+const STORE_IDEAS = 'ideas';
+const STORE_AUTO_INBOX = 'auto_inbox';
 
 const RADAR_SEEDED_STORAGE_KEY = 'mastara_radar_seeded';
+const IDEAS_SEEDED_STORAGE_KEY = 'mastara_ideas_seeded_v1';
 const VALID_RADAR_URGENCIES = new Set(['hot', 'soon', 'vault']);
 const VALID_RADAR_STATUSES = new Set(['new', 'written', 'published', 'archived']);
+
+export const AUTO_INBOX_STATUS_META = {
+  new: { id: 'new', labelAr: 'جديد' },
+  saved: { id: 'saved', labelAr: 'في بنك الأفكار' },
+  dismissed: { id: 'dismissed', labelAr: 'تم التجاهل' },
+};
+
+const VALID_AUTO_INBOX_STATUSES = new Set(Object.keys(AUTO_INBOX_STATUS_META));
+
+export const IDEA_STATUS_META = {
+  bank: { id: 'bank', labelAr: 'في البنك', next: 'in_progress' },
+  in_progress: { id: 'in_progress', labelAr: 'شغال عليها', next: 'done' },
+  done: { id: 'done', labelAr: 'تمت', next: 'bank' },
+};
+
+export const IDEA_FORMATS = [
+  { id: 'reel', labelAr: 'ريلز / فيديو' },
+  { id: 'carousel', labelAr: 'كاروسيل 4:5' },
+  { id: 'static', labelAr: 'تصميم Static' },
+  { id: 'text', labelAr: 'بوست نصي' },
+  { id: 'story', labelAr: 'ستوري' },
+  { id: 'thread', labelAr: 'ثريد X' },
+];
+
+const VALID_IDEA_STATUSES = new Set(Object.keys(IDEA_STATUS_META));
+const VALID_IDEA_FORMATS = new Set(IDEA_FORMATS.map((f) => f.id));
+const IDEA_FORMAT_MAP = Object.fromEntries(IDEA_FORMATS.map((f) => [f.id, f]));
 
 let _dbPromise = null;
 
@@ -77,8 +108,9 @@ function safeLocalStorageSet(key, value) {
 }
 
 /**
- * Opens and initializes `MastaraWorkshopDB` v2.
- * Preserves all v1 object stores (`clients`, `entries`, `media`) and adds `radar_signals`.
+ * Opens and initializes `MastaraWorkshopDB` v4.
+ * Preserves all v1/v2/v3 object stores (`clients`, `entries`, `media`, `radar_signals`, `ideas`)
+ * and adds the `auto_inbox` store for Automated Radar Sync & Deduplication.
  * Safe to call multiple times; reuses the open connection.
  * @returns {Promise<IDBDatabase>}
  */
@@ -152,6 +184,66 @@ export function initDB() {
         }
         if (!radarStore.indexNames.contains('createdAt')) {
           radarStore.createIndex('createdAt', 'createdAt', { unique: false });
+        }
+      }
+
+      let ideasStore;
+      if (!db.objectStoreNames.contains(STORE_IDEAS)) {
+        ideasStore = db.createObjectStore(STORE_IDEAS, {
+          keyPath: 'id',
+        });
+      } else if (upgradeTx) {
+        ideasStore = upgradeTx.objectStore(STORE_IDEAS);
+      }
+
+      if (ideasStore) {
+        if (!ideasStore.indexNames.contains('clientId')) {
+          ideasStore.createIndex('clientId', 'clientId', { unique: false });
+        }
+        if (!ideasStore.indexNames.contains('status')) {
+          ideasStore.createIndex('status', 'status', { unique: false });
+        }
+        if (!ideasStore.indexNames.contains('monthKey')) {
+          ideasStore.createIndex('monthKey', 'monthKey', { unique: false });
+        }
+        if (!ideasStore.indexNames.contains('platform')) {
+          ideasStore.createIndex('platform', 'platform', { unique: false });
+        }
+        if (!ideasStore.indexNames.contains('createdAt')) {
+          ideasStore.createIndex('createdAt', 'createdAt', { unique: false });
+        }
+      }
+
+      let autoInboxStore;
+      if (!db.objectStoreNames.contains(STORE_AUTO_INBOX)) {
+        autoInboxStore = db.createObjectStore(STORE_AUTO_INBOX, {
+          keyPath: 'id',
+        });
+      } else if (upgradeTx) {
+        autoInboxStore = upgradeTx.objectStore(STORE_AUTO_INBOX);
+      }
+
+      if (autoInboxStore) {
+        if (!autoInboxStore.indexNames.contains('urlHash')) {
+          autoInboxStore.createIndex('urlHash', 'urlHash', { unique: false });
+        }
+        if (!autoInboxStore.indexNames.contains('matchedClientId')) {
+          autoInboxStore.createIndex('matchedClientId', 'matchedClientId', {
+            unique: false,
+          });
+        }
+        if (!autoInboxStore.indexNames.contains('matchedNicheId')) {
+          autoInboxStore.createIndex('matchedNicheId', 'matchedNicheId', {
+            unique: false,
+          });
+        }
+        if (!autoInboxStore.indexNames.contains('status')) {
+          autoInboxStore.createIndex('status', 'status', { unique: false });
+        }
+        if (!autoInboxStore.indexNames.contains('fetchedAt')) {
+          autoInboxStore.createIndex('fetchedAt', 'fetchedAt', {
+            unique: false,
+          });
         }
       }
     };
@@ -499,9 +591,9 @@ export async function seedPreloadedClients(preloadedClients = PRELOADED_CLIENTS)
 
 /**
  * Deletes a client and cascades deletion to all associated entries, media blobs,
- * and radar signals inside a single atomic transaction.
+ * radar signals, and ideas (plus their screenshots) inside a single atomic transaction.
  * @param {string} clientId
- * @returns {Promise<{ deletedClientId: string, deletedEntriesCount: number, deletedMediaCount: number, deletedRadarCount: number }>}
+ * @returns {Promise<{ deletedClientId: string, deletedEntriesCount: number, deletedMediaCount: number, deletedRadarCount: number, deletedIdeasCount: number }>}
  */
 export async function deleteClient(clientId) {
   if (!clientId) {
@@ -510,6 +602,7 @@ export async function deleteClient(clientId) {
       deletedEntriesCount: 0,
       deletedMediaCount: 0,
       deletedRadarCount: 0,
+      deletedIdeasCount: 0,
     };
   }
 
@@ -517,23 +610,26 @@ export async function deleteClient(clientId) {
 
   return new Promise((resolve, reject) => {
     const tx = db.transaction(
-      [STORE_CLIENTS, STORE_ENTRIES, STORE_MEDIA, STORE_RADAR_SIGNALS],
+      [STORE_CLIENTS, STORE_ENTRIES, STORE_MEDIA, STORE_RADAR_SIGNALS, STORE_IDEAS],
       'readwrite'
     );
     const clientStore = tx.objectStore(STORE_CLIENTS);
     const entryStore = tx.objectStore(STORE_ENTRIES);
     const mediaStore = tx.objectStore(STORE_MEDIA);
     const radarStore = tx.objectStore(STORE_RADAR_SIGNALS);
+    const ideasStore = tx.objectStore(STORE_IDEAS);
 
     let deletedEntriesCount = 0;
     let deletedRadarCount = 0;
+    let deletedIdeasCount = 0;
     const mediaIdsToDelete = new Set();
 
     let entriesBranchDone = false;
     let radarBranchDone = false;
+    let ideasBranchDone = false;
 
     const finalizeDeletes = () => {
-      if (!entriesBranchDone || !radarBranchDone) return;
+      if (!entriesBranchDone || !radarBranchDone || !ideasBranchDone) return;
       for (const mediaId of mediaIdsToDelete) {
         mediaStore.delete(mediaId);
       }
@@ -546,6 +642,7 @@ export async function deleteClient(clientId) {
         deletedEntriesCount,
         deletedMediaCount: mediaIdsToDelete.size,
         deletedRadarCount,
+        deletedIdeasCount,
       });
     tx.onabort = () => reject(tx.error || new Error('deleteClient aborted'));
     tx.onerror = () => reject(tx.error || new Error('deleteClient failed'));
@@ -553,6 +650,7 @@ export async function deleteClient(clientId) {
     const entriesIndex = entryStore.index('clientId');
     const mediaEntryIndex = mediaStore.index('entryId');
     const radarClientIndex = radarStore.index('clientId');
+    const ideasClientIndex = ideasStore.index('clientId');
 
     const getRadarKeysReq = radarClientIndex.getAllKeys(IDBKeyRange.only(clientId));
     getRadarKeysReq.onsuccess = () => {
@@ -608,6 +706,46 @@ export async function deleteClient(clientId) {
           pending -= 1;
           if (pending === 0) {
             entriesBranchDone = true;
+            finalizeDeletes();
+          }
+        };
+      }
+    };
+
+    const getIdeasReq = ideasClientIndex.getAll(IDBKeyRange.only(clientId));
+    getIdeasReq.onsuccess = () => {
+      const clientIdeas = Array.isArray(getIdeasReq.result)
+        ? getIdeasReq.result
+        : [];
+
+      if (clientIdeas.length === 0) {
+        ideasBranchDone = true;
+        finalizeDeletes();
+        return;
+      }
+
+      let pendingIdeas = clientIdeas.length;
+      for (const idea of clientIdeas) {
+        if (idea.screenshotId) {
+          mediaIdsToDelete.add(idea.screenshotId);
+        }
+
+        ideasStore.delete(idea.id);
+        deletedIdeasCount += 1;
+
+        const ideaMediaKeysReq = mediaEntryIndex.getAllKeys(
+          IDBKeyRange.only(idea.id)
+        );
+        ideaMediaKeysReq.onsuccess = () => {
+          const keys = Array.isArray(ideaMediaKeysReq.result)
+            ? ideaMediaKeysReq.result
+            : [];
+          for (const key of keys) {
+            if (key) mediaIdsToDelete.add(key);
+          }
+          pendingIdeas -= 1;
+          if (pendingIdeas === 0) {
+            ideasBranchDone = true;
             finalizeDeletes();
           }
         };
@@ -1261,6 +1399,1389 @@ export async function deleteRadarSignal(id) {
 }
 
 /* ==========================================================================
+   IDEA BANK & REFERENCE VAULT CRUD, SEEDING & ANALYTICS (v3)
+   ========================================================================== */
+
+function getCurrentMonthKey(date = new Date()) {
+  const safeDate =
+    date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+  const y = safeDate.getFullYear();
+  const m = String(safeDate.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+function normalizeMonthKey(value, fallbackDateIso = '') {
+  const raw = String(value || '').trim();
+  const match = raw.match(/^(\d{4})-(0[1-9]|1[0-2])/);
+  if (match) return `${match[1]}-${match[2]}`;
+
+  if (fallbackDateIso) {
+    const parsed = new Date(fallbackDateIso);
+    if (!Number.isNaN(parsed.getTime())) {
+      return getCurrentMonthKey(parsed);
+    }
+  }
+  return getCurrentMonthKey();
+}
+
+function toLocalDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function buildStarterIdeaTemplates(nowDate = new Date()) {
+  const nowMs = nowDate.getTime();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const iso4DaysAgo = new Date(nowMs - 4 * dayMs).toISOString();
+  const iso2DaysAgo = new Date(nowMs - 2 * dayMs).toISOString();
+  const isoToday = new Date(nowMs).toISOString();
+  const monthKey = getCurrentMonthKey(nowDate);
+
+  return [
+    {
+      id: 'idea-starter-workshop-weld',
+      clientId: 'client-mahmoud-workshop',
+      title: 'تشريح إعلان قبل وبعد — فين اللحام البارد في أول سطرين؟',
+      status: 'done',
+      monthKey,
+      platform: 'linkedin',
+      format: 'carousel',
+      referenceUrl: '',
+      whatILiked:
+        'طريقة تقسيم الكاروسيل لمشهدين قصاد بعض: النص المكسور فوق وإعادة كتابته تحت مع علامة برتقالي على سبب العطل من غير كلام نظري طويل',
+      howToAdapt:
+        'بدل ما أنسخ نفس قالب المقارنة الجاهز هطبّق تشخيص #ورشة_اللحام على إعلان حقيقي من السوق المصري بأسلوب عظم الشغلانة واللحام البارد: شريحة أولى للمشكلة وشريحة تانية للعطل بـ #FF6A00 وشريحة تالتة للصياغة البديلة بعين المشتري الشكاك',
+      insight:
+        'صاحب البيزنس بيفهم قيمة الاستراتيجي لما يشوف العطل متشاور عليه قدام عينه مش لما يسمع نصايح عامة عن الكتابة',
+      pillarOrSeries: '#ورشة_اللحام',
+      screenshotId: null,
+      createdAt: iso4DaysAgo,
+      updatedAt: iso4DaysAgo,
+    },
+    {
+      id: 'idea-starter-rage-squad-tags',
+      clientId: 'client-rage',
+      title: 'بوست تاج وتصنيف جوه التيم — مين الأربعة اللي في كل سكواد CrossFire؟',
+      status: 'in_progress',
+      monthKey,
+      platform: 'facebook',
+      format: 'static',
+      referenceUrl: '',
+      whatILiked:
+        'فكرة تقسيم أصحاب الشلة لـ 4 شخصيات معروفة بتخلي أي واحد يعمل منشن لصاحبه فوراً من غير ما تحس إنها مسابقة تقليدية أو طلب تفاعل ممل',
+      howToAdapt:
+        'بدون Copy&Paste من ميمز الكورة أو الشغل هنفصّلها 100% على لغة جيمرز RAGE ومابات Black Widow و Ranked: القائد اللي بيخطط واللي بيدخل Rush لوحده واللي بيشرح بعد ما يموت والهادي اللي شايل الكلاتش مع دعوة طبيعية للرد بـ IGN',
+      insight:
+        'اللاعب بيحب يضحك على صاحبه ويستفز Ego التيم بتاعه فبوستات التصنيف بتجيب شير ومنشن حقيقي من غير جوائز',
+      pillarOrSeries: 'إحياء المجتمع والميمز ومحتوى UGC',
+      screenshotId: null,
+      createdAt: iso2DaysAgo,
+      updatedAt: iso2DaysAgo,
+    },
+    {
+      id: 'idea-starter-shish-beef-cut',
+      clientId: 'client-shish-beef',
+      title: 'كاميرا موبايل سريعة — الساندوتش مقسوم نصين على جريل المطبخ المفتوح',
+      status: 'bank',
+      monthKey,
+      platform: 'facebook',
+      format: 'reel',
+      referenceUrl: '',
+      whatILiked:
+        'تصوير طبيعي بدون إضاءة استوديو مبالغ فيها بيبدأ بلقطة قص الساندوتش نصين في أول ثانيتين فيقفل فوراً سؤال الحشو والحجم من غير ما المذيع يقعد يحلف',
+      howToAdapt:
+        'بدل تقليد ريلز مطاعم القاهرة السريعة هنصورها بلقطة حقيقية من ميدان أوسكار في كفر الزيات ونربطها بسهرة الجوع لحد 3 الفجر مع تثبيت المنيو ورقم الطلب 01003335341 وتجنب جملة بيخلص بسرعة عشان ما توحيش بحجم صغير',
+      insight:
+        'المشتري المتشكك في مطاعم الساندوتشات مش بيصدق الكلام الحلو لكنه بيصدق عينه لما يشوف سُمك اللحمة والحشو والمطبخ مفتوح قدامه',
+      pillarOrSeries: 'ثقة المطبخ المفتوح والتصنيع الطازة',
+      screenshotId: null,
+      createdAt: isoToday,
+      updatedAt: isoToday,
+    },
+  ];
+}
+
+function normalizeIdea(idea, existing = null, options = {}) {
+  const { preserveUpdatedAt = false } = options;
+  const now = new Date().toISOString();
+  const id = String(idea.id || existing?.id || '').trim() || generateId('idea');
+
+  const pickField = (key, fallback = '') => {
+    if (idea[key] !== undefined) return String(idea[key] || '').trim();
+    if (existing && existing[key] !== undefined) {
+      return String(existing[key] || '').trim();
+    }
+    return fallback;
+  };
+
+  const rawStatus = pickField('status', 'bank').toLowerCase();
+  const status = VALID_IDEA_STATUSES.has(rawStatus) ? rawStatus : 'bank';
+
+  const rawFormat = pickField('format', 'text').toLowerCase();
+  const format = VALID_IDEA_FORMATS.has(rawFormat) ? rawFormat : 'text';
+
+  const rawPlatform = pickField('platform', 'facebook').toLowerCase();
+  const platform = rawPlatform || 'facebook';
+
+  const createdAt = idea.createdAt || existing?.createdAt || now;
+  const monthKey = normalizeMonthKey(
+    idea.monthKey !== undefined ? idea.monthKey : existing?.monthKey,
+    createdAt
+  );
+
+  let screenshotId = null;
+  if (idea.screenshotId !== undefined) {
+    screenshotId = idea.screenshotId ? String(idea.screenshotId).trim() || null : null;
+  } else if (existing && existing.screenshotId) {
+    screenshotId = String(existing.screenshotId).trim() || null;
+  }
+
+  return {
+    id,
+    clientId: pickField('clientId', ''),
+    title: pickField('title', ''),
+    status,
+    monthKey,
+    platform,
+    format,
+    referenceUrl: pickField('referenceUrl', ''),
+    whatILiked: pickField('whatILiked', ''),
+    howToAdapt: pickField('howToAdapt', ''),
+    insight: pickField('insight', ''),
+    pillarOrSeries: pickField('pillarOrSeries', ''),
+    screenshotId,
+    createdAt,
+    updatedAt: preserveUpdatedAt
+      ? idea.updatedAt || existing?.updatedAt || now
+      : now,
+  };
+}
+
+/**
+ * Lists ideas from the Idea Bank with optional filters:
+ * `{ clientId, status, monthKey, format, platform, query }`
+ * Uses Arabic-normalized search and returns newest first.
+ * @param {object} [filters]
+ * @returns {Promise<Array<object>>}
+ */
+export async function listIdeas(filters = {}) {
+  const db = await initDB();
+  const safeFilters = filters && typeof filters === 'object' ? filters : {};
+
+  const clientFilter =
+    safeFilters.clientId && safeFilters.clientId !== 'all'
+      ? String(safeFilters.clientId).trim()
+      : '';
+  const statusFilter =
+    safeFilters.status && safeFilters.status !== 'all'
+      ? String(safeFilters.status).trim().toLowerCase()
+      : '';
+  const monthFilter =
+    safeFilters.monthKey && safeFilters.monthKey !== 'all'
+      ? String(safeFilters.monthKey).trim()
+      : '';
+  const formatFilter =
+    safeFilters.format && safeFilters.format !== 'all'
+      ? String(safeFilters.format).trim().toLowerCase()
+      : '';
+  const platformFilter =
+    safeFilters.platform && safeFilters.platform !== 'all'
+      ? String(safeFilters.platform).trim().toLowerCase()
+      : '';
+  const queryNorm = safeFilters.query
+    ? normalizeSearchText(safeFilters.query)
+    : '';
+
+  const ideas = await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_IDEAS, 'readonly');
+    const store = tx.objectStore(STORE_IDEAS);
+    let result = [];
+
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(tx.error || new Error('listIdeas aborted'));
+    tx.onerror = () => reject(tx.error || new Error('listIdeas failed'));
+
+    let req;
+    if (clientFilter) {
+      req = store.index('clientId').getAll(IDBKeyRange.only(clientFilter));
+    } else if (statusFilter) {
+      req = store.index('status').getAll(IDBKeyRange.only(statusFilter));
+    } else if (monthFilter) {
+      req = store.index('monthKey').getAll(IDBKeyRange.only(monthFilter));
+    } else if (platformFilter) {
+      req = store.index('platform').getAll(IDBKeyRange.only(platformFilter));
+    } else {
+      req = store.getAll();
+    }
+
+    req.onsuccess = () => {
+      result = Array.isArray(req.result) ? req.result : [];
+    };
+  });
+
+  let results = ideas;
+
+  if (clientFilter) {
+    results = results.filter(
+      (item) => String(item.clientId || '').trim() === clientFilter
+    );
+  }
+
+  if (statusFilter) {
+    results = results.filter(
+      (item) => String(item.status || '').trim().toLowerCase() === statusFilter
+    );
+  }
+
+  if (monthFilter) {
+    results = results.filter(
+      (item) => String(item.monthKey || '').trim() === monthFilter
+    );
+  }
+
+  if (formatFilter) {
+    results = results.filter(
+      (item) => String(item.format || '').trim().toLowerCase() === formatFilter
+    );
+  }
+
+  if (platformFilter) {
+    results = results.filter(
+      (item) => String(item.platform || '').trim().toLowerCase() === platformFilter
+    );
+  }
+
+  if (queryNorm) {
+    const tokens = queryNorm.split(' ').filter(Boolean);
+    results = results.filter((item) => {
+      const statusLabel = IDEA_STATUS_META[item.status]?.labelAr || item.status;
+      const formatLabel = IDEA_FORMAT_MAP[item.format]?.labelAr || item.format;
+      const haystack = normalizeSearchText(
+        [
+          item.title,
+          item.whatILiked,
+          item.howToAdapt,
+          item.insight,
+          item.pillarOrSeries,
+          item.referenceUrl,
+          item.platform,
+          item.format,
+          formatLabel,
+          item.status,
+          statusLabel,
+          item.monthKey,
+        ].join(' ')
+      );
+      return tokens.every((token) => haystack.includes(token));
+    });
+  }
+
+  return results.sort((a, b) => {
+    const timeA = Date.parse(a.createdAt || '') || 0;
+    const timeB = Date.parse(b.createdAt || '') || 0;
+    if (timeB !== timeA) return timeB - timeA;
+    const updA = Date.parse(a.updatedAt || '') || 0;
+    const updB = Date.parse(b.updatedAt || '') || 0;
+    if (updB !== updA) return updB - updA;
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
+}
+
+/**
+ * Fetches a single idea by ID.
+ * @param {string} id
+ * @returns {Promise<object|null>}
+ */
+export async function getIdea(id) {
+  if (!id) return null;
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_IDEAS, 'readonly');
+    let result = null;
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(tx.error || new Error('getIdea aborted'));
+    tx.onerror = () => reject(tx.error || new Error('getIdea failed'));
+
+    const req = tx.objectStore(STORE_IDEAS).get(id);
+    req.onsuccess = () => {
+      result = req.result || null;
+    };
+  });
+}
+
+/**
+ * Creates or updates an Idea Bank record inside a single atomic transaction.
+ * Automatically attaches any pre-saved `screenshotId` to `idea.id` in the `media` store
+ * and prunes any replaced or removed screenshot on edit.
+ * @param {object} idea
+ * @returns {Promise<object>}
+ */
+export async function saveIdea(idea) {
+  if (!idea || typeof idea !== 'object') {
+    throw new Error('Idea object is required.');
+  }
+
+  const db = await initDB();
+  const incomingId = String(idea.id || '').trim();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_IDEAS, STORE_MEDIA], 'readwrite');
+    const ideasStore = tx.objectStore(STORE_IDEAS);
+    const mediaStore = tx.objectStore(STORE_MEDIA);
+    let savedRecord = null;
+    let validationError = null;
+
+    tx.oncomplete = () => {
+      if (validationError) {
+        reject(validationError);
+      } else {
+        resolve(savedRecord);
+      }
+    };
+    tx.onabort = () =>
+      reject(validationError || tx.error || new Error('saveIdea aborted'));
+    tx.onerror = () => reject(tx.error || new Error('saveIdea failed'));
+
+    const writeIdeaAndSyncMedia = (existing) => {
+      const normalized = normalizeIdea(idea, existing);
+      if (!normalized.title) {
+        validationError = new Error('Idea title cannot be empty.');
+        try {
+          tx.abort();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      savedRecord = normalized;
+      ideasStore.put(savedRecord);
+
+      if (savedRecord.screenshotId) {
+        const mediaReq = mediaStore.get(savedRecord.screenshotId);
+        mediaReq.onsuccess = () => {
+          const mediaRec = mediaReq.result || null;
+          if (mediaRec && mediaRec.entryId !== savedRecord.id) {
+            mediaRec.entryId = savedRecord.id;
+            mediaStore.put(mediaRec);
+          }
+        };
+      }
+
+      if (
+        existing &&
+        existing.screenshotId &&
+        existing.screenshotId !== savedRecord.screenshotId
+      ) {
+        mediaStore.delete(existing.screenshotId);
+      }
+    };
+
+    if (incomingId) {
+      const getReq = ideasStore.get(incomingId);
+      getReq.onsuccess = () => writeIdeaAndSyncMedia(getReq.result || null);
+    } else {
+      writeIdeaAndSyncMedia(null);
+    }
+  });
+}
+
+/**
+ * Cycles an idea's status (`bank` -> `in_progress` -> `done` -> `bank`) atomically and saves it.
+ * @param {string} id
+ * @returns {Promise<object|null>}
+ */
+export async function cycleIdeaStatus(id) {
+  if (!id) return null;
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_IDEAS, 'readwrite');
+    const store = tx.objectStore(STORE_IDEAS);
+    let updatedRecord = null;
+
+    tx.oncomplete = () => resolve(updatedRecord);
+    tx.onabort = () =>
+      reject(tx.error || new Error('cycleIdeaStatus aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error('cycleIdeaStatus failed'));
+
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result || null;
+      if (!existing) return;
+      const currentKey = VALID_IDEA_STATUSES.has(existing.status)
+        ? existing.status
+        : 'bank';
+      const nextStatus = IDEA_STATUS_META[currentKey].next;
+      updatedRecord = normalizeIdea({ id: existing.id, status: nextStatus }, existing);
+      store.put(updatedRecord);
+    };
+  });
+}
+
+/**
+ * Deletes an idea and cascades deletion to its attached screenshot in the `media` store.
+ * @param {string} id
+ * @returns {Promise<{ deletedIdeaId: string, deletedMediaCount: number }>}
+ */
+export async function deleteIdea(id) {
+  if (!id) {
+    return { deletedIdeaId: '', deletedMediaCount: 0 };
+  }
+
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_IDEAS, STORE_MEDIA], 'readwrite');
+    const ideasStore = tx.objectStore(STORE_IDEAS);
+    const mediaStore = tx.objectStore(STORE_MEDIA);
+    const mediaIdsToDelete = new Set();
+
+    tx.oncomplete = () =>
+      resolve({
+        deletedIdeaId: id,
+        deletedMediaCount: mediaIdsToDelete.size,
+      });
+    tx.onabort = () => reject(tx.error || new Error('deleteIdea aborted'));
+    tx.onerror = () => reject(tx.error || new Error('deleteIdea failed'));
+
+    let existing = null;
+    let linkedKeys = [];
+    let pending = 2;
+
+    const finalize = () => {
+      if (existing && existing.screenshotId) {
+        mediaIdsToDelete.add(existing.screenshotId);
+      }
+      for (const key of linkedKeys) {
+        if (key) mediaIdsToDelete.add(key);
+      }
+      for (const mediaId of mediaIdsToDelete) {
+        mediaStore.delete(mediaId);
+      }
+      ideasStore.delete(id);
+    };
+
+    const getIdeaReq = ideasStore.get(id);
+    getIdeaReq.onsuccess = () => {
+      existing = getIdeaReq.result || null;
+      pending -= 1;
+      if (pending === 0) finalize();
+    };
+
+    const getMediaKeysReq = mediaStore
+      .index('entryId')
+      .getAllKeys(IDBKeyRange.only(id));
+    getMediaKeysReq.onsuccess = () => {
+      linkedKeys = Array.isArray(getMediaKeysReq.result)
+        ? getMediaKeysReq.result
+        : [];
+      pending -= 1;
+      if (pending === 0) finalize();
+    };
+  });
+}
+
+/**
+ * Seeds 3 honest, non-fabricated Anti-Copy-Paste starter ideas ONCE when the
+ * `ideas` store is empty and `localStorage.getItem('mastara_ideas_seeded_v1')` is not set.
+ * @returns {Promise<{ seeded: boolean, inserted: number }>}
+ */
+export async function seedStarterIdeas() {
+  if (safeLocalStorageGet(IDEAS_SEEDED_STORAGE_KEY)) {
+    return { seeded: false, inserted: 0 };
+  }
+
+  const templates = buildStarterIdeaTemplates();
+  const db = await initDB();
+
+  const result = await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_IDEAS, 'readwrite');
+    const store = tx.objectStore(STORE_IDEAS);
+    let inserted = 0;
+    let existingCount = 0;
+
+    tx.oncomplete = () => resolve({ inserted, existingCount });
+    tx.onabort = () =>
+      reject(tx.error || new Error('seedStarterIdeas aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error('seedStarterIdeas failed'));
+
+    const countReq = store.count();
+    countReq.onsuccess = () => {
+      existingCount = Number(countReq.result || 0);
+      if (existingCount > 0) {
+        return;
+      }
+
+      for (const tpl of templates) {
+        const record = normalizeIdea(tpl, null, { preserveUpdatedAt: true });
+        store.put(record);
+        inserted += 1;
+      }
+    };
+  });
+
+  if (result.inserted > 0 || result.existingCount > 0) {
+    safeLocalStorageSet(IDEAS_SEEDED_STORAGE_KEY, '1');
+  }
+
+  return {
+    seeded: result.inserted > 0,
+    inserted: result.inserted,
+  };
+}
+
+/**
+ * Computes Bento Dashboard analytics across Idea Bank records and Client workspaces.
+ * Synchronous (also safe to `await`). Always returns a 7-day `growthSeries`
+ * so SVG sparklines and bar charts render smoothly even when empty.
+ *
+ * @param {Array<object>} [ideas=[]]
+ * @param {Array<object>} [clients=[]]
+ * @returns {{ activeClientsCount: number, totalIdeas: number, doneCount: number, inProgressCount: number, bankCount: number, executionPct: number, ideasByClient: Array<{ clientId: string, name: string, count: number, doneCount: number }>, growthSeries: Array<{ label: string, count: number, cumulative: number }> }}
+ */
+export function computeIdeaAnalytics(ideas = [], clients = []) {
+  const safeIdeas = Array.isArray(ideas)
+    ? ideas.filter((item) => item && typeof item === 'object')
+    : [];
+  const safeClients = Array.isArray(clients)
+    ? clients.filter((c) => c && typeof c === 'object' && c.id)
+    : [];
+
+  let doneCount = 0;
+  let inProgressCount = 0;
+  let bankCount = 0;
+
+  const clientBuckets = new Map();
+  const clientOrder = new Map();
+
+  safeClients.forEach((client, idx) => {
+    const cid = String(client.id).trim();
+    if (!cid) return;
+    clientOrder.set(cid, idx);
+    clientBuckets.set(cid, {
+      clientId: cid,
+      name: String(client.name || cid).trim(),
+      count: 0,
+      doneCount: 0,
+    });
+  });
+
+  const uniqueIdeaClientIds = new Set();
+
+  for (const idea of safeIdeas) {
+    const rawStatus = String(idea.status || 'bank').trim().toLowerCase();
+    const isDone = rawStatus === 'done';
+    if (isDone) {
+      doneCount += 1;
+    } else if (rawStatus === 'in_progress') {
+      inProgressCount += 1;
+    } else {
+      bankCount += 1;
+    }
+
+    const cid = String(idea.clientId || '').trim() || 'unassigned';
+    if (cid !== 'unassigned') uniqueIdeaClientIds.add(cid);
+
+    if (!clientBuckets.has(cid)) {
+      clientBuckets.set(cid, {
+        clientId: cid,
+        name: cid === 'unassigned' ? 'أفكار عامة' : cid,
+        count: 0,
+        doneCount: 0,
+      });
+    }
+    const bucket = clientBuckets.get(cid);
+    bucket.count += 1;
+    if (isDone) bucket.doneCount += 1;
+  }
+
+  const totalIdeas = safeIdeas.length;
+  const executionPct =
+    totalIdeas > 0 ? Math.round((doneCount / totalIdeas) * 100) : 0;
+  const activeClientsCount =
+    safeClients.length > 0 ? safeClients.length : uniqueIdeaClientIds.size;
+
+  const ideasByClient = [...clientBuckets.values()].sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    if (b.doneCount !== a.doneCount) return b.doneCount - a.doneCount;
+    const orderA = clientOrder.has(a.clientId)
+      ? clientOrder.get(a.clientId)
+      : Number.POSITIVE_INFINITY;
+    const orderB = clientOrder.has(b.clientId)
+      ? clientOrder.get(b.clientId)
+      : Number.POSITIVE_INFINITY;
+    if (orderA !== orderB) return orderA - orderB;
+    return String(a.name).localeCompare(String(b.name));
+  });
+
+  // Build 7-day rolling daily series ending today so sparklines always render smoothly
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const buckets = [];
+  const bucketIndexByKey = new Map();
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - offset);
+    const key = toLocalDateKey(d);
+    const label = `${String(d.getDate()).padStart(2, '0')}/${String(
+      d.getMonth() + 1
+    ).padStart(2, '0')}`;
+    bucketIndexByKey.set(key, buckets.length);
+    buckets.push({ key, label, count: 0 });
+  }
+
+  const firstBucketKey = buckets[0].key;
+  const lastBucketKey = buckets[buckets.length - 1].key;
+  let priorCount = 0;
+
+  for (const idea of safeIdeas) {
+    const parsed = idea.createdAt ? new Date(idea.createdAt) : null;
+    if (!parsed || Number.isNaN(parsed.getTime())) {
+      buckets[buckets.length - 1].count += 1;
+      continue;
+    }
+    const key = toLocalDateKey(parsed);
+    if (key < firstBucketKey) {
+      priorCount += 1;
+    } else if (key > lastBucketKey) {
+      buckets[buckets.length - 1].count += 1;
+    } else {
+      const idx = bucketIndexByKey.get(key);
+      if (idx !== undefined) {
+        buckets[idx].count += 1;
+      } else {
+        buckets[buckets.length - 1].count += 1;
+      }
+    }
+  }
+
+  let runningCumulative = priorCount;
+  const growthSeries = buckets.map((b) => {
+    runningCumulative += b.count;
+    return {
+      label: b.label,
+      count: b.count,
+      cumulative: runningCumulative,
+    };
+  });
+
+  return {
+    activeClientsCount,
+    totalIdeas,
+    doneCount,
+    inProgressCount,
+    bankCount,
+    executionPct,
+    ideasByClient,
+    growthSeries,
+  };
+}
+
+/* ==========================================================================
+   AUTO-RADAR INBOX CRUD, DEDUPLICATION & 1-TAP PROMOTION (v4)
+   ========================================================================== */
+
+function computeStableHash(value) {
+  const str = String(value || '');
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x9e3779b9;
+  for (let i = 0; i < str.length; i += 1) {
+    const code = str.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= (code + i) & 0xffff;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, '0');
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, '0');
+  return (hex1 + hex2).slice(0, 12);
+}
+
+function normalizeAutoUrlForHash(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const keepParams = [];
+    for (const [k, v] of parsed.searchParams.entries()) {
+      const lowerKey = k.toLowerCase();
+      if (
+        lowerKey.startsWith('utm_') ||
+        lowerKey === 'fbclid' ||
+        lowerKey === 'gclid' ||
+        lowerKey === 'ref'
+      ) {
+        continue;
+      }
+      keepParams.push([k, v]);
+    }
+    keepParams.sort((a, b) => a[0].localeCompare(b[0]));
+    const searchStr = keepParams.length
+      ? `?${keepParams.map(([k, v]) => `${k}=${v}`).join('&')}`
+      : '';
+    const pathname = parsed.pathname.replace(/\/+$/, '') || '/';
+    return `${parsed.protocol.toLowerCase()}//${parsed.hostname.toLowerCase()}${pathname}${searchStr}`;
+  } catch {
+    return trimmed.toLowerCase().replace(/\/+$/, '');
+  }
+}
+
+function normalizeAutoInboxRecord(item, existing = null, options = {}) {
+  const { preserveUpdatedAt = false, preserveStatus = false } = options;
+  const now = new Date().toISOString();
+
+  const pickField = (key, fallback = '') => {
+    if (item[key] !== undefined && item[key] !== null) {
+      return String(item[key]).trim();
+    }
+    if (existing && existing[key] !== undefined && existing[key] !== null) {
+      return String(existing[key]).trim();
+    }
+    return fallback;
+  };
+
+  const url = pickField('url', '');
+  const title = pickField('title', '');
+
+  let urlHash = pickField('urlHash', '');
+  if (!urlHash) {
+    const hashSeed = normalizeAutoUrlForHash(url) || normalizeSearchText(title);
+    urlHash = hashSeed ? computeStableHash(hashSeed) : '';
+  }
+
+  const id =
+    String(existing?.id || item.id || '').trim() ||
+    (urlHash ? `auto-${urlHash}` : generateId('auto'));
+
+  let status;
+  if (preserveStatus && existing && VALID_AUTO_INBOX_STATUSES.has(existing.status)) {
+    status = existing.status;
+  } else {
+    const rawStatus = pickField('status', 'new').toLowerCase();
+    status = VALID_AUTO_INBOX_STATUSES.has(rawStatus) ? rawStatus : 'new';
+  }
+
+  const rawConfidence =
+    item.confidence !== undefined
+      ? Number(item.confidence)
+      : existing?.confidence !== undefined
+      ? Number(existing.confidence)
+      : 60;
+  const confidence = Number.isFinite(rawConfidence)
+    ? Math.max(0, Math.min(100, Math.round(rawConfidence)))
+    : 60;
+
+  const rawFormat = pickField('suggestedFormat', '').toLowerCase();
+  const suggestedFormat = VALID_IDEA_FORMATS.has(rawFormat) ? rawFormat : '';
+
+  const rawPlatform = pickField('suggestedPlatform', '').toLowerCase();
+  const suggestedPlatform = rawPlatform || '';
+
+  const matchedKeywords = normalizeStringList(
+    item.matchedKeywords !== undefined
+      ? item.matchedKeywords
+      : existing?.matchedKeywords || []
+  );
+
+  const fetchedAt = existing?.fetchedAt || pickField('fetchedAt', '') || now;
+  const publishedAt = pickField('publishedAt', '') || fetchedAt;
+
+  let promotedIdeaId = null;
+  if (item.promotedIdeaId !== undefined) {
+    promotedIdeaId = item.promotedIdeaId
+      ? String(item.promotedIdeaId).trim() || null
+      : null;
+  } else if (existing?.promotedIdeaId) {
+    promotedIdeaId = String(existing.promotedIdeaId).trim() || null;
+  }
+
+  const record = {
+    id,
+    urlHash,
+    title,
+    summary: pickField('summary', ''),
+    sourceName: pickField('sourceName', ''),
+    url,
+    publishedAt,
+    fetchedAt,
+    matchedClientId: pickField('matchedClientId', ''),
+    matchedClientName: pickField('matchedClientName', ''),
+    matchedNicheId: pickField('matchedNicheId', ''),
+    matchedNicheLabel: pickField('matchedNicheLabel', ''),
+    confidence,
+    suggestedSeries: pickField('suggestedSeries', ''),
+    suggestedAngle: pickField('suggestedAngle', ''),
+    status,
+    promotedIdeaId,
+    updatedAt: preserveUpdatedAt
+      ? item.updatedAt || existing?.updatedAt || now
+      : now,
+  };
+
+  if (suggestedFormat) record.suggestedFormat = suggestedFormat;
+  if (suggestedPlatform) record.suggestedPlatform = suggestedPlatform;
+
+  const suggestedDimensionId = pickField('suggestedDimensionId', '');
+  if (suggestedDimensionId) record.suggestedDimensionId = suggestedDimensionId;
+
+  if (matchedKeywords.length > 0) record.matchedKeywords = matchedKeywords;
+
+  return record;
+}
+
+function hasAutoInboxRecordChanged(existing, candidate) {
+  const compareKeys = [
+    'title',
+    'summary',
+    'sourceName',
+    'url',
+    'publishedAt',
+    'matchedClientId',
+    'matchedClientName',
+    'matchedNicheId',
+    'matchedNicheLabel',
+    'confidence',
+    'suggestedSeries',
+    'suggestedAngle',
+    'suggestedFormat',
+    'suggestedPlatform',
+    'suggestedDimensionId',
+  ];
+  for (const key of compareKeys) {
+    const a = existing[key] === undefined ? '' : existing[key];
+    const b = candidate[key] === undefined ? '' : candidate[key];
+    if (a !== b) return true;
+  }
+  return false;
+}
+
+function inferIdeaPlatformFromAutoItem(item) {
+  if (item?.suggestedPlatform) {
+    return String(item.suggestedPlatform).trim().toLowerCase();
+  }
+  const urlLower = String(item?.url || '').toLowerCase();
+  if (urlLower.includes('linkedin.com')) return 'linkedin';
+  if (urlLower.includes('instagram.com')) return 'instagram';
+  if (urlLower.includes('tiktok.com')) return 'tiktok';
+  if (urlLower.includes('x.com') || urlLower.includes('twitter.com')) return 'x';
+  if (urlLower.includes('facebook.com') || urlLower.includes('fb.watch')) {
+    return 'facebook';
+  }
+  if (item?.suggestedSeries === '#تحت_البرواز') return 'linkedin';
+  if (item?.matchedClientId === 'client-eleven11') return 'instagram';
+  if (item?.matchedClientId === 'client-english-bloom') return 'instagram';
+  return 'facebook';
+}
+
+function inferIdeaFormatFromAutoItem(item) {
+  if (item?.suggestedFormat && VALID_IDEA_FORMATS.has(item.suggestedFormat)) {
+    return item.suggestedFormat;
+  }
+  const platform = inferIdeaPlatformFromAutoItem(item);
+  if (platform === 'x') return 'thread';
+  if (platform === 'tiktok') return 'reel';
+  if (item?.suggestedSeries === '#تحت_البرواز') return 'carousel';
+  if (item?.suggestedSeries === '#ورشة_اللحام') return 'carousel';
+  if (item?.matchedNicheId === 'niche_fb') return 'reel';
+  if (item?.matchedNicheId === 'niche_fashion') return 'reel';
+  if (item?.matchedNicheId === 'niche_edtech') return 'reel';
+  if (item?.matchedNicheId === 'niche_gaming') return 'static';
+  return 'text';
+}
+
+function buildAutoWhatILiked(item) {
+  const parts = [];
+  if (item.sourceName) parts.push(`المصدر: ${item.sourceName}`);
+  if (item.summary) parts.push(item.summary);
+  if (parts.length > 0) return parts.join(' — ');
+  return `إشارة رادار تلقائية: ${item.title || ''}`.trim();
+}
+
+function buildAutoInsight(item) {
+  const bits = [];
+  if (item.matchedNicheLabel) {
+    bits.push(`نيش ${item.matchedNicheLabel}`);
+  }
+  if (item.matchedClientName) {
+    bits.push(`البراند المقترح: ${item.matchedClientName}`);
+  }
+  if (Number.isFinite(item.confidence) && item.confidence > 0) {
+    bits.push(`دقة التصنيف ${item.confidence}%`);
+  }
+  return bits.join(' · ');
+}
+
+/**
+ * Lists items from the Auto-Radar Inbox (`auto_inbox`) with optional filters:
+ * `{ clientId, nicheId, status, query, includeDismissed }`
+ * Excludes `'dismissed'` items by default unless `status === 'dismissed'` or
+ * `includeDismissed === true`.
+ * Sorted newest `publishedAt` / `fetchedAt` first.
+ * @param {object} [filters]
+ * @returns {Promise<Array<object>>}
+ */
+export async function listAutoInbox(filters = {}) {
+  const db = await initDB();
+  const safeFilters = filters && typeof filters === 'object' ? filters : {};
+
+  const rawClient = safeFilters.clientId ?? safeFilters.matchedClientId;
+  const clientFilter =
+    rawClient && rawClient !== 'all' ? String(rawClient).trim() : '';
+
+  const rawNiche = safeFilters.nicheId ?? safeFilters.matchedNicheId;
+  const nicheFilter =
+    rawNiche && rawNiche !== 'all' ? String(rawNiche).trim() : '';
+
+  const rawStatus =
+    safeFilters.status !== undefined && safeFilters.status !== null
+      ? String(safeFilters.status).trim().toLowerCase()
+      : '';
+  const includeDismissed = Boolean(safeFilters.includeDismissed);
+  const queryNorm = safeFilters.query
+    ? normalizeSearchText(safeFilters.query)
+    : '';
+
+  const items = await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_AUTO_INBOX, 'readonly');
+    const store = tx.objectStore(STORE_AUTO_INBOX);
+    let result = [];
+
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(tx.error || new Error('listAutoInbox aborted'));
+    tx.onerror = () => reject(tx.error || new Error('listAutoInbox failed'));
+
+    let req;
+    if (clientFilter) {
+      req = store
+        .index('matchedClientId')
+        .getAll(IDBKeyRange.only(clientFilter));
+    } else if (nicheFilter) {
+      req = store.index('matchedNicheId').getAll(IDBKeyRange.only(nicheFilter));
+    } else if (
+      rawStatus === 'new' ||
+      rawStatus === 'saved' ||
+      rawStatus === 'dismissed'
+    ) {
+      req = store.index('status').getAll(IDBKeyRange.only(rawStatus));
+    } else {
+      req = store.getAll();
+    }
+
+    req.onsuccess = () => {
+      result = Array.isArray(req.result) ? req.result : [];
+    };
+  });
+
+  let results = items;
+
+  if (clientFilter) {
+    results = results.filter(
+      (item) => String(item.matchedClientId || '').trim() === clientFilter
+    );
+  }
+
+  if (nicheFilter) {
+    results = results.filter(
+      (item) => String(item.matchedNicheId || '').trim() === nicheFilter
+    );
+  }
+
+  if (rawStatus === 'new' || rawStatus === 'saved' || rawStatus === 'dismissed') {
+    results = results.filter(
+      (item) => String(item.status || 'new').trim().toLowerCase() === rawStatus
+    );
+  } else if (!includeDismissed) {
+    results = results.filter(
+      (item) => String(item.status || 'new').trim().toLowerCase() !== 'dismissed'
+    );
+  }
+
+  if (queryNorm) {
+    const tokens = queryNorm.split(' ').filter(Boolean);
+    results = results.filter((item) => {
+      const haystack = normalizeSearchText(
+        [
+          item.title,
+          item.summary,
+          item.sourceName,
+          item.url,
+          item.matchedClientName,
+          item.matchedNicheLabel,
+          item.suggestedSeries,
+          item.suggestedAngle,
+          Array.isArray(item.matchedKeywords)
+            ? item.matchedKeywords.join(' ')
+            : '',
+        ].join(' ')
+      );
+      return tokens.every((token) => haystack.includes(token));
+    });
+  }
+
+  return results.sort((a, b) => {
+    const pubA = Date.parse(a.publishedAt || '') || Date.parse(a.fetchedAt || '') || 0;
+    const pubB = Date.parse(b.publishedAt || '') || Date.parse(b.fetchedAt || '') || 0;
+    if (pubB !== pubA) return pubB - pubA;
+    const fetchA = Date.parse(a.fetchedAt || '') || 0;
+    const fetchB = Date.parse(b.fetchedAt || '') || 0;
+    if (fetchB !== fetchA) return fetchB - fetchA;
+    const confA = Number(a.confidence) || 0;
+    const confB = Number(b.confidence) || 0;
+    if (confB !== confA) return confB - confA;
+    return String(b.id || '').localeCompare(String(a.id || ''));
+  });
+}
+
+/**
+ * Fetches a single Auto-Radar Inbox item by ID.
+ * @param {string} id
+ * @returns {Promise<object|null>}
+ */
+export async function getAutoInboxItem(id) {
+  if (!id) return null;
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_AUTO_INBOX, 'readonly');
+    let result = null;
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () => reject(tx.error || new Error('getAutoInboxItem aborted'));
+    tx.onerror = () => reject(tx.error || new Error('getAutoInboxItem failed'));
+
+    const req = tx.objectStore(STORE_AUTO_INBOX).get(id);
+    req.onsuccess = () => {
+      result = req.result || null;
+    };
+  });
+}
+
+/**
+ * Upserts a batch of auto-harvested items into `auto_inbox` inside a single atomic transaction.
+ * - Deduplicates by `id` OR `urlHash` (both against existing DB records and within the incoming batch).
+ * - NEVER overwrites `status: 'saved'` or `status: 'dismissed'` on already-seen items!
+ * @param {Array<object>} [items=[]]
+ * @returns {Promise<{ inserted: number, updated: number, skipped: number }>}
+ */
+export async function upsertAutoInboxItems(items = []) {
+  const incomingList = Array.isArray(items)
+    ? items.filter(
+        (item) =>
+          item &&
+          typeof item === 'object' &&
+          (String(item.title || '').trim() || String(item.url || '').trim())
+      )
+    : [];
+
+  if (incomingList.length === 0) {
+    return { inserted: 0, updated: 0, skipped: 0 };
+  }
+
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_AUTO_INBOX, 'readwrite');
+    const store = tx.objectStore(STORE_AUTO_INBOX);
+
+    let inserted = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    tx.oncomplete = () => resolve({ inserted, updated, skipped });
+    tx.onabort = () =>
+      reject(tx.error || new Error('upsertAutoInboxItems aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error('upsertAutoInboxItems failed'));
+
+    const getAllReq = store.getAll();
+    getAllReq.onsuccess = () => {
+      const existingList = Array.isArray(getAllReq.result)
+        ? getAllReq.result
+        : [];
+      const existingById = new Map();
+      const existingByHash = new Map();
+
+      for (const rec of existingList) {
+        if (!rec) continue;
+        if (rec.id) existingById.set(rec.id, rec);
+        if (rec.urlHash) existingByHash.set(rec.urlHash, rec);
+      }
+
+      const seenBatchIds = new Set();
+      const seenBatchHashes = new Set();
+
+      for (const rawItem of incomingList) {
+        const provisional = normalizeAutoInboxRecord(rawItem, null);
+        const keyId = provisional.id;
+        const keyHash = provisional.urlHash;
+
+        if (
+          (keyId && seenBatchIds.has(keyId)) ||
+          (keyHash && seenBatchHashes.has(keyHash))
+        ) {
+          skipped += 1;
+          continue;
+        }
+        if (keyId) seenBatchIds.add(keyId);
+        if (keyHash) seenBatchHashes.add(keyHash);
+
+        const existing =
+          (keyId ? existingById.get(keyId) : null) ||
+          (keyHash ? existingByHash.get(keyHash) : null) ||
+          null;
+
+        if (!existing) {
+          store.put(provisional);
+          existingById.set(provisional.id, provisional);
+          if (provisional.urlHash) {
+            existingByHash.set(provisional.urlHash, provisional);
+          }
+          inserted += 1;
+          continue;
+        }
+
+        // STRICT RULE: Never overwrite or resurrect 'saved' or 'dismissed' items
+        if (existing.status === 'saved' || existing.status === 'dismissed') {
+          skipped += 1;
+          continue;
+        }
+
+        const merged = normalizeAutoInboxRecord(rawItem, existing, {
+          preserveStatus: true,
+        });
+
+        if (hasAutoInboxRecordChanged(existing, merged)) {
+          store.put(merged);
+          existingById.set(merged.id, merged);
+          if (merged.urlHash) {
+            existingByHash.set(merged.urlHash, merged);
+          }
+          updated += 1;
+        } else {
+          skipped += 1;
+        }
+      }
+    };
+  });
+}
+
+/**
+ * Updates the workflow status (`'new' | 'saved' | 'dismissed'`) of an `auto_inbox` item.
+ * @param {string} id
+ * @param {'new'|'saved'|'dismissed'} status
+ * @returns {Promise<object|null>}
+ */
+export async function markAutoInboxStatus(id, status) {
+  if (!id) return null;
+  const normalizedStatus = String(status || '').trim().toLowerCase();
+  if (!VALID_AUTO_INBOX_STATUSES.has(normalizedStatus)) {
+    throw new Error(
+      `Invalid auto_inbox status "${status}". Expected 'new', 'saved', or 'dismissed'.`
+    );
+  }
+
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_AUTO_INBOX, 'readwrite');
+    const store = tx.objectStore(STORE_AUTO_INBOX);
+    let updatedRecord = null;
+
+    tx.oncomplete = () => resolve(updatedRecord);
+    tx.onabort = () =>
+      reject(tx.error || new Error('markAutoInboxStatus aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error('markAutoInboxStatus failed'));
+
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result || null;
+      if (!existing) return;
+      updatedRecord = {
+        ...existing,
+        status: normalizedStatus,
+        updatedAt: new Date().toISOString(),
+      };
+      store.put(updatedRecord);
+    };
+  });
+}
+
+/**
+ * Deletes a single Auto-Radar Inbox item by ID.
+ * @param {string} id
+ * @returns {Promise<{ deletedAutoItemId: string }>}
+ */
+export async function deleteAutoInboxItem(id) {
+  if (!id) return { deletedAutoItemId: '' };
+  const db = await initDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_AUTO_INBOX, 'readwrite');
+    tx.oncomplete = () => resolve({ deletedAutoItemId: id });
+    tx.onabort = () =>
+      reject(tx.error || new Error('deleteAutoInboxItem aborted'));
+    tx.onerror = () =>
+      reject(tx.error || new Error('deleteAutoInboxItem failed'));
+    tx.objectStore(STORE_AUTO_INBOX).delete(id);
+  });
+}
+
+/**
+ * Atomically promotes an `auto_inbox` item into a clean Idea Bank record in `ideas`
+ * and marks the source `auto_inbox` item `status = 'saved'` inside a single IDB transaction.
+ * @param {string} autoItemId
+ * @param {object} [overrides={}]
+ * @returns {Promise<{ idea: object, inboxItem: object }>}
+ */
+export async function promoteAutoItemToIdea(autoItemId, overrides = {}) {
+  const safeId = String(autoItemId || '').trim();
+  if (!safeId) {
+    throw new Error('autoItemId is required for promoteAutoItemToIdea.');
+  }
+
+  const safeOverrides =
+    overrides && typeof overrides === 'object' ? overrides : {};
+  const db = await initDB();
+
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(
+      [STORE_AUTO_INBOX, STORE_IDEAS, STORE_MEDIA],
+      'readwrite'
+    );
+    const autoStore = tx.objectStore(STORE_AUTO_INBOX);
+    const ideasStore = tx.objectStore(STORE_IDEAS);
+    const mediaStore = tx.objectStore(STORE_MEDIA);
+
+    let createdIdea = null;
+    let updatedInboxItem = null;
+    let txValidationError = null;
+
+    tx.oncomplete = () => {
+      if (txValidationError) {
+        reject(txValidationError);
+      } else {
+        resolve({ idea: createdIdea, inboxItem: updatedInboxItem });
+      }
+    };
+    tx.onabort = () =>
+      reject(
+        txValidationError ||
+          tx.error ||
+          new Error('promoteAutoItemToIdea aborted')
+      );
+    tx.onerror = () =>
+      reject(tx.error || new Error('promoteAutoItemToIdea failed'));
+
+    const getReq = autoStore.get(safeId);
+    getReq.onsuccess = () => {
+      const autoItem = getReq.result || null;
+      if (!autoItem) {
+        txValidationError = new Error(
+          `Auto-inbox item not found: ${safeId}`
+        );
+        try {
+          tx.abort();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      const pickOverrideOrDefault = (overrideVal, fallbackVal) => {
+        if (overrideVal !== undefined && overrideVal !== null) {
+          return overrideVal;
+        }
+        return fallbackVal;
+      };
+
+      const resolvedClientId = String(
+        pickOverrideOrDefault(
+          safeOverrides.clientId,
+          autoItem.matchedClientId || 'client-mahmoud-workshop'
+        )
+      ).trim();
+
+      const ideaInput = {
+        ...(safeOverrides.id ? { id: safeOverrides.id } : {}),
+        clientId: resolvedClientId || 'client-mahmoud-workshop',
+        title: pickOverrideOrDefault(safeOverrides.title, autoItem.title),
+        status: pickOverrideOrDefault(safeOverrides.status, 'bank'),
+        monthKey: safeOverrides.monthKey,
+        referenceUrl: pickOverrideOrDefault(
+          safeOverrides.referenceUrl,
+          autoItem.url || ''
+        ),
+        whatILiked: pickOverrideOrDefault(
+          safeOverrides.whatILiked,
+          buildAutoWhatILiked(autoItem)
+        ),
+        howToAdapt: pickOverrideOrDefault(
+          safeOverrides.howToAdapt,
+          autoItem.suggestedAngle || ''
+        ),
+        insight: pickOverrideOrDefault(
+          safeOverrides.insight,
+          buildAutoInsight(autoItem)
+        ),
+        pillarOrSeries: pickOverrideOrDefault(
+          safeOverrides.pillarOrSeries,
+          autoItem.suggestedSeries || ''
+        ),
+        platform: pickOverrideOrDefault(
+          safeOverrides.platform,
+          inferIdeaPlatformFromAutoItem(autoItem)
+        ),
+        format: pickOverrideOrDefault(
+          safeOverrides.format,
+          inferIdeaFormatFromAutoItem(autoItem)
+        ),
+        screenshotId:
+          safeOverrides.screenshotId !== undefined
+            ? safeOverrides.screenshotId
+            : null,
+      };
+
+      const normalizedIdea = normalizeIdea(ideaInput, null);
+      if (!normalizedIdea.title) {
+        txValidationError = new Error('Idea title cannot be empty.');
+        try {
+          tx.abort();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      createdIdea = normalizedIdea;
+      ideasStore.put(createdIdea);
+
+      if (createdIdea.screenshotId) {
+        const mediaReq = mediaStore.get(createdIdea.screenshotId);
+        mediaReq.onsuccess = () => {
+          const mediaRec = mediaReq.result || null;
+          if (mediaRec && mediaRec.entryId !== createdIdea.id) {
+            mediaRec.entryId = createdIdea.id;
+            mediaStore.put(mediaRec);
+          }
+        };
+      }
+
+      updatedInboxItem = {
+        ...autoItem,
+        status: 'saved',
+        promotedIdeaId: createdIdea.id,
+        updatedAt: new Date().toISOString(),
+      };
+      autoStore.put(updatedInboxItem);
+    };
+  });
+}
+
+/* ==========================================================================
    MEDIA BLOBS STORAGE
    ========================================================================== */
 
@@ -1668,7 +3189,7 @@ function dataUrlToBlob(dataUrl, fallbackMime = 'application/octet-stream') {
 
 /**
  * Exports all clients, entries, media (serialized as base64 Data URLs),
- * and radar signals into a portable v2 JSON string.
+ * radar signals, ideas, and auto_inbox items into a portable v4 JSON string.
  * @returns {Promise<string>}
  */
 export async function exportFullBackupJSON() {
@@ -1676,16 +3197,25 @@ export async function exportFullBackupJSON() {
 
   const snapshot = await new Promise((resolve, reject) => {
     const tx = db.transaction(
-      [STORE_CLIENTS, STORE_ENTRIES, STORE_MEDIA, STORE_RADAR_SIGNALS],
+      [
+        STORE_CLIENTS,
+        STORE_ENTRIES,
+        STORE_MEDIA,
+        STORE_RADAR_SIGNALS,
+        STORE_IDEAS,
+        STORE_AUTO_INBOX,
+      ],
       'readonly'
     );
     let clients = [];
     let entries = [];
     let mediaRecords = [];
     let radarSignals = [];
+    let ideas = [];
+    let autoInbox = [];
 
     tx.oncomplete = () =>
-      resolve({ clients, entries, mediaRecords, radarSignals });
+      resolve({ clients, entries, mediaRecords, radarSignals, ideas, autoInbox });
     tx.onabort = () =>
       reject(tx.error || new Error('exportFullBackupJSON aborted'));
     tx.onerror = () =>
@@ -1709,6 +3239,16 @@ export async function exportFullBackupJSON() {
     const rReq = tx.objectStore(STORE_RADAR_SIGNALS).getAll();
     rReq.onsuccess = () => {
       radarSignals = Array.isArray(rReq.result) ? rReq.result : [];
+    };
+
+    const iReq = tx.objectStore(STORE_IDEAS).getAll();
+    iReq.onsuccess = () => {
+      ideas = Array.isArray(iReq.result) ? iReq.result : [];
+    };
+
+    const aReq = tx.objectStore(STORE_AUTO_INBOX).getAll();
+    aReq.onsuccess = () => {
+      autoInbox = Array.isArray(aReq.result) ? aReq.result : [];
     };
   });
 
@@ -1736,11 +3276,15 @@ export async function exportFullBackupJSON() {
       entries: snapshot.entries.length,
       media: serializedMedia.length,
       radar_signals: snapshot.radarSignals.length,
+      ideas: snapshot.ideas.length,
+      auto_inbox: snapshot.autoInbox.length,
     },
     clients: snapshot.clients,
     entries: snapshot.entries,
     media: serializedMedia,
     radar_signals: snapshot.radarSignals,
+    ideas: snapshot.ideas,
+    auto_inbox: snapshot.autoInbox,
   };
 
   return JSON.stringify(payload, null, 2);
@@ -1748,10 +3292,11 @@ export async function exportFullBackupJSON() {
 
 /**
  * Validates and imports a full JSON backup exported by `exportFullBackupJSON()`.
- * Fully backward-compatible with v1 backup JSON files lacking `radar_signals`.
+ * Fully backward-compatible with v1/v2/v3 backup JSON files lacking
+ * `radar_signals`, `ideas`, or `auto_inbox`.
  * @param {string} jsonText
  * @param {'merge'|'replace'} [mode='merge']
- * @returns {Promise<{ mode: string, importedClients: number, importedEntries: number, importedMedia: number, importedRadarSignals: number }>}
+ * @returns {Promise<{ mode: string, importedClients: number, importedEntries: number, importedMedia: number, importedRadarSignals: number, importedIdeas: number, importedAutoInbox: number }>}
  */
 export async function importFullBackupJSON(jsonText, mode = 'merge') {
   if (typeof jsonText !== 'string' || !jsonText.trim()) {
@@ -1838,17 +3383,52 @@ export async function importFullBackupJSON(jsonText, mode = 'merge') {
     preparedRadarSignals.push(normalized);
   }
 
+  const preparedIdeas = [];
+  const rawIdeasList = Array.isArray(parsed.ideas) ? parsed.ideas : [];
+  for (const rawIdea of rawIdeasList) {
+    if (!rawIdea || typeof rawIdea !== 'object') continue;
+    const normalized = normalizeIdea(rawIdea, null, {
+      preserveUpdatedAt: true,
+    });
+    if (!normalized.title) continue;
+    preparedIdeas.push(normalized);
+  }
+
+  const preparedAutoInbox = [];
+  const rawAutoInboxList = Array.isArray(parsed.auto_inbox)
+    ? parsed.auto_inbox
+    : Array.isArray(parsed.autoInbox)
+    ? parsed.autoInbox
+    : [];
+  for (const rawAuto of rawAutoInboxList) {
+    if (!rawAuto || typeof rawAuto !== 'object') continue;
+    const normalized = normalizeAutoInboxRecord(rawAuto, null, {
+      preserveUpdatedAt: true,
+    });
+    if (!normalized.title && !normalized.url) continue;
+    preparedAutoInbox.push(normalized);
+  }
+
   const db = await initDB();
 
   const summary = await new Promise((resolve, reject) => {
     const tx = db.transaction(
-      [STORE_CLIENTS, STORE_ENTRIES, STORE_MEDIA, STORE_RADAR_SIGNALS],
+      [
+        STORE_CLIENTS,
+        STORE_ENTRIES,
+        STORE_MEDIA,
+        STORE_RADAR_SIGNALS,
+        STORE_IDEAS,
+        STORE_AUTO_INBOX,
+      ],
       'readwrite'
     );
     const clientStore = tx.objectStore(STORE_CLIENTS);
     const entryStore = tx.objectStore(STORE_ENTRIES);
     const mediaStore = tx.objectStore(STORE_MEDIA);
     const radarStore = tx.objectStore(STORE_RADAR_SIGNALS);
+    const ideasStore = tx.objectStore(STORE_IDEAS);
+    const autoInboxStore = tx.objectStore(STORE_AUTO_INBOX);
 
     tx.oncomplete = () =>
       resolve({
@@ -1857,6 +3437,8 @@ export async function importFullBackupJSON(jsonText, mode = 'merge') {
         importedEntries: preparedEntries.length,
         importedMedia: preparedMedia.length,
         importedRadarSignals: preparedRadarSignals.length,
+        importedIdeas: preparedIdeas.length,
+        importedAutoInbox: preparedAutoInbox.length,
       });
     tx.onabort = () =>
       reject(tx.error || new Error('importFullBackupJSON aborted'));
@@ -1868,6 +3450,8 @@ export async function importFullBackupJSON(jsonText, mode = 'merge') {
       entryStore.clear();
       mediaStore.clear();
       radarStore.clear();
+      ideasStore.clear();
+      autoInboxStore.clear();
     }
 
     for (const client of preparedClients) {
@@ -1882,10 +3466,19 @@ export async function importFullBackupJSON(jsonText, mode = 'merge') {
     for (const signal of preparedRadarSignals) {
       radarStore.put(signal);
     }
+    for (const idea of preparedIdeas) {
+      ideasStore.put(idea);
+    }
+    for (const autoItem of preparedAutoInbox) {
+      autoInboxStore.put(autoItem);
+    }
   });
 
   if (preparedRadarSignals.length > 0) {
     safeLocalStorageSet(RADAR_SEEDED_STORAGE_KEY, '1');
+  }
+  if (preparedIdeas.length > 0) {
+    safeLocalStorageSet(IDEAS_SEEDED_STORAGE_KEY, '1');
   }
 
   return summary;

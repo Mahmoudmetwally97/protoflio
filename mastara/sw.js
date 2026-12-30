@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'mastara-warsha-v4';
+const CACHE_VERSION = 'mastara-warsha-v6';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
   './db.js',
   './sop-schema.js',
   './mahmoud-vault.js',
+  './niche-classifier.js',
   './export.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
@@ -63,6 +64,43 @@ self.addEventListener('fetch', (event) => {
           })
           .catch(() => caches.match('./'));
       })
+    );
+    return;
+  }
+
+  // Auto-Radar live feed JSON: Network-First so fresh GitHub Actions harvests always
+  // arrive immediately on Mahmoud's phone, with automatic cache fallback when offline.
+  if (
+    url.origin === self.location.origin &&
+    url.pathname.endsWith('/data/auto_feed.json')
+  ) {
+    event.respondWith(
+      fetch(request.url, { cache: 'no-store', credentials: 'same-origin' })
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const clone = networkRes.clone();
+            caches
+              .open(CACHE_VERSION)
+              .then((cache) => cache.put('./data/auto_feed.json', clone));
+          }
+          return networkRes;
+        })
+        .catch(() =>
+          caches
+            .match('./data/auto_feed.json')
+            .then((cached) => cached || caches.match(request, { ignoreSearch: true }))
+            .then(
+              (cached) =>
+                cached ||
+                new Response(
+                  JSON.stringify({ schemaVersion: 1, totalItems: 0, items: [] }),
+                  {
+                    status: 503,
+                    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+                  }
+                )
+            )
+        )
     );
     return;
   }

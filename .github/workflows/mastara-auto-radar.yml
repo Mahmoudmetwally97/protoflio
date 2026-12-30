@@ -1,0 +1,41 @@
+name: Mastara Auto-Radar Harvester
+
+on:
+  schedule:
+    # 3x daily (07:30, 13:30, 19:30 UTC -> Cairo morning/afternoon/evening)
+    - cron: '30 7,13,19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mastara-auto-radar
+  cancel-in-progress: false
+
+jobs:
+  harvest-auto-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Mastara Auto-Radar Harvester
+        run: python mastara/scripts/harvest_ideas.py
+
+      - name: Commit and push updated auto_feed.json if changed
+        run: |
+          if git diff --quiet mastara/data/auto_feed.json; then
+            echo "No changes to mastara/data/auto_feed.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mastara/data/auto_feed.json
+          git commit -m "chore(mastara): auto-harvest radar ideas"
+          git push

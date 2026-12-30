@@ -9,8 +9,8 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="مسطرة الورشة">
-  <meta name="description" content="مسطرة الورشة v2 — غرفة عمليات محمود متولي الجيبية: تحليل المنافسين SOP، رادار الفرص والتريندات 6Ps، بريفات العملاء الكاملة، وخزنة Hoda OS">
-  <title>مسطرة الورشة — غرفة عمليات محمود متولي</title>
+  <meta name="description" content="مسطرة الورشة v6 — غرفة عمليات محمود متولي: الرادار التلقائي Auto-Radar، التصنيف الذكي حسب البراند والنيش، لوحة Bento وبنك الأفكار والريفرنس، تحليل المنافسين SOP، بريفات العملاء، وخزنة Hoda OS">
+  <title>مسطرة الورشة — بنك الأفكار وغرفة عمليات محمود متولي</title>
 
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
@@ -46,7 +46,7 @@
             </span>
             <div class="brand-copy">
               <h1 class="brand-title">مسطرة الورشة</h1>
-              <span class="brand-sub">ورشة محمود متولي · Pocket OS</span>
+              <span class="brand-sub">ورشة محمود متولي · Workshop OS v6</span>
             </div>
           </div>
 
@@ -85,9 +85,211 @@
     <!-- Main App Content -->
     <main class="app-main" id="app-main">
       <!-- ================================================================
+           VIEW 0 (HOME): Bento Executive Overview & Idea Bank (NEW v5)
+           ================================================================ -->
+      <section id="view-ideas" class="view is-active view-ideas" aria-label="نظرة عامة وبنك الأفكار والريفرنس">
+        <!-- Executive Header + KPI Strip -->
+        <div class="ideas-exec-header">
+          <div class="ideas-exec-intro">
+            <div class="ideas-exec-title-row">
+              <h2 class="view-title">نظرة عامة · بنك الأفكار والريفرنس</h2>
+              <span class="status-pill is-verified" dir="ltr">Idea Bank OS</span>
+            </div>
+            <p class="view-subtitle">احفظ الريفرنس واكتب اللي عجبك فيه وإزاي تطوّره لعميلك بدون Copy&amp;Paste وصدّر كالندر الشهر في ضغطة</p>
+          </div>
+
+          <div class="kpi-strip" role="region" aria-label="مؤشرات بنك الأفكار السريعة">
+            <div class="kpi-pill">
+              <span class="kpi-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
+              <div class="kpi-copy">
+                <span id="kpi-active-clients" class="kpi-val mono-stat">0</span>
+                <span class="kpi-label">عملاء نشطين</span>
+              </div>
+            </div>
+
+            <div class="kpi-pill">
+              <span class="kpi-icon is-accent" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                  <path d="M9 18h6"/>
+                  <path d="M10 22h4"/>
+                </svg>
+              </span>
+              <div class="kpi-copy">
+                <span id="kpi-total-ideas" class="kpi-val mono-stat">0</span>
+                <span class="kpi-label">إجمالي الأفكار</span>
+              </div>
+            </div>
+
+            <div class="kpi-pill">
+              <span class="kpi-icon is-green" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+              </span>
+              <div class="kpi-copy">
+                <span id="kpi-done-ideas" class="kpi-val mono-stat">0</span>
+                <span class="kpi-label">أفكار تمت</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Executive Quick Action Bar -->
+        <div class="ideas-actions-bar">
+          <button type="button" id="btn-open-idea-modal" class="btn btn-primary ideas-cta-main">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14"/>
+              <path d="M5 12h14"/>
+            </svg>
+            <span>فكرة / Reference جديدة</span>
+          </button>
+
+          <button type="button" id="btn-export-calendar-prompt" class="btn btn-secondary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+            </svg>
+            <span>نسخ برومبت كالندر الشهر</span>
+          </button>
+
+          <button type="button" id="btn-export-ideas-csv" class="btn btn-secondary">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="3" rx="2"/>
+              <path d="M3 9h18"/>
+              <path d="M3 15h18"/>
+              <path d="M9 3v18"/>
+            </svg>
+            <span>CSV لكالندر Notion</span>
+          </button>
+
+          <button type="button" id="btn-ideas-open-auto-radar" class="btn btn-auto-radar-jump" aria-label="فتح صندوق الأفكار التلقائي في الرادار">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="2"/>
+              <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
+              <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+              <path d="M4.93 19.07a10 10 0 0 1 0 -14.14"/>
+            </svg>
+            <span>صندوق Auto-Radar</span>
+            <span id="ideas-radar-pill-count" class="radar-jump-pill mono-stat">0 جديدة</span>
+          </button>
+        </div>
+
+        <!-- 4 Bento Visual Analytics Cards (4 cols desktop / 2 cols mobile, pure inline SVG) -->
+        <div id="ideas-bento-grid" class="ideas-bento-grid" aria-label="تحليلات بنك الأفكار">
+          <article id="chart-idea-status" class="card bento-card" aria-live="polite"></article>
+          <article id="chart-idea-growth" class="card bento-card" aria-live="polite"></article>
+          <article id="chart-idea-execution" class="card bento-card" aria-live="polite"></article>
+          <article id="chart-ideas-by-client" class="card bento-card" aria-live="polite"></article>
+        </div>
+
+        <!-- 2-Column Bottom Split: Latest Reference Ideas + Quick Clients Panel -->
+        <div id="ideas-split-grid" class="ideas-split-grid">
+          <!-- Primary Column: Idea Bank & Latest References -->
+          <section id="ideas-panel" class="card ideas-panel" aria-label="أحدث الأفكار والريفرنسات">
+            <div class="ideas-panel-head">
+              <div class="ideas-panel-title-wrap">
+                <h3 class="section-sub-heading">أحدث الأفكار والريفرنسات</h3>
+                <span id="ideas-count-badge" class="count-badge count-badge-inline" aria-live="polite">0 فكرة</span>
+              </div>
+
+              <div id="ideas-scope-group" class="scope-switch" role="group" aria-label="نطاق عرض الأفكار">
+                <button type="button" class="scope-btn is-active" data-ideas-scope="all" aria-pressed="true">كل العملاء</button>
+                <button type="button" class="scope-btn" data-ideas-scope="active" aria-pressed="false">العميل النشط فقط</button>
+              </div>
+            </div>
+
+            <!-- Idea Filters Toolbar -->
+            <div class="ideas-filters-bar">
+              <div id="ideas-status-filters" class="chips-scroll" role="group" aria-label="تصفية حسب حالة الفكرة">
+                <button type="button" class="chip is-active" data-idea-status="" aria-pressed="true">الكل</button>
+                <button type="button" class="chip" data-idea-status="bank" aria-pressed="false">في البنك</button>
+                <button type="button" class="chip" data-idea-status="in_progress" aria-pressed="false">شغال عليها</button>
+                <button type="button" class="chip" data-idea-status="done" aria-pressed="false">تمت</button>
+              </div>
+
+              <div class="ideas-search-row">
+                <div class="search-wrap ideas-search-wrap">
+                  <label for="search-ideas" class="sr-only">بحث في بنك الأفكار والريفرنسات</label>
+                  <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"/>
+                    <path d="m20 20-3.5-3.5"/>
+                  </svg>
+                  <input type="search" id="search-ideas" class="input-field search-input" placeholder="ابحث في العنوان أو الريفرنس أو التطوير..." autocomplete="off">
+                  <button type="button" id="btn-clear-ideas-search" class="icon-btn search-clear-btn" aria-label="مسح بحث الأفكار" hidden>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18"/>
+                      <path d="m6 6 12 12"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="select-wrap ideas-month-wrap">
+                  <label for="filter-idea-month" class="sr-only">تصفية حسب شهر الكالندر</label>
+                  <select id="filter-idea-month" class="select-field">
+                    <option value="">كل الشهور</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Idea Cards Feed -->
+            <div id="ideas-list" class="ideas-list" aria-live="polite"></div>
+
+            <!-- Ideas Empty State -->
+            <div id="ideas-empty-state" class="empty-state ideas-empty-box" hidden>
+              <div class="empty-icon" aria-hidden="true">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                  <path d="M9 18h6"/>
+                  <path d="M10 22h4"/>
+                </svg>
+              </div>
+              <h4 id="ideas-empty-title" class="empty-title">بنك الأفكار جاهز لأول ريفرنس</h4>
+              <p id="ideas-empty-desc" class="empty-desc">احفظ أي فكرة أو ريل أو تصميم لفت نظرك واكتب إزاي تطوّره لعميلك بدون Copy&amp;Paste</p>
+              <button type="button" id="btn-empty-idea" class="btn btn-primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14"/>
+                  <path d="M5 12h14"/>
+                </svg>
+                <span>إضافة فكرة جديدة</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Secondary Column: Quick Clients Panel -->
+          <aside id="ideas-clients-panel" class="card ideas-clients-panel" aria-label="العملاء وأفكارهم">
+            <div class="ideas-clients-head">
+              <div>
+                <h3 class="section-sub-heading">العملاء</h3>
+                <p class="muted-meta">اضغط على أي عميل لتصفية أفكاره فوراً</p>
+              </div>
+              <button type="button" id="btn-ideas-add-client" class="btn btn-secondary btn-compact">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 5v14"/>
+                  <path d="M5 12h14"/>
+                </svg>
+                <span>إضافة عميل</span>
+              </button>
+            </div>
+
+            <div id="ideas-clients-list" class="ideas-clients-list" aria-live="polite"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================================================================
            VIEW 1: Analysis Board (v1 SOP Analysis Board)
            ================================================================ -->
-      <section id="view-board" class="view is-active" aria-label="لوحة التحليل">
+      <section id="view-board" class="view" hidden aria-label="لوحة التحليل">
         <!-- SOP Coverage Card -->
         <div class="card sop-card">
           <div class="sop-card-head">
@@ -164,20 +366,110 @@
       </section>
 
       <!-- ================================================================
-           VIEW 2: Trend Radar Hub (NEW v2)
+           VIEW 2: Auto-Radar Inbox & Trend Radar Hub (UPGRADED v6)
            ================================================================ -->
-      <section id="view-radar" class="view" hidden aria-label="رادار الفرص والتريندات">
+      <section id="view-radar" class="view" hidden aria-label="الرادار التلقائي وصندوق الأفكار">
         <div class="view-head">
-          <h2 class="view-title">رادار الفرص والتريندات</h2>
-          <p class="view-subtitle">رصد صباحي سريع لقنوات السويس و RAGE والسوق المصري وتقييم 6Ps بضغطة</p>
+          <h2 class="view-title">الرادار التلقائي وصندوق الأفكار</h2>
+          <p class="view-subtitle">أفكار وتريندات حية متصنّفة تلقائياً حسب البراند والنيش — انقل أي فكرة لبنك الأفكار بضغطة</p>
         </div>
 
-        <button type="button" id="btn-open-radar-modal" class="btn btn-primary btn-block">
+        <!-- Auto-Feed Inbox Header & Live Feed Card (NEW v6) -->
+        <section id="auto-feed-card" class="card auto-feed-card" aria-label="صندوق الأفكار التلقائي Auto-Radar">
+          <div class="auto-feed-head">
+            <div class="auto-feed-title-block">
+              <div class="auto-feed-title-row">
+                <h3 class="auto-feed-title">صندوق الأفكار التلقائي — Auto-Radar</h3>
+                <span id="auto-feed-meta" class="status-pill auto-feed-meta-pill" role="status" aria-atomic="true">جاري المزامنة التلقائية...</span>
+              </div>
+              <p class="auto-feed-explainer">
+                <svg class="auto-explainer-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="2"/>
+                  <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
+                  <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
+                </svg>
+                <span>بيجيب أفكار وتريندات حية تلقائياً كل 6 ساعات عبر GitHub Actions ويصنّفها حسب البراند والنيش — اضغط زر واحد لنقل أي فكرة لبنك الأفكار</span>
+              </p>
+            </div>
+
+            <button type="button" id="btn-sync-auto-feed" class="btn btn-primary auto-sync-btn">
+              <svg class="auto-sync-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                <path d="M16 16h5v5"/>
+              </svg>
+              <span>مزامنة تلقائية الآن</span>
+            </button>
+          </div>
+
+          <!-- Dual Filter Controls: Niche Pills + Brand Select + Status Filter + Search -->
+          <div class="auto-feed-controls">
+            <div id="auto-niche-filters" class="chips-scroll" role="group" aria-label="تصفية الأفكار التلقائية حسب النيش"></div>
+
+            <div class="auto-filter-grid">
+              <div class="select-wrap">
+                <label for="auto-brand-filter" class="sr-only">تصفية حسب البراند</label>
+                <select id="auto-brand-filter" class="select-field">
+                  <option value="">كل البراندات</option>
+                </select>
+              </div>
+
+              <div class="select-wrap">
+                <label for="auto-status-filter" class="sr-only">تصفية حسب حالة الفكرة التلقائية</label>
+                <select id="auto-status-filter" class="select-field">
+                  <option value="">الكل (جديدة + محفوظة)</option>
+                  <option value="new">الجديدة فقط</option>
+                  <option value="saved">المحفوظة في البنك</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="search-wrap">
+              <label for="search-auto-inbox" class="sr-only">بحث في صندوق الأفكار التلقائي</label>
+              <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m20 20-3.5-3.5"/>
+              </svg>
+              <input type="search" id="search-auto-inbox" class="input-field search-input" placeholder="ابحث في العناوين أو المصادر أو الزوايا المقترحة..." autocomplete="off">
+              <button type="button" id="btn-clear-auto-search" class="icon-btn search-clear-btn" aria-label="مسح بحث صندوق الأفكار التلقائي" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/>
+                  <path d="m6 6 12 12"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Auto-Feed Cards Grid -->
+          <div id="auto-inbox-list" class="auto-inbox-list" aria-live="polite"></div>
+
+          <!-- Auto-Feed Empty State -->
+          <div id="auto-inbox-empty" class="empty-state auto-inbox-empty" hidden>
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="2"/>
+                <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
+                <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
+              </svg>
+            </div>
+            <h4 id="auto-inbox-empty-title" class="empty-title">لا توجد أفكار تلقائية مطابقة للفلاتر</h4>
+            <p id="auto-inbox-empty-desc" class="empty-desc">جرّب مسح الفلاتر أو اضغط «مزامنة تلقائية الآن» لجلب أحدث الأفكار المتصنّفة</p>
+            <button type="button" id="btn-reset-auto-filters" class="btn btn-secondary">إعادة ضبط الفلاتر</button>
+          </div>
+        </section>
+
+        <!-- Manual Radar 6Ps Signals & Quick Launchers Section -->
+        <div class="section-divider-head">
+          <h3 class="section-sub-heading">إشارات الرادار اليدوية وقنوات الرصد 6Ps</h3>
+        </div>
+
+        <button type="button" id="btn-open-radar-modal" class="btn btn-secondary btn-block">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 5v14"/>
             <path d="M5 12h14"/>
           </svg>
-          <span>رصد تريند أو إشارة جديدة</span>
+          <span>رصد تريند أو إشارة يدوية 6Ps</span>
         </button>
 
         <!-- Radar Channel Filter Chips -->
@@ -567,11 +859,12 @@
           <div class="card preview-card">
             <div class="preview-head">
               <h3 class="card-title">معاينة Markdown المباشرة</h3>
-              <span id="md-preview-meta" class="mono-stat muted-meta">Hoda OS</span>
+              <span id="md-preview-meta" class="muted-meta">Hoda OS</span>
             </div>
 
             <div id="export-preview-tabs" class="preview-mode-pills" role="group" aria-label="نوع معاينة التصدير">
               <button type="button" class="chip is-active" data-preview-mode="super" aria-pressed="true">سوبر برومبت Hoda</button>
+              <button type="button" class="chip" data-preview-mode="calendar" aria-pressed="false">كالندر الشهر</button>
               <button type="button" class="chip" data-preview-mode="dossier" aria-pressed="false">ملف التحليل SOP</button>
               <button type="button" class="chip" data-preview-mode="radar" aria-pressed="false">ملخص الرادار</button>
             </div>
@@ -582,10 +875,27 @@
       </section>
     </main>
 
-    <!-- Fixed Bottom Thumb-Zone Nav Bar (5 Clean Slots, all >=44px) -->
+    <!-- Floating Context-Aware Quick Action FAB (52x52px, safe above bottom dock) -->
+    <button type="button" id="btn-open-capture" class="floating-fab" aria-label="إضافة فكرة أو ريفرنس جديد">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 5v14"/>
+        <path d="M5 12h14"/>
+      </svg>
+    </button>
+
+    <!-- Fixed Bottom Nav (Mobile 5-Tab Bar -> Desktop Centered Floating Glassmorphic Pill Dock) -->
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
       <div class="bottom-nav-inner">
-        <button type="button" id="nav-board" class="nav-item is-active" data-view="board" aria-current="page">
+        <button type="button" id="nav-ideas" class="nav-item is-active" data-view="ideas" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+            <path d="M9 18h6"/>
+            <path d="M10 22h4"/>
+          </svg>
+          <span>بنك الأفكار</span>
+        </button>
+
+        <button type="button" id="nav-board" class="nav-item" data-view="board">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect width="7" height="9" x="3" y="3" rx="1"/>
             <rect width="7" height="5" x="14" y="3" rx="1"/>
@@ -595,7 +905,7 @@
           <span>التحليل</span>
         </button>
 
-        <button type="button" id="nav-radar" class="nav-item" data-view="radar">
+        <button type="button" id="nav-radar" class="nav-item nav-item-radar" data-view="radar">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="2"/>
             <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
@@ -604,16 +914,8 @@
             <path d="M4.93 19.07a10 10 0 0 1 0 -14.14"/>
           </svg>
           <span>الرادار</span>
+          <span id="radar-badge-count" class="nav-badge-count mono-stat" hidden aria-label="أفكار جديدة في الرادار التلقائي">0</span>
         </button>
-
-        <div class="nav-fab-slot">
-          <button type="button" id="btn-open-capture" class="nav-fab" aria-label="إضافة ملاحظة تحليل جديدة">
-            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 5v14"/>
-              <path d="M5 12h14"/>
-            </svg>
-          </button>
-        </div>
 
         <button type="button" id="nav-competitors" class="nav-item" data-view="competitors">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -622,7 +924,7 @@
             <line x1="8" y1="13" x2="16" y2="13"/>
             <line x1="8" y1="17" x2="13" y2="17"/>
           </svg>
-          <span>البريف والمنافسين</span>
+          <span>البريف</span>
         </button>
 
         <button type="button" id="nav-brain" class="nav-item" data-view="brain">
@@ -660,6 +962,25 @@
         <input type="hidden" id="entry-id" name="id" value="">
 
         <div class="sheet-body">
+          <!-- 1-Tap Quick Mode Switcher -->
+          <div class="modal-mode-switch" role="group" aria-label="التبديل بين حفظ فكرة أو رصد منافس">
+            <button type="button" id="btn-switch-to-idea" class="mode-switch-btn">حفظ فكرة في البنك</button>
+            <button type="button" class="mode-switch-btn is-active" aria-pressed="true">رصد منافس SOP</button>
+          </div>
+
+          <!-- Smart Live Auto-Classifier Banner (NEW v6) -->
+          <div id="capture-auto-classify-bar" class="auto-classify-bar" role="status" aria-live="polite" hidden>
+            <div class="auto-classify-info">
+              <span class="auto-classify-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+                </svg>
+              </span>
+              <span id="capture-auto-classify-text" class="auto-classify-text"></span>
+            </div>
+            <button type="button" id="btn-apply-capture-classify" class="btn btn-primary btn-compact auto-classify-apply">تطبيق التصنيف</button>
+          </div>
+
           <!-- Competitor + Platform -->
           <div class="form-row-2">
             <div class="field-group">
@@ -954,6 +1275,152 @@
           <button type="submit" id="btn-add-client" class="btn btn-primary btn-block">إنشاء مساحة العميل</button>
         </form>
       </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 0: Quick Idea & Reference Capture Bottom Sheet (NEW v5)
+       ================================================================ -->
+  <div id="modal-idea" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="idea-modal-title" hidden>
+    <div class="modal-dialog sheet-dialog">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-header">
+        <div>
+          <h2 id="idea-modal-title" class="modal-title">فكرة / Reference جديدة</h2>
+          <p class="modal-subtitle">سجّل اللي لفت عينك وإزاي تطوّره للعميل ده من غير Copy&amp;Paste</p>
+        </div>
+        <button type="button" id="btn-close-idea-x" class="icon-btn" aria-label="إغلاق نافذة إضافة الفكرة">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-idea" class="capture-form" novalidate>
+        <input type="hidden" id="idea-id" name="id" value="">
+
+        <div class="sheet-body">
+          <!-- 1-Tap Quick Mode Switcher -->
+          <div class="modal-mode-switch" role="group" aria-label="التبديل بين حفظ فكرة أو رصد منافس">
+            <button type="button" class="mode-switch-btn is-active" aria-pressed="true">حفظ فكرة في البنك</button>
+            <button type="button" id="btn-switch-to-capture" class="mode-switch-btn">رصد منافس SOP</button>
+          </div>
+
+          <!-- Smart Live Auto-Classifier Banner (NEW v6) -->
+          <div id="idea-auto-classify-bar" class="auto-classify-bar" role="status" aria-live="polite" hidden>
+            <div class="auto-classify-info">
+              <span class="auto-classify-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+                </svg>
+              </span>
+              <span id="idea-auto-classify-text" class="auto-classify-text"></span>
+            </div>
+            <button type="button" id="btn-apply-idea-classify" class="btn btn-primary btn-compact auto-classify-apply">تطبيق التصنيف</button>
+          </div>
+
+          <!-- Idea Title -->
+          <div class="field-group">
+            <label for="idea-title" class="field-label">عنوان الفكرة أو الإعلان <span class="req" aria-hidden="true">*</span></label>
+            <input type="text" id="idea-title" name="title" class="input-field" placeholder="مثال: ريلز كواليس تصنيع البرجر الفريش من جوه المطبخ" required autocomplete="off">
+          </div>
+
+          <!-- Client + Status -->
+          <div class="form-row-2">
+            <div class="field-group">
+              <label for="idea-client" class="field-label">العميل</label>
+              <select id="idea-client" name="clientId" class="select-field"></select>
+            </div>
+
+            <div class="field-group">
+              <label for="idea-status" class="field-label">الحالة</label>
+              <select id="idea-status" name="status" class="select-field"></select>
+            </div>
+          </div>
+
+          <!-- Calendar Month + Platform -->
+          <div class="form-row-2">
+            <div class="field-group">
+              <label for="idea-month" class="field-label">شهر الكالندر</label>
+              <input type="month" id="idea-month" name="monthKey" class="input-field" dir="ltr" placeholder="YYYY-MM">
+            </div>
+
+            <div class="field-group">
+              <label for="idea-platform" class="field-label">المنصة</label>
+              <select id="idea-platform" name="platform" class="select-field"></select>
+            </div>
+          </div>
+
+          <!-- Format + Pillar/Series -->
+          <div class="form-row-2">
+            <div class="field-group">
+              <label for="idea-format" class="field-label">الفورمات</label>
+              <select id="idea-format" name="format" class="select-field"></select>
+            </div>
+
+            <div class="field-group">
+              <label for="idea-pillar" class="field-label">المحور أو السلسلة</label>
+              <input type="text" id="idea-pillar" name="pillarOrSeries" list="datalist-radar-series" class="input-field" placeholder="مثال: #كواليس_الورشة أو عرض بيع" autocomplete="off">
+            </div>
+          </div>
+
+          <!-- Reference URL + Paste -->
+          <div class="field-group">
+            <label for="idea-url" class="field-label">رابط الريفرنس (Reference URL)</label>
+            <div class="input-with-action">
+              <input type="url" id="idea-url" name="referenceUrl" class="input-field" dir="ltr" placeholder="https://..." inputmode="url" autocomplete="off">
+              <button type="button" id="btn-paste-idea-url" class="btn btn-secondary btn-compact" aria-label="لصق رابط الريفرنس من الحافظة">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+                </svg>
+                <span>لصق</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- What I Liked in this Reference -->
+          <div class="field-group">
+            <label for="idea-what-liked" class="field-label">إيه اللي عجبني في الريفرنس ده؟</label>
+            <textarea id="idea-what-liked" name="whatILiked" class="textarea-field textarea-compact" rows="2" placeholder="إيه آلية الجذب أو الإيقاع أو الهوك البصري اللي وقّفني في أول ثانيتين؟"></textarea>
+          </div>
+
+          <!-- How to Adapt without Copy&Paste -->
+          <div class="field-group">
+            <label for="idea-how-adapt" class="field-label">إزاي هطوّره للعميل ده من غير Copy&amp;Paste؟</label>
+            <textarea id="idea-how-adapt" name="howToAdapt" class="textarea-field textarea-compact" rows="2" placeholder="إزاي نعيد تفصيل الفكرة دي على صوت وعرض وجمهور العميل بأسلوب أصلي؟"></textarea>
+          </div>
+
+          <!-- Core Insight / Hook -->
+          <div class="field-group">
+            <label for="idea-insight" class="field-label">جوهر الفكرة أو الهوك (Insight / Hook)</label>
+            <textarea id="idea-insight" name="insight" class="textarea-field textarea-compact" rows="2" placeholder="الدافع النفسي أو جملة البداية اللي هنفتح بيها البوست أو الريل..."></textarea>
+          </div>
+
+          <!-- Reference Screenshot Upload -->
+          <div class="field-group">
+            <span class="field-label">لقطة شاشة مرجعية (Reference Screenshot)</span>
+            <label for="idea-screenshot-input" class="upload-dropzone" tabindex="0">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                <circle cx="9" cy="9" r="2"/>
+                <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
+              </svg>
+              <span class="upload-dropzone-text">اضغط لإرفاق سكرين شوت الريفرنس أو الصقها من الحافظة</span>
+              <span class="upload-dropzone-hint">تُضغط تلقائياً وتتحفظ Offline على جهازك</span>
+            </label>
+            <input type="file" id="idea-screenshot-input" accept="image/*" class="sr-only">
+            <div id="idea-screenshot-preview" class="idea-shot-preview" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="sheet-footer">
+          <button type="submit" id="btn-save-idea" class="btn btn-primary btn-grow">حفظ في بنك الأفكار</button>
+          <button type="button" id="btn-close-idea" class="btn btn-ghost">إلغاء</button>
+        </div>
+      </form>
     </div>
   </div>
 
