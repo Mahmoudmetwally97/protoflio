@@ -635,7 +635,7 @@ export const COPY_DNA_CHECKLIST = [
     category: 'copy_dna',
     labelAr: 'صفر «الـ» قبل أي كلمة إنجليزية',
     detailAr:
-      'اكتب Hook و Copy و Offer و Brief نضيفة بالإنجليزي أو استخدم الكلمة العربية الطبيعية — ممنوع «الـ Hook» أو «الـ Copy»',
+      'اكتب Hook و Copy و Offer و Brief نضيفة بالإنجليزي أو استخدم الكلمة العربية الطبيعية — ممنوع ربط أداة التعريف قبل أي مصطلح إنجليزي',
   },
   {
     id: 'dna-pure-egyptian',
@@ -1217,7 +1217,7 @@ export const MY_FOLLOWING_AND_INTERESTS = {
       nameAr: 'تقاطع الذكاء الاصطناعي والتسويق (AI × Marketing)',
       platform: 'LinkedIn / X',
       url: 'https://www.google.com/search?q=AI+marketing+agents+copywriting+2026&tbm=nws',
-      whyFollowAr: 'متابعة أدوات الوكلاء والـ Vibe Coding لبناء أنظمة شغل حقيقية وتفكيك خرافات AI',
+      whyFollowAr: 'متابعة أدوات الوكلاء و Vibe Coding لبناء أنظمة شغل حقيقية وتفكيك خرافات AI',
       category: 'AI وأتمتة',
     },
     {
@@ -1241,7 +1241,343 @@ export const MY_FOLLOWING_AND_INTERESTS = {
 };
 
 /* ==========================================================================
-   9. LIGHTWEIGHT LOOKUP HELPERS (CONVENIENCE FOR db.js / export.js / app.js)
+   9. VERIFIED COURSES, CORE FRAMEWORKS & DAILY WORK TOOLKIT (v7)
+   ========================================================================== */
+
+export const MAHMOUD_COURSES_AND_TOOLKIT = {
+  courses: [
+    {
+      id: 'course-ontrack-cw',
+      titleAr: 'شهادة Creative Writer R-34 — أون تراك',
+      provider: 'OnTrack Academy — Marwa Nasr',
+      hoursOrScore: '18 ساعة تدريبية موثّقة',
+      keyTakeawaysAr: [
+        'تطبيق مبادئ Copywriting وبناء الزاوية البيعية قبل كتابة أول سطر في الإعلان',
+        'تخطيط استراتيجية المحتوى وأنواع الحملات وربط كل مرحلة بمؤشرات KPIs واضحة',
+        'بناء Content Calendar عملي وتصميم القيمة بـ 6Ps Value Design بدل النشر العشوائي',
+      ],
+      boundaryAr:
+        'شهادة تدريبية موثّقة لمدة 18 ساعة وتقييمات مهام تدريبية من مروة نصر — ليست رقم مبيعات تجاري مستقل',
+    },
+    {
+      id: 'course-ontrack-winner',
+      titleAr: 'المركز الأول في مسابقة OnTrack Round 1',
+      provider: 'OnTrack Academy — إعلان فوز رسمي',
+      hoursOrScore: 'المركز الأول · Round 1',
+      keyTakeawaysAr: [
+        'تطبيق زاوية «علمي بالبلدي» لكسر حرج سؤال الجمهور عن مزيلات العرق في مشروع «مُكرمة»',
+        'بناء 5 Carousels و 5 Stories مترابطة بخيط نفسي وبيعي واحد بدون كليشيهات',
+        'تحويل منتج حساس لمحتوى طبيعي قريب من الشارع المصري ومقنع للقارئ',
+      ],
+      boundaryAr:
+        'مشروع «مُكرمة» مشروع مسابقة وتدريب موثّق بإعلان الفوز الرسمي — ليس حملة تجارية منشورة لعميل حي',
+    },
+    {
+      id: 'course-ontrack-content101',
+      titleAr: 'شهادة Content 101 — أون تراك',
+      provider: 'OnTrack Academy — Marwa Nasr',
+      hoursOrScore: '18 ساعة تدريبية موثّقة',
+      keyTakeawaysAr: [
+        'تأسيس قواعد كتابة المحتوى التسويقي والبحث في الجمهور والمنافسين قبل النشر',
+        'اختيار النبرة والهيكل المناسب لكل جمهور وربط كل بوست بهدف تجاري واضح',
+        'تحسين قابلية القراءة وبناء علاقة ثقة مستمرة مع القارئ قبل طلب الشراء',
+      ],
+      boundaryAr:
+        'شهادة تدريبية تأسيسية موثّقة لمدة 18 ساعة في أساسيات كتابة المحتوى مع تقييمات مهام تدريبية',
+    },
+    {
+      id: 'course-hozaifa-assessment',
+      titleAr: 'تقييم مستوى أكاديمية حذيفة الخولي',
+      provider: 'Hozaifa Elkholy Academy',
+      hoursOrScore: '93 / 105 · تصنيف Senior في اختبار التقييم',
+      keyTakeawaysAr: [
+        'اختبار عملي رسمي لمستوى الكتابة الإقناعية ومهارات Direct Response وصياغة العرض',
+        'قياس حدة الرسالة البيعية والوضوح المباشر بدون حشو إنشائي أو تطويل فارغ',
+        'معايرة جودة الكوبي وفق متطلبات السوق المصري والعربي الفعلية',
+      ],
+      boundaryAr:
+        'درجة اختبار تقييم مستوى رسمية (Assessment Score: 93/105 بتصنيف Senior داخل الاختبار) — وليست مسمى وظيفياً رسمياً',
+    },
+    {
+      id: 'course-yalla-start',
+      titleAr: 'ورشة Yalla Marketing — يلا ستارت',
+      provider: 'Yalla Start Academy',
+      hoursOrScore: 'ورشة عملية · 5 أيام (سبتمبر 2026)',
+      keyTakeawaysAr: [
+        'فهم الصورة المتكاملة لقنوات التسويق الرقمي ومسار رحلة العميل من الوعي للتحويل',
+        'ربط أهداف البيزنس الصغير بالمحتوى والإعلان بدل العمل في جزر معزولة',
+        'التدريب السريع على تطبيقات تسويقية واقعية من السوق المصري',
+      ],
+      boundaryAr:
+        'ورشة تمهيدية مكثفة لمدة 5 أيام (سبتمبر 2026) — تُعرض كجزء من مسار التأسيس والتعلم المستمر',
+    },
+    {
+      id: 'course-yanfaa-copy',
+      titleAr: 'محاضرة Social Media Copywriting — ينفع',
+      provider: 'Yanfaa Platform (منصة ينفع)',
+      hoursOrScore: 'شهادة حضور موثّقة',
+      keyTakeawaysAr: [
+        'أساسيات كتابة كوبي السوشيال ميديا وتكثيف الفكرة في سطور سريعة الالتقاط',
+        'تحويل ميزة المنتج لفائدة ملموسة تلمس يوم المشتري الحقيقي',
+        'ضبط إيقاع السطور بما يناسب سرعة السكرول على منصات التواصل',
+      ],
+      boundaryAr:
+        'شهادة حضور محاضرة متخصصة في كتابة كوبي السوشيال ميديا عبر منصة ينفع',
+    },
+  ],
+  frameworks: [
+    {
+      id: 'fw-6ps',
+      nameAr: 'تصميم القيمة 6Ps Value Design',
+      nameEn: '6Ps Value Design',
+      whenToUseAr:
+        'قبل كتابة أي بوست أو إعلان أو استغلال تريند عشان تتفادى البوستات الميكانيكية الفاضية',
+      oneLineFormulaAr:
+        'الهدف Purpose ← الشخص Person ← الزاوية Point ← عمق القيمة Value Design ← التقديم Presentation ← الخطوة Push',
+    },
+    {
+      id: 'fw-slippery-slide',
+      nameAr: 'الزحليقة السلسة Slippery Slide',
+      nameEn: 'Slippery Slide',
+      whenToUseAr:
+        'عند كتابة بوست طويل أو حكاية سوق أو سكريبت Reel محتاج يسحب القارئ من أول سطر لآخر كلمة',
+      oneLineFormulaAr:
+        'وظيفة السطر الأول تخليك تقرأ التاني ← وكل سطر يفتح شهيتك للي بعده بإيقاع متغير بلا مطّ',
+    },
+    {
+      id: 'fw-curiosity-gap',
+      nameAr: 'فجوة الفضول Curiosity Gap',
+      nameEn: 'Curiosity Gap (KNOW-0106)',
+      whenToUseAr:
+        'في أول سطرين قبل زر See more على فيسبوك ولينكدإن وفي هوك أول 3 ثوانٍ بالريلز',
+      oneLineFormulaAr:
+        'اكشف نتيجة لافتة أو ملاحظة عكس المتوقع واحجز السبب للحظة ← فالمخ يكمل القراءة عشان يقفل الدائرة',
+    },
+    {
+      id: 'fw-egyptian-voice',
+      nameAr: 'ذكاء الكوبي المصري الإنساني',
+      nameEn: 'Egyptian Human Copy Intelligence (KNOW-0107)',
+      whenToUseAr:
+        'في كل نص عربي مصري للبراند الشخصي أو عملاء مصر عشان القارئ ينسى إنه بيقرأ Copy أصلاً',
+      oneLineFormulaAr:
+        'اختار الطبقة الصوتية الصح ← نظّف الكلام من بصمة AI ← مرّره على 7 أسئلة محاكاة القارئ',
+    },
+    {
+      id: 'fw-buyer-shoes',
+      nameAr: 'تدقيق جزمة المشتري (5 بوابات)',
+      nameEn: 'Buyer-Shoes 5-Gate Audit',
+      whenToUseAr:
+        'إلزامي قبل تسليم أي إعلان أو بوست بيع أو سكريبت عشان تصيد الجمل اللي بتقلب ضدك',
+      oneLineFormulaAr:
+        'امنع الجمل العكسية ← ابدأ بوجع الزبون ← اقفل الاعتراض ← اقفل أي شكوى مفتوحة ← اديله سبب يتحرك النهارده',
+    },
+    {
+      id: 'fw-value-equation',
+      nameAr: 'معادلة القيمة Value Equation',
+      nameEn: 'Value Equation ($100M Offers)',
+      whenToUseAr:
+        'عند تشخيص Offer فاكّ أو إعادة هيكلة عرض عميل بدل حرق الأسعار بالخصومات العشوائية',
+      oneLineFormulaAr:
+        'ارفع النتيجة المرغوبة واحتمالية الوصول ← وقلّل وقت الانتظار والجهد والمخاطرة على المشتري',
+    },
+    {
+      id: 'fw-storybrand',
+      nameAr: 'العميل هو البطل StoryBrand',
+      nameEn: 'StoryBrand Framework',
+      whenToUseAr:
+        'في بوستات التموضع وصفحات الهبوط ورسائل الإغلاق عشان البراند ميتكلمش عن نفسه وبس',
+      oneLineFormulaAr:
+        'العميل البطل يواجه مشكلة ← البراند المرشد يقدّم خطة واضحة من 3 خطوات ← ينجح ويتفادى الخسارة',
+    },
+    {
+      id: 'fw-diy-proof',
+      nameAr: 'إثبات التجربة وعكس المخاطرة',
+      nameEn: 'DIY Proof & Risk Reversal',
+      whenToUseAr:
+        'في بوستات #ورشة_اللحام وإعلانات الإيكومرس والأكاديميات لكسر تردد أول تجربة عند المشتري',
+      oneLineFormulaAr:
+        'ورّي المشتري الخطوات والاحتكاك الحقيقي بالأدلة وشيل عنه مخاطرة الفلوس ← يختارك باقتناع تام',
+    },
+  ],
+  dailyTools: [
+    {
+      id: 'tool-hoda-gemini',
+      nameAr: 'Hoda OS / Gemini Gem',
+      roleAr: 'مساحة الكتابة والتنقيح بصوت محمود وقواعد Copy DNA',
+      url: 'https://gemini.google.com/',
+    },
+    {
+      id: 'tool-meta-ad-library',
+      nameAr: 'Meta Ad Library EG',
+      roleAr: 'رصد إعلانات المنافسين النشطة في مصر لتشريح #ورشة_اللحام',
+      url: 'https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=EG&media_type=all',
+    },
+    {
+      id: 'tool-meta-suite',
+      nameAr: 'Meta Business Suite',
+      roleAr: 'متابعة أرقام RAGE والعملاء والرسائل المباشرة والجدولة',
+      url: 'https://business.facebook.com/',
+    },
+    {
+      id: 'tool-google-trends',
+      nameAr: 'Google Trends EG',
+      roleAr: 'اصطياد موجات البحث اليومية في مصر قبل ما تهدى',
+      url: 'https://trends.google.com/trending?geo=EG',
+    },
+    {
+      id: 'tool-gsc',
+      nameAr: 'Google Search Console',
+      roleAr: 'متابعة فهرسة وظهور البورتفوليو وروابط الأعمال في بحث جوجل',
+      url: 'https://search.google.com/search-console',
+    },
+    {
+      id: 'tool-portfolio',
+      nameAr: 'Portfolio Live',
+      roleAr: 'البورتفوليو الرسمي الموثّق لإرساله للعملاء الدافئين بضغطة واحدة',
+      url: 'https://mahmoudmetwally97.github.io/protoflio/',
+    },
+    {
+      id: 'tool-linktree-wa',
+      nameAr: 'Linktree & WhatsApp Desk',
+      roleAr: 'مكتب الإغلاق وجميع روابط محمود والواتساب في مكان واحد',
+      url: 'https://linktr.ee/mahmoudmetwall',
+    },
+  ],
+};
+
+/* ==========================================================================
+   10. MAHMOUD DUAL PERSONA (PROFESSIONAL STRATEGIST vs HUMAN BUILDER)
+   ========================================================================== */
+
+export const MAHMOUD_DUAL_PERSONA = {
+  professional: {
+    id: 'mahmoud_pro',
+    labelAr: 'محمود المهني',
+    roleTitleAr: 'صاحب الورشة والاستراتيجي',
+    taglineAr: 'الشياكة تلفت عينك بس الدماغ تفتح محفظة زبونك',
+    voiceTierAr:
+      'صاحب ورشة حاد وواضح — Avatar as Me مشاكس بحب على فيسبوك ← Avatar as Object تنفيذي بلغة Margin/CAC/Risk على لينكدإن',
+    targetAudienceAr:
+      'أصحاب البراندات والمشاريع في مصر والسعودية والإمارات (Founders / CMOs / E-commerce Owners) + صناع القرار في الوكالات الإبداعية',
+    seriesTags: ['#ورشة_اللحام', '#تحت_البرواز'],
+    contentAnglesAr: [
+      'تشريح إعلانات وبوستات حقيقية من السوق بعين المشتري الشكاك (قبل ← عطل ← بعد)',
+      'كشف أعطال التموضع والعروض الفاكّة تحت البرواز بدل التجميل السطحي',
+      'تفكيك ليه الخصم مش بيصلّح Offer ضعيف وإزاي تبيع بالسعر الكامل بقيمة واضحة',
+      'تحليل تحديثات Meta و AI وتأثيرها العملي على تكلفة المحادثة والتحويل',
+      'إثبات الصنعة بـ DIY Proof وخطوات تشخيص حقيقية تجيب رسائل B2B مؤهلة',
+    ],
+    avoidAr: [
+      'التنظير الأكاديمي وكليشيهات الكتب المحفوظة أو عبارات يسعدنا ويشرفنا',
+      'خلط أرقام Organic مع Boosted أو اختراع أرقام مبيعات غير موثّقة',
+      'التشهير بالبراندات وقت التشريح — بنصلّح العطل مش بنفضح صاحب المشروع',
+      'حشو الإيموجيز أو قوالب AI Slop المكررة أو نسخ نفس النص بين المنصات',
+    ],
+  },
+  human: {
+    id: 'mahmoud_human',
+    labelAr: 'محمود الإنسان',
+    roleTitleAr: 'الشاب العملي وراء الشاشة',
+    taglineAr: 'صنايعي كوبي شغّال من السويس والقاهرة بعقلية عملية وصدق من غير تمثيل',
+    voiceTierAr:
+      'عامية مصرية دافئة وقريبة — حكاية حقيقية بعفوية و Pratfall Effect على فيسبوك و IG Stories بدون ادعاء مثالية',
+    targetAudienceAr:
+      'متابعي فيسبوك وإنستجرام وأصحاب المشاريع اللي بيثقوا في إنسان حقيقي وراء الشغل + كتّاب المحتوى وصنّاع الأفكار الشباب',
+    seriesTags: ['#كواليس_الورشة'],
+    contentAnglesAr: [
+      'كواليس الشغل عن بُعد من الموبايل بين السويس والقاهرة وبناء أنظمة شغل حقيقية',
+      'الانتقال الحقيقي من تشكيل ولحام المعادن لعالم Copywriting والتفكير الهيكلي',
+      'مواقف التعلم والغلطات الصادقة في الشغل (Pratfall Effect) والدروس العملية منها',
+      'لحظات السهر ومراجعة مسودات العملاء الحقيقية قبل التسليم بصورة موبايل Candid',
+      'ربط موقف يومي حقيقي أو تريند من الشارع المصري بإدراك إنساني ومهني بسيط',
+    ],
+    avoidAr: [
+      'اختراع أي قصة أو موقف لم يحدث فعلاً — Fact-To-Copy Firewall خط أحمر حتى في الحكايات الشخصية',
+      'استخدام صور AI المصطنعة في بوستات الكواليس — صور موبايل حقيقية Candid فقط',
+      'نبرة الشكوى والضحية أو التفاخر الفارغ أو المواعظ المستهلكة',
+      'حشر بيع فج ومباشر في آخر حكاية إنسانية فيكسر صدقها وتأثيرها',
+    ],
+  },
+};
+
+/* ==========================================================================
+   11. FOLLOWED VOICE STYLES («اسرق الميكانيزم مش الشكل» — v7)
+   ========================================================================== */
+
+export const FOLLOWED_VOICE_STYLES = [
+  {
+    id: 'style-ontrack-marwa',
+    sourceNameAr: 'مروة نصر · OnTrack',
+    mechanismNameEn: '6Ps Value Design & Structured Diagnosis',
+    stealThisAr: [
+      'تصميم القيمة عبر 6Ps قبل كتابة أول سطر بدل الاعتماد على Hook سطحي',
+      'تشخيص سبب ضعف المحتوى بهيكل مرتب يوضح العطل والحل خطوة بخطوة',
+      'عمق تحليلي يرفع نسبة الحفظ Saves ويثبت مرجعية استراتيجية حقيقية',
+    ],
+    avoidThisAr: [
+      'النبرة الأكاديمية الطويلة لو البوست موجه لصاحب بيزنس مستعجل على فيسبوك أو إكس',
+      'المقدمات التعليمية البطيئة قبل كشف الزاوية الحادة في أول سطرين',
+    ],
+    mahmoudTwistAr:
+      'خذ انضباط 6Ps وتشخيص السبب الجذري ولحّمه بلسان صاحب الورشة الحاد وأمثلة السوق المصري الجريئة في #تحت_البرواز',
+    bestPersona: 'mahmoud_pro',
+  },
+  {
+    id: 'style-kareem-builder',
+    sourceNameAr: 'كريم النمكي · Kareem Junior',
+    mechanismNameEn: 'Build-in-Public, Concept Reveal & Micro-Commitment',
+    stealThisAr: [
+      'طاقة البناء أمام الجمهور Build-in-Public ومشاركة النظام أو الفكرة وهي بتتعمل لايف',
+      'ميكانيزم Concept Reveal اللي يخلق فضول وترقب لحد ما النتيجة تبان',
+      'التفكير بعقلية Earned Media وخطوات Micro-Commitment تحرك التفاعل بسهولة',
+    ],
+    avoidThisAr: [
+      'نسخ لازمة «حريفة» أو أي مفردات شخصية مرتبطة بصانع محتوى تاني',
+      'إيموجيز مترصصة في كل سطر أو ربط أداة التعريف قبل الكلمات الإنجليزية',
+      'استعراض السرعة على حساب الدقة وحدود الإثبات الموثّق',
+    ],
+    mahmoudTwistAr:
+      'وظّف طاقة Build-in-Public في #كواليس_الورشة وأنت بتبني مسطرة الورشة أو بتشخّص مشروع حي بصوتك الهادي الحقيقي وبصفر إيموجيز مصطنعة',
+    bestPersona: 'mahmoud_human',
+  },
+  {
+    id: 'style-hozaifa-dr',
+    sourceNameAr: 'حذيفة الخولي · Direct Response',
+    mechanismNameEn: 'Direct-Response Sharpness & Market Proof',
+    stealThisAr: [
+      'الوضوح الجراحي في صياغة العرض Offer وإظهار العائد ROI بلغة الأرقام والنتائج',
+      'ربط كل سطر في الإعلان باعتراض بيعي حقيقي وإثبات سوق ملموس',
+      'الابتعاد عن اللف والدوران والدخول مباشرة على اللي يفتح محفظة المشتري',
+    ],
+    avoidThisAr: [
+      'نبرة البيع الضاغط المستعجل اللي تحسّس القارئ إنه جوه إعلان محفوظ طول الوقت',
+      'إطلاق وعود مطلقة بدون احترام حدود الإثبات وجدار الحقائق',
+    ],
+    mahmoudTwistAr:
+      'ادمج حدة Direct Response مع ذكاء اللهجة المصرية KNOW-0107 واختبار جزمة المشتري عشان القارئ يقتنع ويشتري من غير ما يحس بضغط',
+    bestPersona: 'mahmoud_pro',
+  },
+  {
+    id: 'style-egypt-street',
+    sourceNameAr: 'نبض الشارع والتريند المصري',
+    mechanismNameEn: 'Relatability, Double Meaning & Talk Triggers',
+    stealThisAr: [
+      'التقاط الموقف اليومي اللي كل مصري عايشه النهارده ولسه محدش صاغه بزاوية ذكية',
+      'استخدام Double Meaning نظيف يخلي القارئ يبتسم ويبعت البوست لصاحبه',
+      'هندسة Talk Triggers تفتح الكومنتات بطبيعتها من غير سؤال تفاعلي مصطنع في الآخر',
+    ],
+    avoidThisAr: [
+      'ركوب تريندات الحوادث أو المآسي أو السياسة أو أي خبر بدون مصدر وتاريخ',
+      'الهزار المفتعل اللي يقطع صلة البوست بهوية الورشة أو هدف العميل',
+    ],
+    mahmoudTwistAr:
+      'اسحب تريند اليوم في مصر لملعبك: حوّله لتحليل سيكولوجية مشتري في #تحت_البرواز أو ملاحظة إنسانية ذكية في #كواليس_الورشة',
+    bestPersona: 'mahmoud_human',
+  },
+];
+
+/* ==========================================================================
+   12. LIGHTWEIGHT LOOKUP HELPERS (CONVENIENCE FOR db.js / export.js / app.js)
    ========================================================================== */
 
 export const RADAR_CHANNEL_MAP = Object.fromEntries(
@@ -1256,6 +1592,14 @@ export const PRELOADED_CLIENT_MAP = Object.fromEntries(
   PRELOADED_CLIENTS.map((c) => [c.id, c])
 );
 
+export const FOLLOWED_VOICE_STYLE_MAP = Object.fromEntries(
+  FOLLOWED_VOICE_STYLES.map((s) => [s.id, s])
+);
+
+export const MAHMOUD_FRAMEWORK_MAP = Object.fromEntries(
+  MAHMOUD_COURSES_AND_TOOLKIT.frameworks.map((fw) => [fw.id, fw])
+);
+
 export function getRadarChannelById(id) {
   return RADAR_CHANNEL_MAP[id] || null;
 }
@@ -1266,4 +1610,22 @@ export function getRadarUrgencyById(id) {
 
 export function getPreloadedClientById(id) {
   return PRELOADED_CLIENT_MAP[id] || null;
+}
+
+export function getFollowedVoiceStyleById(id) {
+  return FOLLOWED_VOICE_STYLE_MAP[id] || null;
+}
+
+export function getFrameworkById(id) {
+  return MAHMOUD_FRAMEWORK_MAP[id] || null;
+}
+
+export function getMahmoudPersonaById(id) {
+  if (id === 'mahmoud_pro' || id === 'professional') {
+    return MAHMOUD_DUAL_PERSONA.professional;
+  }
+  if (id === 'mahmoud_human' || id === 'human') {
+    return MAHMOUD_DUAL_PERSONA.human;
+  }
+  return null;
 }

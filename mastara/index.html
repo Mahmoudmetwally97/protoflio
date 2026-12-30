@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0A0A0A">
+  <meta name="theme-color" content="#08090C">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="مسطرة الورشة">
-  <meta name="description" content="مسطرة الورشة v6 — غرفة عمليات محمود متولي: الرادار التلقائي Auto-Radar، التصنيف الذكي حسب البراند والنيش، لوحة Bento وبنك الأفكار والريفرنس، تحليل المنافسين SOP، بريفات العملاء، وخزنة Hoda OS">
-  <title>مسطرة الورشة — بنك الأفكار وغرفة عمليات محمود متولي</title>
+  <meta name="description" content="مسطرة الورشة v7 — غرفة عمليات محمود متولي: واجهة اليوم الموجهة، معالج كتابة البوست في 3 خطوات، السحب الحي لتريندات مصر والعملاء، كورساتي وأدواتي، محمود المهني والإنسان، وبنك الأفكار">
+  <title>مسطرة الورشة — غرفة عمليات محمود متولي v7</title>
 
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
@@ -19,34 +19,34 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=Cairo:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Sticky Header -->
+    <!-- Top Sticky Glassmorphic Header -->
     <header class="app-header">
       <div class="header-inner">
         <div class="header-top-row">
           <div class="brand-lockup">
             <span class="brand-mark" aria-hidden="true">
-              <svg width="26" height="26" viewBox="0 0 32 32" fill="none">
-                <rect width="32" height="32" rx="8" fill="#111317" stroke="#262A34" stroke-width="1.5"/>
+              <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+                <rect width="32" height="32" rx="9" fill="#111319" stroke="rgba(255,255,255,0.12)" stroke-width="1.2"/>
                 <g transform="translate(16 16) rotate(-38) translate(-16 -16)">
                   <rect x="6" y="12" width="20" height="8" rx="2" fill="#FF6A00"/>
-                  <rect x="9.5" y="12" width="1.4" height="3.2" rx="0.5" fill="#0A0A0A"/>
-                  <rect x="13" y="12" width="1.2" height="2.2" rx="0.5" fill="#0A0A0A"/>
-                  <rect x="16" y="12" width="1.4" height="3.8" rx="0.5" fill="#0A0A0A"/>
-                  <rect x="19.5" y="12" width="1.2" height="2.2" rx="0.5" fill="#0A0A0A"/>
-                  <rect x="22.5" y="12" width="1.4" height="3.2" rx="0.5" fill="#0A0A0A"/>
+                  <rect x="9.5" y="12" width="1.4" height="3.2" rx="0.5" fill="#08090C"/>
+                  <rect x="13" y="12" width="1.2" height="2.2" rx="0.5" fill="#08090C"/>
+                  <rect x="16" y="12" width="1.4" height="3.8" rx="0.5" fill="#08090C"/>
+                  <rect x="19.5" y="12" width="1.2" height="2.2" rx="0.5" fill="#08090C"/>
+                  <rect x="22.5" y="12" width="1.4" height="3.2" rx="0.5" fill="#08090C"/>
                 </g>
                 <path d="M23.5 5.5L24.3 8L26.8 8.8L24.3 9.6L23.5 12.1L22.7 9.6L20.2 8.8L22.7 8Z" fill="#F7F8F8"/>
               </svg>
             </span>
             <div class="brand-copy">
               <h1 class="brand-title">مسطرة الورشة</h1>
-              <span class="brand-sub">ورشة محمود متولي · Workshop OS v6</span>
+              <span class="brand-sub">ورشة محمود متولي · Workshop OS v7</span>
             </div>
           </div>
 
@@ -60,8 +60,8 @@
               <span>تثبيت</span>
             </button>
 
-            <button type="button" id="btn-toggle-search" class="icon-btn" aria-label="بحث سريع في الملاحظات" aria-expanded="false" aria-controls="board-search-wrap">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button type="button" id="btn-toggle-search" class="icon-btn" aria-label="بحث سريع في مسطرة الورشة" aria-expanded="false">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7"/>
                 <path d="m20 20-3.5-3.5"/>
               </svg>
@@ -72,7 +72,7 @@
         <button type="button" id="btn-client-switcher" class="client-switcher" aria-haspopup="dialog" aria-controls="modal-clients">
           <span class="client-switcher-start">
             <span class="workspace-dot" aria-hidden="true"></span>
-            <span class="client-switcher-label">العميل:</span>
+            <span class="client-switcher-label">العميل النشط:</span>
             <span id="active-client-name" class="client-switcher-name">جاري التحميل...</span>
           </span>
           <svg class="client-switcher-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -85,17 +85,152 @@
     <!-- Main App Content -->
     <main class="app-main" id="app-main">
       <!-- ================================================================
-           VIEW 0 (HOME): Bento Executive Overview & Idea Bank (NEW v5)
+           VIEW 1 (DEFAULT HOME): اليوم — Zero-Confusion Guided Executive Home
            ================================================================ -->
-      <section id="view-ideas" class="view is-active view-ideas" aria-label="نظرة عامة وبنك الأفكار والريفرنس">
-        <!-- Executive Header + KPI Strip -->
+      <section id="view-today" class="view is-active view-today" aria-label="اليوم — غرفة التشغيل السريع">
+        <!-- Personal Hero Greeting -->
+        <div class="today-hero">
+          <div class="today-hero-top">
+            <span class="live-indicator-pill">
+              <span class="live-pulse-dot" aria-hidden="true"></span>
+              <span>غرفة التشغيل اليومي · v7</span>
+            </span>
+            <span id="today-sync-pulse" class="today-sync-pulse" aria-live="polite">جاري تجهيز تريندات اليوم...</span>
+          </div>
+
+          <h2 class="today-greeting">أهلاً يا محمود — هتبدأ بإيه دلوقتي؟</h2>
+          <p class="today-subtitle">اختار خطوة واحدة من التلاتة تحت وكل حاجة هتتحرك معاك بسلاسة من أول ثانية</p>
+        </div>
+
+        <!-- 3 Big Guided Action Tiles -->
+        <div id="today-action-tiles" class="today-action-tiles" role="region" aria-label="الخطوات السريعة اليومية">
+          <button type="button" id="btn-today-live-sync" class="action-tile">
+            <div class="action-tile-top">
+              <span class="action-tile-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="2"/>
+                  <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
+                  <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  <path d="M4.93 19.07a10 10 0 0 1 0 -14.14"/>
+                </svg>
+              </span>
+              <span class="action-tile-step">خطوة 1</span>
+            </div>
+            <div class="action-tile-body">
+              <span class="action-tile-title">1 · هات تريندات اليوم لايف</span>
+              <span id="today-live-sync-desc" class="action-tile-desc">سحب فوري لتريندات مصر والشارع وأخبار عملائك وتصنيفها تلقائياً</span>
+            </div>
+            <span class="action-tile-foot">
+              <span>تحديث فوري وفتح الرادار</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19-7-7 7-7"/>
+                <path d="M19 12H5"/>
+              </svg>
+            </span>
+          </button>
+
+          <button type="button" id="btn-today-open-wizard" class="action-tile is-featured">
+            <div class="action-tile-top">
+              <span class="action-tile-icon is-accent" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+                </svg>
+              </span>
+              <span class="action-tile-step is-accent">خطوة 2 · الأكثر استخداماً</span>
+            </div>
+            <div class="action-tile-body">
+              <span class="action-tile-title">2 · اكتبلي بوست النهارده</span>
+              <span class="action-tile-desc">معالج 3 خطوات — اختار هويتك أو عميلك والأسلوب وخذ برومبت + Design Brief</span>
+            </div>
+            <span class="action-tile-foot is-accent">
+              <span>ابدأ معالج الكتابة</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19-7-7 7-7"/>
+                <path d="M19 12H5"/>
+              </svg>
+            </span>
+          </button>
+
+          <button type="button" id="btn-today-quick-idea" class="action-tile">
+            <div class="action-tile-top">
+              <span class="action-tile-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
+                  <path d="M9 18h6"/>
+                  <path d="M10 22h4"/>
+                </svg>
+              </span>
+              <span class="action-tile-step">خطوة 3</span>
+            </div>
+            <div class="action-tile-body">
+              <span class="action-tile-title">3 · احفظ فكرة أو Reference</span>
+              <span class="action-tile-desc">سجّل فكرة أو ريل أو سكرين شوت مع تصنيف تلقائي للبراند والنيش</span>
+            </div>
+            <span class="action-tile-foot">
+              <span>حفظ سريع في البنك</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19-7-7 7-7"/>
+                <path d="M19 12H5"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <!-- Top 3 Ready Picks Section -->
+        <section class="today-section" aria-label="أقوى 3 فرص جاهزة ليك النهارده">
+          <div class="section-row-head">
+            <div>
+              <h3 class="section-title">أقوى 3 فرص جاهزة ليك النهارده</h3>
+              <p class="muted-meta">مختارة تلقائياً: تريند مصر اليوم · فكرة لبراندك · فكرة لعميلك النشط</p>
+            </div>
+            <button type="button" id="btn-today-view-all-radar" class="btn btn-ghost btn-compact">
+              <span>كل الرادار</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19-7-7 7-7"/>
+                <path d="M19 12H5"/>
+              </svg>
+            </button>
+          </div>
+
+          <div id="today-top-picks" class="today-picks-grid" aria-live="polite"></div>
+        </section>
+
+        <!-- Compact Executive Status Bar -->
+        <section id="today-pulse-strip" class="today-pulse-strip" aria-label="ملخص حالة الورشة السريع">
+          <button type="button" class="pulse-stat-card" data-jump-view="ideas">
+            <span class="pulse-stat-label">أفكار البنك</span>
+            <span id="today-stat-ideas" class="pulse-stat-val mono-stat">0</span>
+          </button>
+
+          <button type="button" class="pulse-stat-card" data-jump-view="radar">
+            <span class="pulse-stat-label">تريندات جديدة</span>
+            <span id="today-stat-radar" class="pulse-stat-val mono-stat is-accent">0</span>
+          </button>
+
+          <button type="button" class="pulse-stat-card" data-jump-view="ideas">
+            <span class="pulse-stat-label">نسبة التنفيذ</span>
+            <span id="today-stat-exec" class="pulse-stat-val mono-stat is-green">0%</span>
+          </button>
+
+          <button type="button" class="pulse-stat-card" data-jump-view="clients-hub">
+            <span class="pulse-stat-label">العملاء النشطين</span>
+            <span id="today-stat-clients" class="pulse-stat-val mono-stat">0</span>
+          </button>
+        </section>
+      </section>
+
+      <!-- ================================================================
+           VIEW 2: الأفكار — Bento 4-SVG Analytics & Reference Idea Bank
+           ================================================================ -->
+      <section id="view-ideas" class="view view-ideas" hidden aria-label="بنك الأفكار والريفرنس">
         <div class="ideas-exec-header">
           <div class="ideas-exec-intro">
             <div class="ideas-exec-title-row">
-              <h2 class="view-title">نظرة عامة · بنك الأفكار والريفرنس</h2>
+              <h2 class="view-title">بنك الأفكار والريفرنس</h2>
               <span class="status-pill is-verified" dir="ltr">Idea Bank OS</span>
             </div>
-            <p class="view-subtitle">احفظ الريفرنس واكتب اللي عجبك فيه وإزاي تطوّره لعميلك بدون Copy&amp;Paste وصدّر كالندر الشهر في ضغطة</p>
+            <p class="view-subtitle">احفظ الريفرنس واكتب اللي عجبك فيه وإزاي تطوّره لعميلك بدون Copy&amp;Paste وصدّر كالندر الشهر بضغطة</p>
           </div>
 
           <div class="kpi-strip" role="region" aria-label="مؤشرات بنك الأفكار السريعة">
@@ -170,20 +305,18 @@
             <span>CSV لكالندر Notion</span>
           </button>
 
-          <button type="button" id="btn-ideas-open-auto-radar" class="btn btn-auto-radar-jump" aria-label="فتح صندوق الأفكار التلقائي في الرادار">
+          <button type="button" id="btn-ideas-open-auto-radar" class="btn btn-auto-radar-jump" aria-label="فتح صندوق التريندات في الرادار">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="2"/>
               <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
               <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-              <path d="M4.93 19.07a10 10 0 0 1 0 -14.14"/>
             </svg>
-            <span>صندوق Auto-Radar</span>
-            <span id="ideas-radar-pill-count" class="radar-jump-pill mono-stat">0 جديدة</span>
+            <span>صندوق الرادار</span>
+            <span id="ideas-radar-pill-count" class="radar-jump-pill">0 جديدة</span>
           </button>
         </div>
 
-        <!-- 4 Bento Visual Analytics Cards (4 cols desktop / 2 cols mobile, pure inline SVG) -->
+        <!-- 4 Bento Visual Analytics Cards -->
         <div id="ideas-bento-grid" class="ideas-bento-grid" aria-label="تحليلات بنك الأفكار">
           <article id="chart-idea-status" class="card bento-card" aria-live="polite"></article>
           <article id="chart-idea-growth" class="card bento-card" aria-live="polite"></article>
@@ -191,9 +324,8 @@
           <article id="chart-ideas-by-client" class="card bento-card" aria-live="polite"></article>
         </div>
 
-        <!-- 2-Column Bottom Split: Latest Reference Ideas + Quick Clients Panel -->
+        <!-- 2-Column Split: Reference Ideas + Quick Clients Panel -->
         <div id="ideas-split-grid" class="ideas-split-grid">
-          <!-- Primary Column: Idea Bank & Latest References -->
           <section id="ideas-panel" class="card ideas-panel" aria-label="أحدث الأفكار والريفرنسات">
             <div class="ideas-panel-head">
               <div class="ideas-panel-title-wrap">
@@ -207,7 +339,6 @@
               </div>
             </div>
 
-            <!-- Idea Filters Toolbar -->
             <div class="ideas-filters-bar">
               <div id="ideas-status-filters" class="chips-scroll" role="group" aria-label="تصفية حسب حالة الفكرة">
                 <button type="button" class="chip is-active" data-idea-status="" aria-pressed="true">الكل</button>
@@ -241,10 +372,8 @@
               </div>
             </div>
 
-            <!-- Idea Cards Feed -->
             <div id="ideas-list" class="ideas-list" aria-live="polite"></div>
 
-            <!-- Ideas Empty State -->
             <div id="ideas-empty-state" class="empty-state ideas-empty-box" hidden>
               <div class="empty-icon" aria-hidden="true">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -265,7 +394,6 @@
             </div>
           </section>
 
-          <!-- Secondary Column: Quick Clients Panel -->
           <aside id="ideas-clients-panel" class="card ideas-clients-panel" aria-label="العملاء وأفكارهم">
             <div class="ideas-clients-head">
               <div>
@@ -287,387 +415,431 @@
       </section>
 
       <!-- ================================================================
-           VIEW 1: Analysis Board (v1 SOP Analysis Board)
+           VIEW 3: الرادار — Live Instant Sync + Egypt Trends + 2 Clean Sub-Tabs
            ================================================================ -->
-      <section id="view-board" class="view" hidden aria-label="لوحة التحليل">
-        <!-- SOP Coverage Card -->
-        <div class="card sop-card">
-          <div class="sop-card-head">
-            <div class="sop-title-group">
-              <h2 class="card-title">تغطية مسطرة التحليل</h2>
-              <span id="sop-coverage-count" class="muted-meta mono-stat">0 / 8</span>
-            </div>
-            <span id="sop-coverage-pct" class="sop-pct mono-stat">0%</span>
-          </div>
-
-          <div id="sop-coverage-track" class="progress-track" role="progressbar" aria-label="نسبة تغطية أبعاد مسطرة التحليل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-            <div id="sop-coverage-bar" class="progress-fill" style="width: 0%"></div>
-          </div>
-
-          <div id="sop-missing-wrap" class="sop-missing-wrap">
-            <p class="sop-missing-label">أبعاد ناقصة — اضغط لإضافتها فوراً</p>
-            <div id="sop-missing-pills" class="pills-wrap" aria-label="الأبعاد الناقصة في التحليل"></div>
-          </div>
+      <section id="view-radar" class="view" hidden aria-label="الرادار الحي وتريندات مصر">
+        <div class="view-head">
+          <h2 class="view-title">الرادار الحي وتريندات مصر</h2>
+          <p class="view-subtitle">سحب فوري لتريندات مصر والشارع والعملاء بتصنيف تلقائي — حوّل أي فرصة لبوست بضغطة</p>
         </div>
 
-        <!-- Filters & Search Panel -->
-        <div class="filters-panel">
-          <div id="board-search-wrap" class="search-wrap">
-            <label for="search-entries" class="sr-only">بحث في الملاحظات وكلام الزبون والروابط</label>
-            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7"/>
-              <path d="m20 20-3.5-3.5"/>
-            </svg>
-            <input type="search" id="search-entries" class="input-field search-input" placeholder="ابحث في الملاحظات وكلام الزبون والروابط..." autocomplete="off">
-            <button type="button" id="btn-clear-search" class="icon-btn search-clear-btn" aria-label="مسح البحث" hidden>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 6 6 18"/>
-                <path d="m6 6 12 12"/>
-              </svg>
-            </button>
-          </div>
-
-          <div class="filter-row">
-            <div class="select-wrap">
-              <label for="filter-competitor" class="sr-only">تصفية حسب المنافس</label>
-              <select id="filter-competitor" class="select-field">
-                <option value="">كل المنافسين</option>
-              </select>
-            </div>
-            <span id="entries-count-badge" class="count-badge" aria-live="polite">0 ملاحظة</span>
-          </div>
-
-          <div id="filter-dimensions" class="chips-scroll" role="group" aria-label="تصفية حسب أبعاد المسطرة"></div>
-        </div>
-
-        <!-- Entries Feed -->
-        <div id="entries-list" class="entries-list" aria-live="polite"></div>
-
-        <!-- Empty State -->
-        <div id="empty-state" class="empty-state card">
-          <div class="empty-icon" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <line x1="8" y1="13" x2="16" y2="13"/>
-              <line x1="8" y1="17" x2="13" y2="17"/>
-            </svg>
-          </div>
-          <h3 class="empty-title">مسطرة التحليل جاهزة لأول عينة</h3>
-          <p class="empty-desc">التقط بوست منافس أو جملة زبون بالصوت أو لقطة شاشة في أقل من 10 ثواني</p>
-          <button type="button" id="btn-empty-capture" class="btn btn-primary">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 5v14"/>
-              <path d="M5 12h14"/>
-            </svg>
-            <span>التقاط أول ملاحظة</span>
+        <!-- 2 Clean Top Pills inside Radar -->
+        <div id="radar-subtabs" class="subtabs-bar subtabs-2" role="tablist" aria-label="أقسام الرادار">
+          <button type="button" id="radar-tab-auto" class="subtab-btn is-active" role="tab" aria-selected="true" aria-controls="radar-panel-auto" data-radar-tab="auto">
+            <span>صندوق التريندات التلقائي</span>
+          </button>
+          <button type="button" id="radar-tab-manual" class="subtab-btn" role="tab" aria-selected="false" aria-controls="radar-panel-manual" data-radar-tab="manual">
+            <span>رصد يدوي 6Ps وروابط سريعة</span>
           </button>
         </div>
-      </section>
 
-      <!-- ================================================================
-           VIEW 2: Auto-Radar Inbox & Trend Radar Hub (UPGRADED v6)
-           ================================================================ -->
-      <section id="view-radar" class="view" hidden aria-label="الرادار التلقائي وصندوق الأفكار">
-        <div class="view-head">
-          <h2 class="view-title">الرادار التلقائي وصندوق الأفكار</h2>
-          <p class="view-subtitle">أفكار وتريندات حية متصنّفة تلقائياً حسب البراند والنيش — انقل أي فكرة لبنك الأفكار بضغطة</p>
-        </div>
-
-        <!-- Auto-Feed Inbox Header & Live Feed Card (NEW v6) -->
-        <section id="auto-feed-card" class="card auto-feed-card" aria-label="صندوق الأفكار التلقائي Auto-Radar">
-          <div class="auto-feed-head">
-            <div class="auto-feed-title-block">
-              <div class="auto-feed-title-row">
-                <h3 class="auto-feed-title">صندوق الأفكار التلقائي — Auto-Radar</h3>
-                <span id="auto-feed-meta" class="status-pill auto-feed-meta-pill" role="status" aria-atomic="true">جاري المزامنة التلقائية...</span>
+        <!-- RADAR SUB-TAB 1: Live Auto-Feed Inbox -->
+        <div id="radar-panel-auto" class="subtab-panel is-active" role="tabpanel" aria-labelledby="radar-tab-auto">
+          <section id="auto-feed-card" class="card auto-feed-card" aria-label="سحب حي لتريندات مصر والعملاء">
+            <div class="auto-feed-head">
+              <div class="auto-feed-title-block">
+                <div class="auto-feed-title-row">
+                  <h3 class="auto-feed-title">صندوق التريندات الحي</h3>
+                  <span id="auto-feed-source-badge" class="status-pill is-verified">Auto-Feed</span>
+                </div>
+                <span id="auto-feed-meta" class="auto-feed-meta-text" role="status" aria-atomic="true">جاري المزامنة التلقائية...</span>
               </div>
-              <p class="auto-feed-explainer">
-                <svg class="auto-explainer-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+
+              <button type="button" id="btn-sync-auto-feed" class="btn btn-primary auto-sync-btn">
+                <svg class="auto-sync-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                  <path d="M3 3v5h5"/>
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                  <path d="M16 16h5v5"/>
+                </svg>
+                <span>جلب حي الآن (Live)</span>
+              </button>
+            </div>
+
+            <!-- Optional Cloudflare Worker Settings (Collapsible & Clean) -->
+            <details id="worker-config-details" class="collapsible-panel">
+              <summary class="collapsible-summary">
+                <span class="collapsible-summary-title">ربط Cloudflare Worker للسحب الحي الفوري (اختياري)</span>
+                <svg class="collapsible-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </summary>
+              <div class="collapsible-body">
+                <p class="muted-meta">لو نشرت Cloudflare Worker من مجلد <code>worker/</code> حط رابطه هنا (يبدأ بـ https://) عشان السحب الحي يشتغل بأسرع كاش من Edge بدون أي قيود.</p>
+                <div class="worker-url-row">
+                  <label for="input-worker-url" class="sr-only">رابط Cloudflare Worker</label>
+                  <input type="url" id="input-worker-url" class="input-field" dir="ltr" placeholder="https://mastara-live-radar.workers.dev" autocomplete="off">
+                  <button type="button" id="btn-save-worker-url" class="btn btn-primary btn-compact">حفظ الرابط</button>
+                  <button type="button" id="btn-clear-worker-url" class="btn btn-ghost btn-compact">مسح</button>
+                </div>
+                <span id="worker-url-status" class="muted-meta" aria-live="polite"></span>
+              </div>
+            </details>
+
+            <!-- Clean Structured Filters -->
+            <div class="auto-feed-controls">
+              <!-- Persona Filter Segmented Bar -->
+              <div id="auto-persona-filters" class="persona-filter-bar" role="group" aria-label="تصفية حسب الشخصية أو العملاء">
+                <button type="button" class="persona-pill is-active" data-auto-persona="" aria-pressed="true">الكل</button>
+                <button type="button" class="persona-pill" data-auto-persona="mahmoud_pro" aria-pressed="false">محمود المهني</button>
+                <button type="button" class="persona-pill" data-auto-persona="mahmoud_human" aria-pressed="false">محمود الإنسان</button>
+                <button type="button" class="persona-pill" data-auto-persona="client_work" aria-pressed="false">العملاء</button>
+              </div>
+
+              <!-- 7 Niche Pills (Egypt Trends FIRST!) -->
+              <div id="auto-niche-filters" class="chips-scroll" role="group" aria-label="تصفية حسب النيش وتريندات مصر"></div>
+
+              <div class="auto-filter-grid">
+                <div class="select-wrap">
+                  <label for="auto-brand-filter" class="sr-only">تصفية حسب البراند</label>
+                  <select id="auto-brand-filter" class="select-field">
+                    <option value="">كل البراندات</option>
+                  </select>
+                </div>
+
+                <div class="select-wrap">
+                  <label for="auto-status-filter" class="sr-only">تصفية حسب حالة الفكرة التلقائية</label>
+                  <select id="auto-status-filter" class="select-field">
+                    <option value="">الكل (جديدة + محفوظة)</option>
+                    <option value="new">الجديدة فقط</option>
+                    <option value="saved">المحفوظة في البنك</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="search-wrap">
+                <label for="search-auto-inbox" class="sr-only">بحث في صندوق التريندات الحي</label>
+                <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="m20 20-3.5-3.5"/>
+                </svg>
+                <input type="search" id="search-auto-inbox" class="input-field search-input" placeholder="ابحث في تريندات مصر أو المصادر أو الزوايا..." autocomplete="off">
+                <button type="button" id="btn-clear-auto-search" class="icon-btn search-clear-btn" aria-label="مسح بحث صندوق التريندات" hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 6 6 18"/>
+                    <path d="m6 6 12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="auto-inbox-list" class="auto-inbox-list" aria-live="polite"></div>
+
+            <div id="auto-inbox-empty" class="empty-state auto-inbox-empty" hidden>
+              <div class="empty-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="2"/>
                   <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
                   <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
                 </svg>
-                <span>بيجيب أفكار وتريندات حية تلقائياً كل 6 ساعات عبر GitHub Actions ويصنّفها حسب البراند والنيش — اضغط زر واحد لنقل أي فكرة لبنك الأفكار</span>
-              </p>
-            </div>
-
-            <button type="button" id="btn-sync-auto-feed" class="btn btn-primary auto-sync-btn">
-              <svg class="auto-sync-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                <path d="M3 3v5h5"/>
-                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
-                <path d="M16 16h5v5"/>
-              </svg>
-              <span>مزامنة تلقائية الآن</span>
-            </button>
-          </div>
-
-          <!-- Dual Filter Controls: Niche Pills + Brand Select + Status Filter + Search -->
-          <div class="auto-feed-controls">
-            <div id="auto-niche-filters" class="chips-scroll" role="group" aria-label="تصفية الأفكار التلقائية حسب النيش"></div>
-
-            <div class="auto-filter-grid">
-              <div class="select-wrap">
-                <label for="auto-brand-filter" class="sr-only">تصفية حسب البراند</label>
-                <select id="auto-brand-filter" class="select-field">
-                  <option value="">كل البراندات</option>
-                </select>
               </div>
-
-              <div class="select-wrap">
-                <label for="auto-status-filter" class="sr-only">تصفية حسب حالة الفكرة التلقائية</label>
-                <select id="auto-status-filter" class="select-field">
-                  <option value="">الكل (جديدة + محفوظة)</option>
-                  <option value="new">الجديدة فقط</option>
-                  <option value="saved">المحفوظة في البنك</option>
-                </select>
-              </div>
+              <h4 id="auto-inbox-empty-title" class="empty-title">لا توجد تريندات مطابقة للفلاتر الحالية</h4>
+              <p id="auto-inbox-empty-desc" class="empty-desc">جرّب إعادة ضبط الفلاتر أو اضغط «جلب حي الآن (Live)» لتحديث التريندات</p>
+              <button type="button" id="btn-reset-auto-filters" class="btn btn-secondary">إعادة ضبط الفلاتر</button>
             </div>
+          </section>
+        </div>
 
+        <!-- RADAR SUB-TAB 2: Manual 6Ps Signals & Quick Launchers -->
+        <div id="radar-panel-manual" class="subtab-panel" role="tabpanel" aria-labelledby="radar-tab-manual" hidden>
+          <button type="button" id="btn-open-radar-modal" class="btn btn-primary btn-block">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14"/>
+              <path d="M5 12h14"/>
+            </svg>
+            <span>رصد تريند أو إشارة يدوية 6Ps</span>
+          </button>
+
+          <div id="radar-channel-chips" class="chips-scroll" role="group" aria-label="تصفية قنوات الرادار"></div>
+
+          <div id="radar-launchers-card" class="card radar-launchers-card" aria-live="polite"></div>
+
+          <div class="filters-panel">
             <div class="search-wrap">
-              <label for="search-auto-inbox" class="sr-only">بحث في صندوق الأفكار التلقائي</label>
+              <label for="search-radar" class="sr-only">بحث في إشارات الرادار اليدوية</label>
               <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <circle cx="11" cy="11" r="7"/>
                 <path d="m20 20-3.5-3.5"/>
               </svg>
-              <input type="search" id="search-auto-inbox" class="input-field search-input" placeholder="ابحث في العناوين أو المصادر أو الزوايا المقترحة..." autocomplete="off">
-              <button type="button" id="btn-clear-auto-search" class="icon-btn search-clear-btn" aria-label="مسح بحث صندوق الأفكار التلقائي" hidden>
+              <input type="search" id="search-radar" class="input-field search-input" placeholder="ابحث في إشارات 6Ps المحفوظة..." autocomplete="off">
+              <button type="button" id="btn-clear-radar-search" class="icon-btn search-clear-btn" aria-label="مسح بحث الرادار" hidden>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M18 6 6 18"/>
                   <path d="m6 6 12 12"/>
                 </svg>
               </button>
             </div>
+
+            <div class="radar-filter-grid">
+              <div class="select-wrap">
+                <label for="filter-radar-urgency" class="sr-only">تصفية حسب الاستعجال</label>
+                <select id="filter-radar-urgency" class="select-field">
+                  <option value="">كل الأولويات</option>
+                </select>
+              </div>
+              <div class="select-wrap">
+                <label for="filter-radar-status" class="sr-only">تصفية حسب الحالة</label>
+                <select id="filter-radar-status" class="select-field">
+                  <option value="">كل الحالات</option>
+                  <option value="new">جديد</option>
+                  <option value="written">اتكتب</option>
+                  <option value="published">اتنشر</option>
+                </select>
+              </div>
+              <span id="radar-count-badge" class="count-badge" aria-live="polite">0 إشارة</span>
+            </div>
           </div>
 
-          <!-- Auto-Feed Cards Grid -->
-          <div id="auto-inbox-list" class="auto-inbox-list" aria-live="polite"></div>
+          <div id="radar-list" class="radar-list" aria-live="polite"></div>
 
-          <!-- Auto-Feed Empty State -->
-          <div id="auto-inbox-empty" class="empty-state auto-inbox-empty" hidden>
+          <div id="radar-empty-state" class="empty-state card" hidden>
             <div class="empty-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="2"/>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
                 <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
                 <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
               </svg>
             </div>
-            <h4 id="auto-inbox-empty-title" class="empty-title">لا توجد أفكار تلقائية مطابقة للفلاتر</h4>
-            <p id="auto-inbox-empty-desc" class="empty-desc">جرّب مسح الفلاتر أو اضغط «مزامنة تلقائية الآن» لجلب أحدث الأفكار المتصنّفة</p>
-            <button type="button" id="btn-reset-auto-filters" class="btn btn-secondary">إعادة ضبط الفلاتر</button>
-          </div>
-        </section>
-
-        <!-- Manual Radar 6Ps Signals & Quick Launchers Section -->
-        <div class="section-divider-head">
-          <h3 class="section-sub-heading">إشارات الرادار اليدوية وقنوات الرصد 6Ps</h3>
-        </div>
-
-        <button type="button" id="btn-open-radar-modal" class="btn btn-secondary btn-block">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 5v14"/>
-            <path d="M5 12h14"/>
-          </svg>
-          <span>رصد تريند أو إشارة يدوية 6Ps</span>
-        </button>
-
-        <!-- Radar Channel Filter Chips -->
-        <div id="radar-channel-chips" class="chips-scroll" role="group" aria-label="تصفية قنوات الرادار"></div>
-
-        <!-- Live Radar Quick Launchers Card -->
-        <div id="radar-launchers-card" class="card radar-launchers-card" aria-live="polite"></div>
-
-        <!-- Radar Search & Status Filters -->
-        <div class="filters-panel">
-          <div class="search-wrap">
-            <label for="search-radar" class="sr-only">بحث في إشارات الرادار</label>
-            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7"/>
-              <path d="m20 20-3.5-3.5"/>
-            </svg>
-            <input type="search" id="search-radar" class="input-field search-input" placeholder="ابحث في إشارات الرادار و 6Ps..." autocomplete="off">
-            <button type="button" id="btn-clear-radar-search" class="icon-btn search-clear-btn" aria-label="مسح بحث الرادار" hidden>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 6 6 18"/>
-                <path d="m6 6 12 12"/>
+            <h3 id="radar-empty-title" class="empty-title">لا توجد إشارات رادار مطابقة</h3>
+            <p id="radar-empty-desc" class="empty-desc">افتح روابط الإطلاق السريع فوق وسجّل أول فرصة أو تريند حقيقي في ثواني</p>
+            <button type="button" id="btn-empty-radar" class="btn btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14"/>
+                <path d="M5 12h14"/>
               </svg>
+              <span>رصد أول إشارة</span>
             </button>
           </div>
-
-          <div class="radar-filter-grid">
-            <div class="select-wrap">
-              <label for="filter-radar-urgency" class="sr-only">تصفية حسب الاستعجال</label>
-              <select id="filter-radar-urgency" class="select-field">
-                <option value="">كل الأولويات</option>
-              </select>
-            </div>
-            <div class="select-wrap">
-              <label for="filter-radar-status" class="sr-only">تصفية حسب الحالة</label>
-              <select id="filter-radar-status" class="select-field">
-                <option value="">كل الحالات</option>
-                <option value="new">جديد</option>
-                <option value="written">اتكتب</option>
-                <option value="published">اتنشر</option>
-              </select>
-            </div>
-            <span id="radar-count-badge" class="count-badge" aria-live="polite">0 إشارة</span>
-          </div>
-        </div>
-
-        <!-- Saved Radar Signals Feed -->
-        <div id="radar-list" class="radar-list" aria-live="polite"></div>
-
-        <!-- Radar Empty State -->
-        <div id="radar-empty-state" class="empty-state card" hidden>
-          <div class="empty-icon" aria-hidden="true">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/>
-              <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
-              <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-              <path d="M4.93 19.07a10 10 0 0 1 0 -14.14"/>
-            </svg>
-          </div>
-          <h3 id="radar-empty-title" class="empty-title">لا توجد إشارات رادار مطابقة</h3>
-          <p id="radar-empty-desc" class="empty-desc">افتح روابط الإطلاق السريع فوق وسجّل أول فرصة أو تريند حقيقي في ثواني</p>
-          <button type="button" id="btn-empty-radar" class="btn btn-primary">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 5v14"/>
-              <path d="M5 12h14"/>
-            </svg>
-            <span>رصد أول إشارة</span>
-          </button>
         </div>
       </section>
 
       <!-- ================================================================
-           VIEW 3: Master Brief & Competitors Matrix (UPGRADED v2)
+           VIEW 4: العملاء — Master Briefs & Competitors | SOP & VoC Analysis Board
            ================================================================ -->
-      <section id="view-competitors" class="view" hidden aria-label="البريف والمنافسين">
+      <section id="view-clients-hub" class="view" hidden aria-label="العملاء — البريف وتحليل المنافسين">
         <div class="view-head">
-          <h2 class="view-title">البريف والمنافسين</h2>
-          <p class="view-subtitle">المرجع الكامل للعميل النشط وحدود الإثبات وخريطة المنافسين على المسطرة</p>
+          <h2 class="view-title">العملاء وتحليل المنافسين</h2>
+          <p class="view-subtitle">بريفات عملائك الـ 7 الموثّقة + خريطة المنافسين + لوحة الرصد الميداني SOP و VoC</p>
         </div>
 
-        <!-- Active Client Master Brief Card -->
-        <article id="client-brief-card" class="card brief-card" aria-live="polite"></article>
-
-        <!-- Competitors Subheader -->
-        <div class="section-divider-head">
-          <h3 class="section-sub-heading">خريطة المنافسين للعميل النشط</h3>
+        <!-- 2 Crisp Top Sub-Tabs inside Clients Hub -->
+        <div id="clients-subtabs" class="subtabs-bar subtabs-2" role="tablist" aria-label="أقسام العملاء">
+          <button type="button" id="clients-tab-brief" class="subtab-btn is-active" role="tab" aria-selected="true" aria-controls="clients-panel-brief" data-clients-tab="brief">
+            <span>البريف والمنافسين</span>
+          </button>
+          <button type="button" id="clients-tab-sop" class="subtab-btn" role="tab" aria-selected="false" aria-controls="clients-panel-sop" data-clients-tab="sop">
+            <span>تحليل SOP وVoC</span>
+          </button>
         </div>
 
-        <div class="card add-competitor-card">
-          <form id="form-add-competitor" class="inline-form" novalidate>
-            <label for="input-new-competitor" class="field-label">إضافة منافس جديد للمساحة</label>
-            <div class="inline-input-row">
-              <input type="text" id="input-new-competitor" name="competitorName" class="input-field" placeholder="اسم المنافس أو البراند" required autocomplete="off">
-              <button type="submit" id="btn-add-competitor" class="btn btn-primary">إضافة</button>
+        <!-- CLIENTS SUB-TAB 1: Master Brief & Competitors Matrix -->
+        <div id="clients-panel-brief" class="subtab-panel is-active" role="tabpanel" aria-labelledby="clients-tab-brief">
+          <article id="client-brief-card" class="card brief-card" aria-live="polite"></article>
+
+          <div class="section-divider-head">
+            <h3 class="section-sub-heading">خريطة المنافسين للعميل النشط</h3>
+          </div>
+
+          <div class="card add-competitor-card">
+            <form id="form-add-competitor" class="inline-form" novalidate>
+              <label for="input-new-competitor" class="field-label">إضافة منافس جديد للمساحة</label>
+              <div class="inline-input-row">
+                <input type="text" id="input-new-competitor" name="competitorName" class="input-field" placeholder="اسم المنافس أو البراند" required autocomplete="off">
+                <button type="submit" id="btn-add-competitor" class="btn btn-primary">إضافة</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="competitors-grid" class="competitors-grid" aria-live="polite"></div>
+        </div>
+
+        <!-- CLIENTS SUB-TAB 2: v1 SOP & VoC Competitor Analysis Board (100% Preserved) -->
+        <div id="clients-panel-sop" class="subtab-panel" role="tabpanel" aria-labelledby="clients-tab-sop" hidden>
+          <div class="card sop-card">
+            <div class="sop-card-head">
+              <div class="sop-title-group">
+                <h3 class="card-title">تغطية مسطرة التحليل SOP</h3>
+                <span id="sop-coverage-count" class="muted-meta mono-stat">0 / 8</span>
+              </div>
+              <span id="sop-coverage-pct" class="sop-pct mono-stat">0%</span>
             </div>
-          </form>
-        </div>
 
-        <div id="competitors-grid" class="competitors-grid" aria-live="polite"></div>
+            <div id="sop-coverage-track" class="progress-track" role="progressbar" aria-label="نسبة تغطية أبعاد مسطرة التحليل" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="sop-coverage-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+
+            <div id="sop-missing-wrap" class="sop-missing-wrap">
+              <p class="sop-missing-label">أبعاد ناقصة — اضغط لإضافتها فوراً</p>
+              <div id="sop-missing-pills" class="pills-wrap" aria-label="الأبعاد الناقصة في التحليل"></div>
+            </div>
+          </div>
+
+          <div class="filters-panel">
+            <div id="board-search-wrap" class="search-wrap">
+              <label for="search-entries" class="sr-only">بحث في الملاحظات وكلام الزبون والروابط</label>
+              <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="m20 20-3.5-3.5"/>
+              </svg>
+              <input type="search" id="search-entries" class="input-field search-input" placeholder="ابحث في الملاحظات وكلام الزبون والروابط..." autocomplete="off">
+              <button type="button" id="btn-clear-search" class="icon-btn search-clear-btn" aria-label="مسح البحث" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18"/>
+                  <path d="m6 6 12 12"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="filter-row">
+              <div class="select-wrap">
+                <label for="filter-competitor" class="sr-only">تصفية حسب المنافس</label>
+                <select id="filter-competitor" class="select-field">
+                  <option value="">كل المنافسين</option>
+                </select>
+              </div>
+              <span id="entries-count-badge" class="count-badge" aria-live="polite">0 ملاحظة</span>
+            </div>
+
+            <div id="filter-dimensions" class="chips-scroll" role="group" aria-label="تصفية حسب أبعاد المسطرة"></div>
+          </div>
+
+          <div id="entries-list" class="entries-list" aria-live="polite"></div>
+
+          <div id="empty-state" class="empty-state card">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="13" y2="17"/>
+              </svg>
+            </div>
+            <h3 class="empty-title">مسطرة التحليل جاهزة لأول عينة</h3>
+            <p class="empty-desc">التقط بوست منافس أو جملة زبون بالصوت أو لقطة شاشة في أقل من 10 ثواني</p>
+            <button type="button" id="btn-empty-capture" class="btn btn-primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14"/>
+                <path d="M5 12h14"/>
+              </svg>
+              <span>التقاط أول ملاحظة</span>
+            </button>
+          </div>
+        </div>
       </section>
 
       <!-- ================================================================
-           VIEW 4: Mahmoud OS Brain Vault (4 Segmented Sub-Tabs — NEW v2)
+           VIEW 5: مكتبتي — Clean 3-Pill Hub (Courses/Tools | Dual Persona | Checklist & Export)
            ================================================================ -->
-      <section id="view-brain" class="view" hidden aria-label="هويتي وOS">
+      <section id="view-library" class="view" hidden aria-label="مكتبتي ونظام التشغيل OS">
         <div class="view-head">
-          <h2 class="view-title">غرفة عمليات محمود متولي</h2>
-          <p class="view-subtitle">هويتك الموثقة، فحص Copy DNA، دليل الموبايل اليومي، وسوبر التصدير لـ Hoda OS</p>
+          <h2 class="view-title">مكتبتي و Workshop OS</h2>
+          <p class="view-subtitle">كورساتك وإطاراتك وأدواتك اليومية، شخصيتك المهنية والإنسانية، أساليب المتابعة، و Checklist النشر</p>
         </div>
 
-        <!-- 4 Crisp Segmented Sub-Tabs -->
-        <div id="brain-subtabs" class="subtabs-bar" role="tablist" aria-label="أقسام غرفة العمليات">
-          <button type="button" id="tab-btn-identity" class="subtab-btn is-active" role="tab" aria-selected="true" aria-controls="subtab-identity" data-subtab="identity">
-            <span>هويتي وOS</span>
+        <!-- 3 Crisp Top Pills -->
+        <div id="library-subtabs" class="subtabs-bar subtabs-3" role="tablist" aria-label="أقسام مكتبتي">
+          <button type="button" id="lib-tab-courses" class="subtab-btn is-active" role="tab" aria-selected="true" aria-controls="library-panel-courses" data-library-tab="courses">
+            <span>كورساتي وأدواتي</span>
           </button>
-          <button type="button" id="tab-btn-checklist" class="subtab-btn" role="tab" aria-selected="false" aria-controls="subtab-checklist" data-subtab="checklist">
-            <span>Checklist</span>
+          <button type="button" id="lib-tab-persona" class="subtab-btn" role="tab" aria-selected="false" aria-controls="library-panel-persona" data-library-tab="persona">
+            <span>مهني وإنسان</span>
           </button>
-          <button type="button" id="tab-btn-guide" class="subtab-btn" role="tab" aria-selected="false" aria-controls="subtab-guide" data-subtab="guide">
-            <span>دليل الموبايل</span>
-          </button>
-          <button type="button" id="tab-btn-export" class="subtab-btn" role="tab" aria-selected="false" aria-controls="subtab-export" data-subtab="export">
-            <span>تصدير</span>
+          <button type="button" id="lib-tab-tools" class="subtab-btn" role="tab" aria-selected="false" aria-controls="library-panel-tools" data-library-tab="tools">
+            <span>Checklist وتصدير</span>
           </button>
         </div>
 
-        <!-- SUB-TAB 1: Mahmoud Identity, Brand Factory, Thinking OS, Following, Links, Proof Vault & Workshop Cheat Sheet -->
-        <div id="subtab-identity" class="subtab-panel is-active" role="tabpanel" aria-labelledby="tab-btn-identity">
+        <!-- LIBRARY PILL 1: كورساتي وأدواتي -->
+        <div id="library-panel-courses" class="subtab-panel is-active" role="tabpanel" aria-labelledby="lib-tab-courses">
+          <!-- Daily Work Tools 1-Tap Launcher -->
+          <div class="card vault-section-card">
+            <div class="section-card-head">
+              <div>
+                <h3 class="card-title">أدوات الشغل اليومية — فتح بضغطة</h3>
+                <p class="muted-meta">كل منصاتك الأساسية في مكان واحد بدون تشتيت</p>
+              </div>
+              <span class="status-pill is-verified" dir="ltr">Daily Desk</span>
+            </div>
+            <div id="library-daily-tools" class="tools-launcher-grid"></div>
+          </div>
+
+          <!-- 8 Core Frameworks with 1-Tap Launch in Wizard -->
+          <div class="card vault-section-card">
+            <div class="section-card-head">
+              <div>
+                <h3 class="card-title">إطارات العمل اليومية (8 Frameworks)</h3>
+                <p class="muted-meta">اضغط «استخدم الإطار ده في بوست» لفتح المعالج مجهّز بالمعادلة</p>
+              </div>
+              <span class="status-pill">8 أطر عمل</span>
+            </div>
+            <div id="library-frameworks" class="frameworks-grid"></div>
+          </div>
+
+          <!-- 6 Verified Courses & Certificates with Honest Proof Boundaries -->
+          <div class="card vault-section-card">
+            <div class="section-card-head">
+              <div>
+                <h3 class="card-title">كورساتي وشهاداتي الموثّقة</h3>
+                <p class="muted-meta">ملخصات عملية مع حدود الإثبات الصارمة Fact-To-Copy Firewall</p>
+              </div>
+              <span class="status-pill is-verified">6 شهادات موثّقة</span>
+            </div>
+            <div id="library-courses" class="courses-grid"></div>
+          </div>
+        </div>
+
+        <!-- LIBRARY PILL 2: مهني وإنسان (Dual Persona + Followed Voice Styles + Following + Links + Proof) -->
+        <div id="library-panel-persona" class="subtab-panel" role="tabpanel" aria-labelledby="lib-tab-persona" hidden>
+          <!-- Dual Persona Visual Split Card -->
+          <div class="card vault-section-card">
+            <div class="section-card-head">
+              <div>
+                <h3 class="card-title">هوية محمود المزدوجة — مهني وإنسان</h3>
+                <p class="muted-meta">كل بوست ليه صوت واضح: سلطة وعملاء (المهني) أو قرب وكواليس حقيقية (الإنسان)</p>
+              </div>
+              <span class="status-pill is-verified" dir="ltr">Dual Persona</span>
+            </div>
+            <div id="dual-persona-grid" class="dual-persona-grid"></div>
+          </div>
+
+          <!-- Followed Voice Styles («اسرق الميكانيزم مش الشكل») -->
+          <div class="card vault-section-card">
+            <div class="section-card-head">
+              <div>
+                <h3 class="card-title">الناس اللي بتابعها وأسلوبها — اسرق الميكانيزم مش الشكل</h3>
+                <p class="muted-meta">خد الآلية الذكية وطوّعها بصوتك وامنع التقليد السطحي تماماً</p>
+              </div>
+              <span class="status-pill">4 ميكانيزمات</span>
+            </div>
+            <div id="followed-styles-grid" class="styles-mechanism-grid"></div>
+          </div>
+
+          <!-- Mahmoud Identity & Quick WhatsApp/Bio Copy -->
           <div id="mahmoud-profile-card" class="card profile-card"></div>
 
-          <!-- Personal Brand Post + Design Brief Factory -->
-          <div id="brand-factory-card" class="card vault-section-card">
-            <div class="section-card-head">
-              <h3 class="card-title">مصنع بوستاتك + Design Brief</h3>
-              <span class="status-pill is-verified" dir="ltr">Brand Factory</span>
-            </div>
-            <p class="muted-meta">اختار السلسلة والمنصة واكتب فكرة أو اسحب تريند من الرادار — ينسخلك برومبت كامل بـ طريقة تفكيرك وخوارزميات 2026 و Design Brief جاهز لـ Nano Banana</p>
-
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="factory-series" class="field-label">السلسلة</label>
-                <select id="factory-series" class="input-field select-field">
-                  <option value="warshat_ellaham">#ورشة_اللحام (تشريح وإصلاح Copy)</option>
-                  <option value="taht_elberwaz">#تحت_البرواز (تشخيص بيزنس وعرض)</option>
-                  <option value="kawalees_elwarsha">#كواليس_الورشة (شغل حقيقي وإنسانيات)</option>
-                  <option value="radar_trend">تريند حر من الرادار واهتماماتي</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="factory-platform" class="field-label">المنصة</label>
-                <select id="factory-platform" class="input-field select-field">
-                  <option value="all_4">كل الـ 4 منصات Native (بلا Copy-Paste)</option>
-                  <option value="facebook">فيسبوك فقط (Avatar as Me)</option>
-                  <option value="linkedin">لينكدإن B2B فقط (Avatar as Object)</option>
-                  <option value="instagram">إنستجرام فقط (Carousel 4:5 / Reel)</option>
-                  <option value="x">إكس فقط (Contrarian &lt;=210 حرف)</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="factory-radar-signal" class="field-label">سحب سريع من إشارات الرادار (اختياري)</label>
-              <select id="factory-radar-signal" class="input-field select-field">
-                <option value="">بدون إشارة — هكتب الفكرة بنفسي</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="factory-topic" class="field-label">الفكرة أو التريند أو الملاحظة اللي عايز تحولها لبوست</label>
-              <textarea id="factory-topic" class="input-field textarea-field" rows="3" placeholder="مثال: ليه أغلب إعلانات المطاعم في السويس بتحرق ميزانيتها على صور أكل من غير زاوية بيع..."></textarea>
-            </div>
-
-            <button type="button" id="btn-copy-brand-factory" class="btn btn-primary btn-block">
-              <span>نسخ برومبت البوست + Design Brief لـ Gemini / Hoda</span>
-            </button>
-          </div>
-
-          <!-- Thinking OS Card -->
-          <div id="mahmoud-thinking-card" class="card vault-section-card"></div>
-
-          <!-- My Following & Interests Card -->
+          <!-- Custom Following & Interests Manager -->
           <div id="mahmoud-following-card" class="card vault-section-card">
             <div class="section-card-head">
-              <h3 class="card-title">الناس اللي بتابعهم واهتماماتي</h3>
-              <span class="muted-meta">بتتغذى في الرادار والمصنع</span>
+              <h3 class="card-title">قائمة متابعاتي واهتماماتي</h3>
+              <span class="muted-meta">تتغذى في المعالج والرادار</span>
             </div>
             <div id="mahmoud-interests-list" class="tags-wrap"></div>
             <div id="mahmoud-following-list" class="following-list"></div>
             <details class="collapsible-panel">
-              <summary class="collapsible-summary">+ إضافة شخص أو صفحة أو اهتمام جديد</summary>
+              <summary class="collapsible-summary">
+                <span class="collapsible-summary-title">+ إضافة شخص أو صفحة أو اهتمام جديد</span>
+                <svg class="collapsible-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6"/>
+                </svg>
+              </summary>
               <div class="collapsible-body">
                 <form id="form-add-following" class="stack-form" novalidate>
                   <div class="form-row-2">
-                    <div class="form-group">
+                    <div class="field-group">
                       <label for="input-following-name" class="field-label">الاسم أو الاهتمام</label>
                       <input type="text" id="input-following-name" class="input-field" placeholder="مثلاً: اسم مسوّق أو صفحة أو تريند" required autocomplete="off">
                     </div>
-                    <div class="form-group">
+                    <div class="field-group">
                       <label for="input-following-type" class="field-label">النوع</label>
                       <select id="input-following-type" class="input-field select-field">
                         <option value="person">شخص / صفحة أتابعها</option>
@@ -675,20 +847,21 @@
                       </select>
                     </div>
                   </div>
-                  <div class="form-group">
+                  <div class="field-group">
                     <label for="input-following-url" class="field-label">الرابط (اختياري)</label>
                     <input type="url" id="input-following-url" class="input-field" dir="ltr" placeholder="https://...">
                   </div>
-                  <div class="form-group">
+                  <div class="field-group">
                     <label for="input-following-why" class="field-label">ليه بتابعه / بتستفيد منه إيه؟</label>
                     <input type="text" id="input-following-why" class="input-field" placeholder="مثلاً: أسلوبه في الهوكات أو متابعة إعلانات السوق">
                   </div>
-                  <button type="submit" id="btn-add-following" class="btn btn-secondary btn-block">حفظ في قائمتي</button>
+                  <button type="submit" id="btn-add-following" class="btn btn-primary btn-block">حفظ في قائمتي</button>
                 </form>
               </div>
             </details>
           </div>
 
+          <!-- Official Links Grid -->
           <div class="card vault-section-card">
             <div class="section-card-head">
               <h3 class="card-title">روابطك الرسمية — نسخ بضغطة</h3>
@@ -697,6 +870,7 @@
             <div id="mahmoud-links-grid" class="links-grid"></div>
           </div>
 
+          <!-- Verified Proof Vault -->
           <div class="card vault-section-card">
             <div class="section-card-head">
               <h3 class="card-title">خزنة الإثبات الموثّق وحدود الإثبات</h3>
@@ -705,15 +879,18 @@
             <div id="verified-proof-list" class="proof-list"></div>
           </div>
 
+          <!-- Thinking OS + 2026 Cheat Sheet (Clean Collapsibles) -->
+          <div id="mahmoud-thinking-card" class="card vault-section-card"></div>
           <div id="workshop-cheatsheet-wrap" class="cheatsheet-stack"></div>
         </div>
 
-        <!-- SUB-TAB 2: Interactive 12-Point Pre-Publish Checklist -->
-        <div id="subtab-checklist" class="subtab-panel" role="tabpanel" aria-labelledby="tab-btn-checklist" hidden>
+        <!-- LIBRARY PILL 3: Checklist وتصدير -->
+        <div id="library-panel-tools" class="subtab-panel" role="tabpanel" aria-labelledby="lib-tab-tools" hidden>
+          <!-- Interactive 12-Point Copy DNA Checklist -->
           <div class="card sop-card">
             <div class="sop-card-head">
               <div class="sop-title-group">
-                <h3 class="card-title">جاهزية النشر قبل الضغط</h3>
+                <h3 class="card-title">فحص Copy DNA قبل النشر (12 نقطة)</h3>
                 <span id="checklist-progress-count" class="muted-meta mono-stat">0 / 12</span>
               </div>
               <span id="checklist-progress-pct" class="sop-pct mono-stat">0%</span>
@@ -736,51 +913,8 @@
           </div>
 
           <div id="checklist-items" class="checklist-groups" aria-live="polite"></div>
-        </div>
 
-        <!-- SUB-TAB 3: Mobile Remote Daily Workflow Guide + PWA Install -->
-        <div id="subtab-guide" class="subtab-panel" role="tabpanel" aria-labelledby="tab-btn-guide" hidden>
-          <div id="mobile-guide-hero" class="card guide-hero-card"></div>
-          <div id="mobile-guide-routines" class="routines-stack"></div>
-
-          <div id="install-guide-card" class="card install-guide-card">
-            <div class="install-guide-head">
-              <div class="install-guide-title-wrap">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
-                  <line x1="12" y1="18" x2="12.01" y2="18"/>
-                </svg>
-                <h3 class="card-title">تثبيت مسطرة الورشة والنسخ الاحتياطي</h3>
-              </div>
-              <span id="pwa-install-status" class="status-pill">جاهز للتثبيت</span>
-            </div>
-
-            <div id="mobile-install-tips" class="install-tips-list"></div>
-
-            <div class="install-steps-grid">
-              <div class="install-platform-box">
-                <h4 class="platform-guide-title">أندرويد · Chrome</h4>
-                <ol class="guide-steps">
-                  <li><span class="step-num mono-stat">1</span><span>افتح الأداة في Chrome واضغط زر تثبيت بالأعلى أو قائمة المتصفح</span></li>
-                  <li><span class="step-num mono-stat">2</span><span>اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية</span></li>
-                  <li><span class="step-num mono-stat">3</span><span>اعمل Share لأي بوست من فيسبوك أو تيك توك مباشرة على مسطرة الورشة</span></li>
-                </ol>
-              </div>
-
-              <div class="install-platform-box">
-                <h4 class="platform-guide-title">آيفون · Safari</h4>
-                <ol class="guide-steps">
-                  <li><span class="step-num mono-stat">1</span><span>افتح الرابط في Safari واضغط زر المشاركة في شريط المتصفح</span></li>
-                  <li><span class="step-num mono-stat">2</span><span>اختر إضافة إلى الشاشة الرئيسية Add to Home Screen</span></li>
-                  <li><span class="step-num mono-stat">3</span><span>افتح الأداة من الشاشة الرئيسية واشتغل بسرعة حتى بدون إنترنت</span></li>
-                </ol>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- SUB-TAB 4: Super Exporter & Backup Hub -->
-        <div id="subtab-export" class="subtab-panel" role="tabpanel" aria-labelledby="tab-btn-export" hidden>
+          <!-- Super Hoda Prompt & Full Export Hub -->
           <div class="card export-hero-card">
             <div class="export-hero-head">
               <span class="export-hero-badge" dir="ltr">SUPER HODA PROMPT</span>
@@ -799,7 +933,7 @@
           <div class="card export-actions-card">
             <div class="export-grid">
               <button type="button" id="btn-copy-md" class="btn btn-secondary">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
                   <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
                 </svg>
@@ -807,7 +941,7 @@
               </button>
 
               <button type="button" id="btn-copy-radar-md" class="btn btn-secondary">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="2"/>
                   <path d="M16.24 7.76a6 6 0 0 1 0 8.49"/>
                   <path d="M7.76 16.24a6 6 0 0 1 0 -8.49"/>
@@ -816,7 +950,7 @@
               </button>
 
               <button type="button" id="btn-download-md" class="btn btn-secondary">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
                   <polyline points="14 2 14 8 20 8"/>
                   <path d="M12 18v-6"/>
@@ -826,7 +960,7 @@
               </button>
 
               <button type="button" id="btn-download-csv" class="btn btn-secondary">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect width="18" height="18" x="3" y="3" rx="2"/>
                   <path d="M3 9h18"/>
                   <path d="M3 15h18"/>
@@ -836,7 +970,7 @@
               </button>
 
               <button type="button" id="btn-backup-json" class="btn btn-secondary">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="7 10 12 15 17 10"/>
                   <line x1="12" y1="15" x2="12" y2="3"/>
@@ -845,7 +979,7 @@
               </button>
 
               <label for="input-restore-json" class="btn btn-secondary btn-file-label" role="button" tabindex="0">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                   <polyline points="17 8 12 3 7 8"/>
                   <line x1="12" y1="3" x2="12" y2="15"/>
@@ -858,7 +992,7 @@
 
           <div class="card preview-card">
             <div class="preview-head">
-              <h3 class="card-title">معاينة Markdown المباشرة</h3>
+              <h3 class="card-title">معاينة التصدير المباشرة</h3>
               <span id="md-preview-meta" class="muted-meta">Hoda OS</span>
             </div>
 
@@ -871,38 +1005,64 @@
 
             <pre id="md-preview" class="md-preview" dir="rtl" tabindex="0"></pre>
           </div>
+
+          <!-- Collapsible Mobile Remote Daily Guide & PWA Install -->
+          <details class="collapsible-panel card-collapsible">
+            <summary class="collapsible-summary">
+              <span class="collapsible-summary-title">دليل تشغيل مسطرة الورشة من الموبايل وتثبيت التطبيق PWA</span>
+              <svg class="collapsible-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </summary>
+            <div class="collapsible-body">
+              <div id="mobile-guide-hero" class="guide-hero-card"></div>
+              <div id="mobile-guide-routines" class="routines-stack"></div>
+
+              <div id="install-guide-card" class="install-guide-card">
+                <div class="install-guide-head">
+                  <div class="install-guide-title-wrap">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
+                      <line x1="12" y1="18" x2="12.01" y2="18"/>
+                    </svg>
+                    <h4 class="card-title">تثبيت مسطرة الورشة كـ App</h4>
+                  </div>
+                  <span id="pwa-install-status" class="status-pill">جاهز للتثبيت</span>
+                </div>
+                <div id="mobile-install-tips" class="install-tips-list"></div>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
     </main>
 
-    <!-- Floating Context-Aware Quick Action FAB (52x52px, safe above bottom dock) -->
-    <button type="button" id="btn-open-capture" class="floating-fab" aria-label="إضافة فكرة أو ريفرنس جديد">
+    <!-- Floating Context-Aware Quick Action FAB -->
+    <button type="button" id="btn-open-capture" class="floating-fab" aria-label="إضافة سريعة">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M12 5v14"/>
         <path d="M5 12h14"/>
       </svg>
     </button>
 
-    <!-- Fixed Bottom Nav (Mobile 5-Tab Bar -> Desktop Centered Floating Glassmorphic Pill Dock) -->
+    <!-- 5 Dead-Simple 1-Word Navigation Bar (Mobile Thumb Bar -> Desktop Floating Glassmorphic Dock) -->
     <nav class="bottom-nav" aria-label="التنقل الرئيسي">
       <div class="bottom-nav-inner">
-        <button type="button" id="nav-ideas" class="nav-item is-active" data-view="ideas" aria-current="page">
+        <button type="button" id="nav-today" class="nav-item is-active" data-view="today" aria-current="page">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+          <span>اليوم</span>
+        </button>
+
+        <button type="button" id="nav-ideas" class="nav-item" data-view="ideas">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/>
             <path d="M9 18h6"/>
             <path d="M10 22h4"/>
           </svg>
-          <span>بنك الأفكار</span>
-        </button>
-
-        <button type="button" id="nav-board" class="nav-item" data-view="board">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect width="7" height="9" x="3" y="3" rx="1"/>
-            <rect width="7" height="5" x="14" y="3" rx="1"/>
-            <rect width="7" height="9" x="14" y="12" rx="1"/>
-            <rect width="7" height="5" x="3" y="16" rx="1"/>
-          </svg>
-          <span>التحليل</span>
+          <span>الأفكار</span>
         </button>
 
         <button type="button" id="nav-radar" class="nav-item nav-item-radar" data-view="radar">
@@ -914,32 +1074,237 @@
             <path d="M4.93 19.07a10 10 0 0 1 0 -14.14"/>
           </svg>
           <span>الرادار</span>
-          <span id="radar-badge-count" class="nav-badge-count mono-stat" hidden aria-label="أفكار جديدة في الرادار التلقائي">0</span>
+          <span id="radar-badge-count" class="nav-badge-count mono-stat" hidden aria-label="تريندات جديدة في الرادار">0</span>
         </button>
 
-        <button type="button" id="nav-competitors" class="nav-item" data-view="competitors">
+        <button type="button" id="nav-clients-hub" class="nav-item" data-view="clients-hub">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <line x1="8" y1="13" x2="16" y2="13"/>
-            <line x1="8" y1="17" x2="13" y2="17"/>
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
           </svg>
-          <span>البريف</span>
+          <span>العملاء</span>
         </button>
 
-        <button type="button" id="nav-brain" class="nav-item" data-view="brain">
+        <button type="button" id="nav-library" class="nav-item" data-view="library">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 2a4 4 0 0 1 4 4v1a3 3 0 0 1 3 3 3 3 0 0 1-1.5 2.6A3.5 3.5 0 0 1 19 15.5a3.5 3.5 0 0 1-3.5 3.5H15a3 3 0 0 1-6 0h-.5A3.5 3.5 0 0 1 5 15.5a3.5 3.5 0 0 1 1.5-2.9A3 3 0 0 1 5 10a3 3 0 0 1 3-3V6a4 4 0 0 1 4-4Z"/>
-            <path d="M12 2v20"/>
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
           </svg>
-          <span>هويتي وOS</span>
+          <span>مكتبتي</span>
         </button>
       </div>
     </nav>
   </div>
 
   <!-- ================================================================
-       MODAL 1: Quick Capture Bottom Sheet (v1 Preserved 100%)
+       MODAL WIZARD: Interactive 3-Step Guided Post & Design Brief Wizard (v7)
+       ================================================================ -->
+  <div id="modal-wizard" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="wizard-modal-title" hidden>
+    <div class="modal-dialog sheet-dialog wizard-dialog">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <div class="sheet-header">
+        <div>
+          <h2 id="wizard-modal-title" class="modal-title">معالج كتابة البوست في 3 خطوات</h2>
+          <p class="modal-subtitle">اختار الهوية والزاوية وخذ برومبت جاهز لـ Gemini / Hoda + Design Brief</p>
+        </div>
+        <button type="button" id="btn-close-wizard-x" class="icon-btn" aria-label="إغلاق معالج البوست">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Visual 3-Step Stepper Indicator -->
+      <div id="wizard-stepper" class="wizard-stepper" role="tablist" aria-label="خطوات معالج كتابة البوست">
+        <button type="button" class="wizard-step-tab is-active" data-wizard-step-nav="1" role="tab" aria-selected="true">
+          <span class="step-badge mono-stat">1</span>
+          <span>الهوية</span>
+        </button>
+        <span class="wizard-step-arrow" aria-hidden="true">←</span>
+        <button type="button" class="wizard-step-tab" data-wizard-step-nav="2" role="tab" aria-selected="false">
+          <span class="step-badge mono-stat">2</span>
+          <span>الزاوية</span>
+        </button>
+        <span class="wizard-step-arrow" aria-hidden="true">←</span>
+        <button type="button" class="wizard-step-tab" data-wizard-step-nav="3" role="tab" aria-selected="false">
+          <span class="step-badge mono-stat">3</span>
+          <span>البرومبت</span>
+        </button>
+      </div>
+
+      <div class="sheet-body wizard-body">
+        <!-- Pre-Attached Live Trend / Idea Banner (shown when launched from Radar/Today) -->
+        <div id="wizard-live-item-banner" class="wizard-attached-banner" hidden>
+          <div class="wizard-attached-copy">
+            <span class="wizard-attached-kicker">فرصة مرفقة من الرادار</span>
+            <span id="wizard-live-item-title" class="wizard-attached-title" dir="auto"></span>
+          </div>
+          <button type="button" id="btn-wizard-clear-live-item" class="btn btn-ghost btn-compact">إزالة</button>
+        </div>
+
+        <!-- STEP 1: Who is speaking? -->
+        <div id="wizard-step-1" class="wizard-step-panel is-active">
+          <div class="wizard-step-intro">
+            <h3 class="wizard-step-title">مين اللي بيتكلم في البوست ده؟</h3>
+            <p class="muted-meta">اختيار الهوية بيضبط الصوت والسلسلة وحدود الإثبات ونوع التصميم تلقائياً</p>
+          </div>
+
+          <div id="wizard-persona-cards" class="wizard-persona-cards" role="radiogroup" aria-label="اختيار هوية المتحدث">
+            <button type="button" class="persona-choice-card is-selected" data-wizard-persona="mahmoud_pro" role="radio" aria-checked="true">
+              <div class="persona-choice-head">
+                <span class="persona-choice-icon is-accent" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+                  </svg>
+                </span>
+                <span class="persona-choice-check" aria-hidden="true"></span>
+              </div>
+              <span class="persona-choice-title">محمود المهني</span>
+              <span class="persona-choice-meta">الورشة · #ورشة_اللحام و #تحت_البرواز · سلطة وعملاء B2B</span>
+            </button>
+
+            <button type="button" class="persona-choice-card" data-wizard-persona="mahmoud_human" role="radio" aria-checked="false">
+              <div class="persona-choice-head">
+                <span class="persona-choice-icon is-warm" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                </span>
+                <span class="persona-choice-check" aria-hidden="true"></span>
+              </div>
+              <span class="persona-choice-title">محمود الإنسان</span>
+              <span class="persona-choice-meta">السويس · الكواليس الصادقة · #كواليس_الورشة · ارتباط إنساني</span>
+            </button>
+
+            <button type="button" class="persona-choice-card" data-wizard-persona="client" role="radio" aria-checked="false">
+              <div class="persona-choice-head">
+                <span class="persona-choice-icon is-blue" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                  </svg>
+                </span>
+                <span class="persona-choice-check" aria-hidden="true"></span>
+              </div>
+              <span class="persona-choice-title">عميل من عملائي</span>
+              <span class="persona-choice-meta">بريف العميل الكامل (RAGE · شيش بيف · قطمة فينو...)</span>
+            </button>
+          </div>
+
+          <!-- Conditional Series Picker (when mahmoud_pro) -->
+          <div id="wizard-pro-series-wrap" class="wizard-sub-box">
+            <span class="field-label">اختار السلسلة المهنية</span>
+            <div id="wizard-series-pills" class="wizard-inline-pills" role="group" aria-label="اختيار السلسلة المهنية">
+              <button type="button" class="chip is-active" data-wizard-series="warshat_ellaham" aria-pressed="true">#ورشة_اللحام (تشريح وإصلاح Copy)</button>
+              <button type="button" class="chip" data-wizard-series="taht_elberwaz" aria-pressed="false">#تحت_البرواز (تشخيص بيزنس وعرض)</button>
+            </div>
+          </div>
+
+          <!-- Conditional Human Note (when mahmoud_human) -->
+          <div id="wizard-human-note-wrap" class="wizard-sub-box" hidden>
+            <div class="hint-box">
+              <strong>#كواليس_الورشة — صوت بشري حقيقي:</strong> البرومبت هيلتزم بصور موبايل Candid حقيقية من شغلك وواقعك في السويس والقاهرة — صفر قصص مخترعة وصفر صور AI مصطنعة.
+            </div>
+          </div>
+
+          <!-- Conditional Client Selector (when client) -->
+          <div id="wizard-client-select-wrap" class="wizard-sub-box" hidden>
+            <div class="field-group">
+              <label for="wizard-client-select" class="field-label">اختار العميل اللي هتكتب له</label>
+              <select id="wizard-client-select" class="select-field"></select>
+            </div>
+            <p id="wizard-client-preview" class="muted-meta"></p>
+          </div>
+        </div>
+
+        <!-- STEP 2: Platform, Followed Voice Style, Framework & Topic -->
+        <div id="wizard-step-2" class="wizard-step-panel" hidden>
+          <div class="wizard-step-intro">
+            <h3 class="wizard-step-title">ظبّط المنصة والميكانيزم والموضوع</h3>
+            <p class="muted-meta">الأسلوب والإطار اختياريين — سيبهم فاضيين لو عايز صوتك الطبيعي مباشرة</p>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">المنصة المستهدفة</span>
+            <div id="wizard-platform-pills" class="wizard-inline-pills" role="group" aria-label="اختيار المنصة">
+              <button type="button" class="chip is-active" data-wizard-platform="all_4" aria-pressed="true">كل الـ 4 منصات</button>
+              <button type="button" class="chip" data-wizard-platform="facebook" aria-pressed="false">فيسبوك</button>
+              <button type="button" class="chip" data-wizard-platform="linkedin" aria-pressed="false">لينكدإن</button>
+              <button type="button" class="chip" data-wizard-platform="instagram" aria-pressed="false">إنستجرام</button>
+              <button type="button" class="chip" data-wizard-platform="x" aria-pressed="false">إكس</button>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="field-group">
+              <label for="wizard-style-select" class="field-label">اسرق ميكانيزم من أسلوب... (اختياري)</label>
+              <select id="wizard-style-select" class="select-field"></select>
+              <span id="wizard-style-hint" class="field-helper" hidden></span>
+            </div>
+
+            <div class="field-group">
+              <label for="wizard-framework-select" class="field-label">إطار من كورساتي (اختياري)</label>
+              <select id="wizard-framework-select" class="select-field"></select>
+              <span id="wizard-framework-hint" class="field-helper" hidden></span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="wizard-topic" class="field-label">الموضوع أو الزاوية أو الملاحظة اللي عايز تكتب عنها</label>
+            <textarea id="wizard-topic" class="textarea-field" rows="4" placeholder="مثال: ليه أغلب إعلانات المطاعم بتحرق الميزانية على صور أكل حلوة من غير زاوية بيع تقفل اعتراض الزبون..."></textarea>
+          </div>
+        </div>
+
+        <!-- STEP 3: Ready Prompt & Design Brief Preview -->
+        <div id="wizard-step-3" class="wizard-step-panel" hidden>
+          <div class="wizard-step-intro">
+            <h3 class="wizard-step-title">برومبتك جاهز — انسخه لـ Gemini أو Hoda OS</h3>
+            <div id="wizard-summary-chips" class="wizard-summary-chips"></div>
+          </div>
+
+          <pre id="wizard-prompt-preview" class="md-preview wizard-preview" dir="rtl" tabindex="0"></pre>
+
+          <div class="wizard-final-actions">
+            <button type="button" id="btn-wizard-copy-prompt" class="btn btn-primary btn-block">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              </svg>
+              <span>نسخ البرومبت كامل لـ Gemini / Hoda</span>
+            </button>
+
+            <button type="button" id="btn-wizard-open-checklist" class="btn btn-secondary btn-block">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+              <span>فتح Checklist الـ 12 نقطة قبل النشر</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="wizard-footer" class="sheet-footer">
+        <button type="button" id="btn-wizard-prev" class="btn btn-ghost" hidden>السابق</button>
+        <button type="button" id="btn-wizard-next" class="btn btn-primary btn-grow">
+          <span>التالي</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 19-7-7 7-7"/>
+            <path d="M19 12H5"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL 1: Quick Capture Bottom Sheet (v1 SOP + Voice + Screenshots Preserved 100%)
        ================================================================ -->
   <div id="modal-capture" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="capture-modal-title" hidden>
     <div class="modal-dialog sheet-dialog">
@@ -962,13 +1327,12 @@
         <input type="hidden" id="entry-id" name="id" value="">
 
         <div class="sheet-body">
-          <!-- 1-Tap Quick Mode Switcher -->
-          <div class="modal-mode-switch" role="group" aria-label="التبديل بين حفظ فكرة أو رصد منافس">
-            <button type="button" id="btn-switch-to-idea" class="mode-switch-btn">حفظ فكرة في البنك</button>
-            <button type="button" class="mode-switch-btn is-active" aria-pressed="true">رصد منافس SOP</button>
+          <div class="modal-mode-switch modal-mode-switch-3" role="group" aria-label="التبديل السريع بين أدوات الإضافة">
+            <button type="button" id="btn-switch-to-idea" class="mode-switch-btn">حفظ فكرة</button>
+            <button type="button" class="mode-switch-btn is-active" aria-pressed="true">رصد SOP</button>
+            <button type="button" id="btn-capture-to-wizard" class="mode-switch-btn">معالج البوست</button>
           </div>
 
-          <!-- Smart Live Auto-Classifier Banner (NEW v6) -->
           <div id="capture-auto-classify-bar" class="auto-classify-bar" role="status" aria-live="polite" hidden>
             <div class="auto-classify-info">
               <span class="auto-classify-icon" aria-hidden="true">
@@ -981,7 +1345,6 @@
             <button type="button" id="btn-apply-capture-classify" class="btn btn-primary btn-compact auto-classify-apply">تطبيق التصنيف</button>
           </div>
 
-          <!-- Competitor + Platform -->
           <div class="form-row-2">
             <div class="field-group">
               <label for="input-competitor" class="field-label">المنافس <span class="req" aria-hidden="true">*</span></label>
@@ -995,14 +1358,12 @@
             </div>
           </div>
 
-          <!-- SOP Dimensions Multi-Select Chips -->
           <fieldset class="field-group fieldset-reset">
             <legend class="field-label">أبعاد مسطرة التحليل <span class="req" aria-hidden="true">*</span></legend>
             <div id="capture-dimensions" class="chips-grid" role="group" aria-label="اختر أبعاد مسطرة التحليل"></div>
             <div id="dimension-hint-box" class="hint-box" hidden aria-live="polite"></div>
           </fieldset>
 
-          <!-- Post / Ad URL + Paste -->
           <div class="field-group">
             <label for="input-url" class="field-label">رابط البوست أو الإعلان</label>
             <div class="input-with-action">
@@ -1017,7 +1378,6 @@
             </div>
           </div>
 
-          <!-- Voice Note Studio -->
           <div class="voice-studio">
             <div class="voice-studio-head">
               <span class="voice-studio-title">استوديو الصوت السريع</span>
@@ -1053,13 +1413,11 @@
             <div id="audio-preview-wrap" class="audio-preview-wrap" hidden></div>
           </div>
 
-          <!-- Note / VoC Textarea -->
           <div class="field-group">
             <label for="input-note" class="field-label">الملاحظة أو كلام الزبون VoC</label>
             <textarea id="input-note" name="note" class="textarea-field" rows="4" placeholder="اكتب الفجوة أو جملة الزبون زي ما قالها بالظبط أو استخدم الإملاء الصوتي..."></textarea>
           </div>
 
-          <!-- Screenshots Upload Zone -->
           <div class="field-group">
             <span class="field-label">لقطات شاشة · حتى 4 صور</span>
             <label for="input-screenshots" class="upload-dropzone" tabindex="0">
@@ -1075,7 +1433,6 @@
             <div id="screenshots-preview" class="screenshots-preview" aria-live="polite"></div>
           </div>
 
-          <!-- Awareness Stage + Rating -->
           <div class="form-row-2">
             <div class="field-group">
               <label for="input-awareness" class="field-label">مرحلة الوعي</label>
@@ -1102,7 +1459,7 @@
   </div>
 
   <!-- ================================================================
-       MODAL 2: Radar Signal Capture Bottom Sheet (NEW v2)
+       MODAL 2: Radar Signal Capture Bottom Sheet (6Ps Manual Signal)
        ================================================================ -->
   <div id="modal-radar" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="radar-modal-title" hidden>
     <div class="modal-dialog sheet-dialog">
@@ -1144,13 +1501,11 @@
             </div>
           </div>
 
-          <!-- Urgency Level Buttons -->
           <fieldset class="field-group fieldset-reset">
             <legend class="field-label">درجة الاستعجال</legend>
             <div id="radar-urgency-group" class="urgency-grid" role="group" aria-label="اختر درجة استعجال الإشارة"></div>
           </fieldset>
 
-          <!-- URL + Paste -->
           <div class="field-group">
             <label for="input-radar-url" class="field-label">رابط المصدر أو البوست</label>
             <div class="input-with-action">
@@ -1168,7 +1523,7 @@
           <div class="form-row-2">
             <div class="field-group">
               <label for="input-radar-source" class="field-label">المصدر</label>
-              <input type="text" id="input-radar-source" name="source" class="input-field" placeholder="مثال: Google News / Discord #chat-عربي" autocomplete="off">
+              <input type="text" id="input-radar-source" name="source" class="input-field" placeholder="مثال: Google News / Discord" autocomplete="off">
             </div>
 
             <div class="field-group">
@@ -1190,7 +1545,6 @@
             <textarea id="input-radar-angle" name="angle" class="textarea-field" rows="3" placeholder="إيه الزاوية الذكية أو التويست اللي هنربط بيها التريند ده بالجمهور؟"></textarea>
           </div>
 
-          <!-- Collapsible 6Ps Quick Scorer -->
           <details id="radar-sixps-details" class="collapsible-panel">
             <summary class="collapsible-summary">
               <span class="collapsible-summary-title">تقييم 6Ps السريع · Purpose / Person / Point / Trigger</span>
@@ -1236,7 +1590,7 @@
   </div>
 
   <!-- ================================================================
-       MODAL 3: Client Manager (v1 Preserved + Preloaded Badges)
+       MODAL 3: Client Manager
        ================================================================ -->
   <div id="modal-clients" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="clients-modal-title" hidden>
     <div class="modal-dialog sheet-dialog">
@@ -1279,7 +1633,7 @@
   </div>
 
   <!-- ================================================================
-       MODAL 0: Quick Idea & Reference Capture Bottom Sheet (NEW v5)
+       MODAL 0: Quick Idea & Reference Capture Bottom Sheet
        ================================================================ -->
   <div id="modal-idea" class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="idea-modal-title" hidden>
     <div class="modal-dialog sheet-dialog">
@@ -1302,13 +1656,12 @@
         <input type="hidden" id="idea-id" name="id" value="">
 
         <div class="sheet-body">
-          <!-- 1-Tap Quick Mode Switcher -->
-          <div class="modal-mode-switch" role="group" aria-label="التبديل بين حفظ فكرة أو رصد منافس">
-            <button type="button" class="mode-switch-btn is-active" aria-pressed="true">حفظ فكرة في البنك</button>
-            <button type="button" id="btn-switch-to-capture" class="mode-switch-btn">رصد منافس SOP</button>
+          <div class="modal-mode-switch modal-mode-switch-3" role="group" aria-label="التبديل السريع بين أدوات الإضافة">
+            <button type="button" class="mode-switch-btn is-active" aria-pressed="true">حفظ فكرة</button>
+            <button type="button" id="btn-switch-to-capture" class="mode-switch-btn">رصد SOP</button>
+            <button type="button" id="btn-idea-to-wizard" class="mode-switch-btn">معالج البوست</button>
           </div>
 
-          <!-- Smart Live Auto-Classifier Banner (NEW v6) -->
           <div id="idea-auto-classify-bar" class="auto-classify-bar" role="status" aria-live="polite" hidden>
             <div class="auto-classify-info">
               <span class="auto-classify-icon" aria-hidden="true">
@@ -1321,13 +1674,11 @@
             <button type="button" id="btn-apply-idea-classify" class="btn btn-primary btn-compact auto-classify-apply">تطبيق التصنيف</button>
           </div>
 
-          <!-- Idea Title -->
           <div class="field-group">
             <label for="idea-title" class="field-label">عنوان الفكرة أو الإعلان <span class="req" aria-hidden="true">*</span></label>
             <input type="text" id="idea-title" name="title" class="input-field" placeholder="مثال: ريلز كواليس تصنيع البرجر الفريش من جوه المطبخ" required autocomplete="off">
           </div>
 
-          <!-- Client + Status -->
           <div class="form-row-2">
             <div class="field-group">
               <label for="idea-client" class="field-label">العميل</label>
@@ -1340,7 +1691,6 @@
             </div>
           </div>
 
-          <!-- Calendar Month + Platform -->
           <div class="form-row-2">
             <div class="field-group">
               <label for="idea-month" class="field-label">شهر الكالندر</label>
@@ -1353,7 +1703,6 @@
             </div>
           </div>
 
-          <!-- Format + Pillar/Series -->
           <div class="form-row-2">
             <div class="field-group">
               <label for="idea-format" class="field-label">الفورمات</label>
@@ -1366,7 +1715,6 @@
             </div>
           </div>
 
-          <!-- Reference URL + Paste -->
           <div class="field-group">
             <label for="idea-url" class="field-label">رابط الريفرنس (Reference URL)</label>
             <div class="input-with-action">
@@ -1381,25 +1729,21 @@
             </div>
           </div>
 
-          <!-- What I Liked in this Reference -->
           <div class="field-group">
             <label for="idea-what-liked" class="field-label">إيه اللي عجبني في الريفرنس ده؟</label>
             <textarea id="idea-what-liked" name="whatILiked" class="textarea-field textarea-compact" rows="2" placeholder="إيه آلية الجذب أو الإيقاع أو الهوك البصري اللي وقّفني في أول ثانيتين؟"></textarea>
           </div>
 
-          <!-- How to Adapt without Copy&Paste -->
           <div class="field-group">
             <label for="idea-how-adapt" class="field-label">إزاي هطوّره للعميل ده من غير Copy&amp;Paste؟</label>
             <textarea id="idea-how-adapt" name="howToAdapt" class="textarea-field textarea-compact" rows="2" placeholder="إزاي نعيد تفصيل الفكرة دي على صوت وعرض وجمهور العميل بأسلوب أصلي؟"></textarea>
           </div>
 
-          <!-- Core Insight / Hook -->
           <div class="field-group">
             <label for="idea-insight" class="field-label">جوهر الفكرة أو الهوك (Insight / Hook)</label>
             <textarea id="idea-insight" name="insight" class="textarea-field textarea-compact" rows="2" placeholder="الدافع النفسي أو جملة البداية اللي هنفتح بيها البوست أو الريل..."></textarea>
           </div>
 
-          <!-- Reference Screenshot Upload -->
           <div class="field-group">
             <span class="field-label">لقطة شاشة مرجعية (Reference Screenshot)</span>
             <label for="idea-screenshot-input" class="upload-dropzone" tabindex="0">

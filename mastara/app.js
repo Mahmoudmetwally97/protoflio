@@ -1,12 +1,15 @@
 /**
- * مسطرة الورشة v6 (Mastara El-Warsha) — Application Controller
+ * مسطرة الورشة v7 (Mastara El-Warsha) — Guided Executive Application Controller
  * Pure ES module (zero external dependencies)
- * Handles PWA lifecycle, Web Share Target + Live Auto-Classifier,
- * Automated Auto-Radar Inbox (IndexedDB v4 + GitHub Actions auto_feed.json sync + 1-Tap Promote),
- * Desktop+Mobile Executive Bento Dashboard, Reference Idea Bank (4 Live Inline SVG Charts),
- * Preloaded Real Client Workspaces & Master Briefs, One-Handed Quick Capture,
- * Analysis Board, Trend Radar Hub (6Ps + Live Launchers),
- * Mahmoud OS Brain Vault & Super Hoda Prompt Exporter.
+ * Features:
+ * - Zero-Confusion Guided Today Home (`#view-today`) with 3 Action Tiles, Top 3 Live Picks & Pulse Strip
+ * - Interactive 3-Step Guided Post + Design Brief Wizard (`#modal-wizard`) powered by `buildGuidedWizardPrompt`
+ * - Live Instant Sync Engine (`fetchLiveInstantFeed`) + Custom Cloudflare Worker URL persistence
+ * - Egypt Trends (`niche_egypt_trends`) + Dual Persona (`mahmoud_pro` / `mahmoud_human`) + Followed Voice Styles
+ * - Verified Courses, 8 Core Frameworks & 7 Daily Work Tools (`MAHMOUD_COURSES_AND_TOOLKIT`)
+ * - Full preservation of Idea Bank (4 Inline SVG Bento Charts), Master Briefs, v1 SOP Analysis Board
+ *   (Voice Studio + Arabic Dictation + Compressed Screenshots + Lightbox), Web Share Target,
+ *   12-Point Copy DNA Checklist, Super Hoda Prompt & IndexedDB v4 JSON Backup/Restore.
  */
 
 import {
@@ -30,8 +33,13 @@ import {
   RADAR_URGENCY_LEVELS,
   RADAR_STARTER_SIGNALS,
   MOBILE_WORKFLOW_GUIDE,
+  MAHMOUD_COURSES_AND_TOOLKIT,
+  MAHMOUD_DUAL_PERSONA,
+  FOLLOWED_VOICE_STYLES,
   getRadarChannelById,
   getRadarUrgencyById,
+  getFollowedVoiceStyleById,
+  getFrameworkById,
 } from './mahmoud-vault.js';
 
 import {
@@ -59,7 +67,6 @@ import {
   seedStarterIdeas,
   computeIdeaAnalytics,
   listAutoInbox,
-  getAutoInboxItem,
   markAutoInboxStatus,
   promoteAutoItemToIdea,
   saveMediaBlob,
@@ -76,8 +83,11 @@ import {
   NICHES,
   getNicheById,
   classifyTextToBrandAndNiche,
-  fetchAndSyncAutoFeed,
+  fetchLiveInstantFeed,
   getLastAutoFeedSyncMeta,
+  getLiveWorkerUrl,
+  setLiveWorkerUrl,
+  hydrateAutoInboxItems,
 } from './niche-classifier.js';
 
 import {
@@ -86,10 +96,10 @@ import {
   buildRadarSignalPrompt,
   buildRadarDigestMarkdown,
   buildSuperHodaPrompt,
-  buildPersonalBrandPostAndDesignPrompt,
   buildMonthlyCalendarPrompt,
   buildIdeaBankNotionCSV,
   buildNotionCSV,
+  buildGuidedWizardPrompt,
   downloadTextFile,
   copyTextToClipboard,
   buildSafeExportFilename,
@@ -101,6 +111,8 @@ import {
 
 const STORAGE_ACTIVE_CLIENT_KEY = 'mastara_active_client_id';
 const STORAGE_CHECKLIST_KEY = 'mastara_checklist_v2';
+const STORAGE_CUSTOM_FOLLOWING_KEY = 'mastara_custom_following_v1';
+const STORAGE_CUSTOM_INTERESTS_KEY = 'mastara_custom_interests_v1';
 const MAX_SCREENSHOTS = 4;
 
 const CHECKLIST_CATEGORIES = [
@@ -115,9 +127,32 @@ const RADAR_STATUS_OPTIONS = [
   { id: 'published', labelAr: 'اتنشر' },
 ];
 
+const WIZARD_PLATFORM_LABELS = {
+  all_4: 'كل الـ 4 منصات',
+  facebook: 'فيسبوك',
+  linkedin: 'لينكدإن',
+  instagram: 'إنستجرام',
+  x: 'إكس',
+};
+
+const SOURCE_MODE_META = {
+  cloudflare_worker: { labelAr: 'Cloudflare Worker حي', isGreen: true },
+  live_rss_plus_feed: { labelAr: 'سحب حي + Auto-Feed', isGreen: true },
+  auto_feed_json: { labelAr: 'Auto-Feed JSON', isGreen: false },
+  offline_cache: { labelAr: 'مخزون محلي Offline', isGreen: false },
+};
+
+const PERSONA_BADGE_META = {
+  mahmoud_pro: { labelAr: 'محمود المهني', cls: 'is-pro' },
+  mahmoud_human: { labelAr: 'محمود الإنسان', cls: 'is-human' },
+  client_work: { labelAr: 'شغل عميل', cls: 'is-client' },
+};
+
 const state = {
-  activeView: 'ideas',
-  activeBrainSubtab: 'identity',
+  activeView: 'today',
+  activeRadarSubtab: 'auto',
+  activeClientsSubtab: 'brief',
+  activeLibrarySubtab: 'courses',
   exportPreviewMode: 'super',
   clients: [],
   activeClientId: '',
@@ -147,6 +182,7 @@ const state = {
   allAutoInbox: [],
   filteredAutoInbox: [],
   autoInboxFilters: {
+    personaTag: '',
     nicheId: '',
     clientId: '',
     status: '',
@@ -162,16 +198,26 @@ const state = {
   deferredInstallPrompt: null,
 };
 
+const wizardState = {
+  step: 1,
+  personaMode: 'mahmoud_pro',
+  clientId: '',
+  seriesId: 'warshat_ellaham',
+  platformMode: 'all_4',
+  styleId: '',
+  frameworkId: '',
+  topic: '',
+  liveItem: null,
+  generatedPrompt: '',
+};
+
 const captureState = {
   editingEntryId: '',
   editingTranscript: '',
   selectedDimensions: new Set(),
   lastSelectedDimensionId: '',
-  // Items: { key, existingMediaId, blob, objectUrl, isNew }
   screenshots: [],
-  // null or { existingMediaId, blob, objectUrl, durationSec, isNew }
   audio: null,
-  // Voice recorder runtime
   mediaRecorder: null,
   mediaStream: null,
   audioChunks: [],
@@ -180,9 +226,7 @@ const captureState = {
   recordStartedAt: 0,
   recordTimerInterval: null,
   discardOnStop: false,
-  // In-flight image compression queue so rapid Save never drops a screenshot
   imageProcessingPromise: Promise.resolve(),
-  // Arabic Speech-to-Text runtime
   recognition: null,
   isDictating: false,
   dictationBaseNote: '',
@@ -198,7 +242,6 @@ const radarModalState = {
 
 const ideaModalState = {
   editingIdeaId: '',
-  // null or { existingMediaId, blob, objectUrl, isNew }
   screenshot: null,
   imageProcessingPromise: Promise.resolve(),
   lastClassification: null,
@@ -228,17 +271,62 @@ const dom = {
   btnInstallPwa: document.getElementById('btn-install-pwa'),
   btnToggleSearch: document.getElementById('btn-toggle-search'),
 
-  // Views & Bottom Nav
+  // 5 Main Views & Bottom Nav
+  viewToday: document.getElementById('view-today'),
   viewIdeas: document.getElementById('view-ideas'),
-  viewBoard: document.getElementById('view-board'),
   viewRadar: document.getElementById('view-radar'),
-  viewCompetitors: document.getElementById('view-competitors'),
-  viewBrain: document.getElementById('view-brain'),
+  viewClientsHub: document.getElementById('view-clients-hub'),
+  viewLibrary: document.getElementById('view-library'),
   navButtons: Array.from(document.querySelectorAll('.nav-item[data-view]')),
   radarBadgeCount: document.getElementById('radar-badge-count'),
   btnOpenCapture: document.getElementById('btn-open-capture'),
 
-  // Bento Overview & Idea Bank View
+  // VIEW 1: Today Guided Home
+  todaySyncPulse: document.getElementById('today-sync-pulse'),
+  btnTodayLiveSync: document.getElementById('btn-today-live-sync'),
+  todayLiveSyncDesc: document.getElementById('today-live-sync-desc'),
+  btnTodayOpenWizard: document.getElementById('btn-today-open-wizard'),
+  btnTodayQuickIdea: document.getElementById('btn-today-quick-idea'),
+  btnTodayViewAllRadar: document.getElementById('btn-today-view-all-radar'),
+  todayTopPicks: document.getElementById('today-top-picks'),
+  todayPulseStrip: document.getElementById('today-pulse-strip'),
+  todayStatIdeas: document.getElementById('today-stat-ideas'),
+  todayStatRadar: document.getElementById('today-stat-radar'),
+  todayStatExec: document.getElementById('today-stat-exec'),
+  todayStatClients: document.getElementById('today-stat-clients'),
+
+  // MODAL WIZARD: 3-Step Guided Post & Design Brief
+  modalWizard: document.getElementById('modal-wizard'),
+  btnCloseWizardX: document.getElementById('btn-close-wizard-x'),
+  wizardStepper: document.getElementById('wizard-stepper'),
+  wizardLiveItemBanner: document.getElementById('wizard-live-item-banner'),
+  wizardLiveItemTitle: document.getElementById('wizard-live-item-title'),
+  btnWizardClearLiveItem: document.getElementById('btn-wizard-clear-live-item'),
+  wizardStep1: document.getElementById('wizard-step-1'),
+  wizardStep2: document.getElementById('wizard-step-2'),
+  wizardStep3: document.getElementById('wizard-step-3'),
+  wizardPersonaCards: document.getElementById('wizard-persona-cards'),
+  wizardProSeriesWrap: document.getElementById('wizard-pro-series-wrap'),
+  wizardSeriesPills: document.getElementById('wizard-series-pills'),
+  wizardHumanNoteWrap: document.getElementById('wizard-human-note-wrap'),
+  wizardClientSelectWrap: document.getElementById('wizard-client-select-wrap'),
+  wizardClientSelect: document.getElementById('wizard-client-select'),
+  wizardClientPreview: document.getElementById('wizard-client-preview'),
+  wizardPlatformPills: document.getElementById('wizard-platform-pills'),
+  wizardStyleSelect: document.getElementById('wizard-style-select'),
+  wizardStyleHint: document.getElementById('wizard-style-hint'),
+  wizardFrameworkSelect: document.getElementById('wizard-framework-select'),
+  wizardFrameworkHint: document.getElementById('wizard-framework-hint'),
+  wizardTopic: document.getElementById('wizard-topic'),
+  wizardSummaryChips: document.getElementById('wizard-summary-chips'),
+  wizardPromptPreview: document.getElementById('wizard-prompt-preview'),
+  btnWizardCopyPrompt: document.getElementById('btn-wizard-copy-prompt'),
+  btnWizardOpenChecklist: document.getElementById('btn-wizard-open-checklist'),
+  wizardFooter: document.getElementById('wizard-footer'),
+  btnWizardPrev: document.getElementById('btn-wizard-prev'),
+  btnWizardNext: document.getElementById('btn-wizard-next'),
+
+  // VIEW 2: Ideas Bento Dashboard
   kpiActiveClients: document.getElementById('kpi-active-clients'),
   kpiTotalIdeas: document.getElementById('kpi-total-ideas'),
   kpiDoneIdeas: document.getElementById('kpi-done-ideas'),
@@ -247,7 +335,6 @@ const dom = {
   btnExportIdeasCsv: document.getElementById('btn-export-ideas-csv'),
   btnIdeasOpenAutoRadar: document.getElementById('btn-ideas-open-auto-radar'),
   ideasRadarPillCount: document.getElementById('ideas-radar-pill-count'),
-  ideasBentoGrid: document.getElementById('ideas-bento-grid'),
   chartIdeaStatus: document.getElementById('chart-idea-status'),
   chartIdeaGrowth: document.getElementById('chart-idea-growth'),
   chartIdeaExecution: document.getElementById('chart-idea-execution'),
@@ -264,9 +351,125 @@ const dom = {
   ideasEmptyTitle: document.getElementById('ideas-empty-title'),
   ideasEmptyDesc: document.getElementById('ideas-empty-desc'),
   btnEmptyIdea: document.getElementById('btn-empty-idea'),
-  ideasClientsPanel: document.getElementById('ideas-clients-panel'),
   ideasClientsList: document.getElementById('ideas-clients-list'),
   btnIdeasAddClient: document.getElementById('btn-ideas-add-client'),
+
+  // VIEW 3: Radar (2 Sub-Tabs)
+  radarSubtabButtons: Array.from(document.querySelectorAll('#radar-subtabs .subtab-btn[data-radar-tab]')),
+  radarPanelAuto: document.getElementById('radar-panel-auto'),
+  radarPanelManual: document.getElementById('radar-panel-manual'),
+  autoFeedCard: document.getElementById('auto-feed-card'),
+  autoFeedSourceBadge: document.getElementById('auto-feed-source-badge'),
+  autoFeedMeta: document.getElementById('auto-feed-meta'),
+  btnSyncAutoFeed: document.getElementById('btn-sync-auto-feed'),
+  inputWorkerUrl: document.getElementById('input-worker-url'),
+  btnSaveWorkerUrl: document.getElementById('btn-save-worker-url'),
+  btnClearWorkerUrl: document.getElementById('btn-clear-worker-url'),
+  workerUrlStatus: document.getElementById('worker-url-status'),
+  autoPersonaFilters: document.getElementById('auto-persona-filters'),
+  autoNicheFilters: document.getElementById('auto-niche-filters'),
+  autoBrandFilter: document.getElementById('auto-brand-filter'),
+  autoStatusFilter: document.getElementById('auto-status-filter'),
+  searchAutoInbox: document.getElementById('search-auto-inbox'),
+  btnClearAutoSearch: document.getElementById('btn-clear-auto-search'),
+  autoInboxList: document.getElementById('auto-inbox-list'),
+  autoInboxEmpty: document.getElementById('auto-inbox-empty'),
+  autoInboxEmptyTitle: document.getElementById('auto-inbox-empty-title'),
+  autoInboxEmptyDesc: document.getElementById('auto-inbox-empty-desc'),
+  btnResetAutoFilters: document.getElementById('btn-reset-auto-filters'),
+
+  // Radar Manual 6Ps
+  btnOpenRadarModal: document.getElementById('btn-open-radar-modal'),
+  radarChannelChips: document.getElementById('radar-channel-chips'),
+  radarLaunchersCard: document.getElementById('radar-launchers-card'),
+  searchRadar: document.getElementById('search-radar'),
+  btnClearRadarSearch: document.getElementById('btn-clear-radar-search'),
+  filterRadarUrgency: document.getElementById('filter-radar-urgency'),
+  filterRadarStatus: document.getElementById('filter-radar-status'),
+  radarCountBadge: document.getElementById('radar-count-badge'),
+  radarList: document.getElementById('radar-list'),
+  radarEmptyState: document.getElementById('radar-empty-state'),
+  radarEmptyTitle: document.getElementById('radar-empty-title'),
+  radarEmptyDesc: document.getElementById('radar-empty-desc'),
+  btnEmptyRadar: document.getElementById('btn-empty-radar'),
+
+  // VIEW 4: Clients Hub (2 Sub-Tabs)
+  clientsSubtabButtons: Array.from(document.querySelectorAll('#clients-subtabs .subtab-btn[data-clients-tab]')),
+  clientsPanelBrief: document.getElementById('clients-panel-brief'),
+  clientsPanelSop: document.getElementById('clients-panel-sop'),
+  clientBriefCard: document.getElementById('client-brief-card'),
+  formAddCompetitor: document.getElementById('form-add-competitor'),
+  inputNewCompetitor: document.getElementById('input-new-competitor'),
+  btnAddCompetitor: document.getElementById('btn-add-competitor'),
+  competitorsGrid: document.getElementById('competitors-grid'),
+
+  // SOP Board inside Clients Hub
+  sopCoverageBar: document.getElementById('sop-coverage-bar'),
+  sopCoverageTrack: document.getElementById('sop-coverage-track'),
+  sopCoveragePct: document.getElementById('sop-coverage-pct'),
+  sopCoverageCount: document.getElementById('sop-coverage-count'),
+  sopMissingWrap: document.getElementById('sop-missing-wrap'),
+  sopMissingLabel: document.querySelector('#sop-missing-wrap .sop-missing-label'),
+  sopMissingPills: document.getElementById('sop-missing-pills'),
+  boardSearchWrap: document.getElementById('board-search-wrap'),
+  searchEntries: document.getElementById('search-entries'),
+  btnClearSearch: document.getElementById('btn-clear-search'),
+  filterCompetitor: document.getElementById('filter-competitor'),
+  entriesCountBadge: document.getElementById('entries-count-badge'),
+  filterDimensions: document.getElementById('filter-dimensions'),
+  entriesList: document.getElementById('entries-list'),
+  emptyState: document.getElementById('empty-state'),
+  emptyTitle: document.querySelector('#empty-state .empty-title'),
+  emptyDesc: document.querySelector('#empty-state .empty-desc'),
+  btnEmptyCapture: document.getElementById('btn-empty-capture'),
+
+  // VIEW 5: Library (3 Sub-Tabs)
+  librarySubtabButtons: Array.from(document.querySelectorAll('#library-subtabs .subtab-btn[data-library-tab]')),
+  libraryPanelCourses: document.getElementById('library-panel-courses'),
+  libraryPanelPersona: document.getElementById('library-panel-persona'),
+  libraryPanelTools: document.getElementById('library-panel-tools'),
+  libraryDailyTools: document.getElementById('library-daily-tools'),
+  libraryFrameworks: document.getElementById('library-frameworks'),
+  libraryCourses: document.getElementById('library-courses'),
+  dualPersonaGrid: document.getElementById('dual-persona-grid'),
+  followedStylesGrid: document.getElementById('followed-styles-grid'),
+  mahmoudProfileCard: document.getElementById('mahmoud-profile-card'),
+  mahmoudThinkingCard: document.getElementById('mahmoud-thinking-card'),
+  mahmoudInterestsList: document.getElementById('mahmoud-interests-list'),
+  mahmoudFollowingList: document.getElementById('mahmoud-following-list'),
+  formAddFollowing: document.getElementById('form-add-following'),
+  inputFollowingName: document.getElementById('input-following-name'),
+  inputFollowingType: document.getElementById('input-following-type'),
+  inputFollowingUrl: document.getElementById('input-following-url'),
+  inputFollowingWhy: document.getElementById('input-following-why'),
+  mahmoudLinksGrid: document.getElementById('mahmoud-links-grid'),
+  verifiedProofList: document.getElementById('verified-proof-list'),
+  workshopCheatsheetWrap: document.getElementById('workshop-cheatsheet-wrap'),
+
+  // Checklist & Export inside Library Pill 3
+  checklistProgressCount: document.getElementById('checklist-progress-count'),
+  checklistProgressPct: document.getElementById('checklist-progress-pct'),
+  checklistProgressTrack: document.getElementById('checklist-progress-track'),
+  checklistProgressBar: document.getElementById('checklist-progress-bar'),
+  checklistStatusLabel: document.getElementById('checklist-status-label'),
+  btnResetChecklist: document.getElementById('btn-reset-checklist'),
+  checklistItems: document.getElementById('checklist-items'),
+  superPromptSummary: document.getElementById('super-prompt-summary'),
+  btnCopySuperPrompt: document.getElementById('btn-copy-super-prompt'),
+  btnCopyMd: document.getElementById('btn-copy-md'),
+  btnCopyRadarMd: document.getElementById('btn-copy-radar-md'),
+  btnDownloadMd: document.getElementById('btn-download-md'),
+  btnDownloadCsv: document.getElementById('btn-download-csv'),
+  btnBackupJson: document.getElementById('btn-backup-json'),
+  inputRestoreJson: document.getElementById('input-restore-json'),
+  restoreJsonLabel: document.querySelector('label[for="input-restore-json"]'),
+  exportPreviewTabs: document.getElementById('export-preview-tabs'),
+  mdPreview: document.getElementById('md-preview'),
+  mdPreviewMeta: document.getElementById('md-preview-meta'),
+  mobileGuideHero: document.getElementById('mobile-guide-hero'),
+  mobileGuideRoutines: document.getElementById('mobile-guide-routines'),
+  mobileInstallTips: document.getElementById('mobile-install-tips'),
+  pwaInstallStatus: document.getElementById('pwa-install-status'),
 
   // Quick Idea Modal
   modalIdea: document.getElementById('modal-idea'),
@@ -274,7 +477,9 @@ const dom = {
   btnCloseIdeaX: document.getElementById('btn-close-idea-x'),
   btnCloseIdea: document.getElementById('btn-close-idea'),
   btnSwitchToCapture: document.getElementById('btn-switch-to-capture'),
+  btnIdeaToWizard: document.getElementById('btn-idea-to-wizard'),
   btnSwitchToIdea: document.getElementById('btn-switch-to-idea'),
+  btnCaptureToWizard: document.getElementById('btn-capture-to-wizard'),
   ideaAutoClassifyBar: document.getElementById('idea-auto-classify-bar'),
   ideaAutoClassifyText: document.getElementById('idea-auto-classify-text'),
   btnApplyIdeaClassify: document.getElementById('btn-apply-idea-classify'),
@@ -296,56 +501,6 @@ const dom = {
   ideaScreenshotDropzone: document.querySelector('label[for="idea-screenshot-input"]'),
   ideaScreenshotPreview: document.getElementById('idea-screenshot-preview'),
   btnSaveIdea: document.getElementById('btn-save-idea'),
-
-  // Board
-  sopCoverageBar: document.getElementById('sop-coverage-bar'),
-  sopCoverageTrack: document.getElementById('sop-coverage-track'),
-  sopCoveragePct: document.getElementById('sop-coverage-pct'),
-  sopCoverageCount: document.getElementById('sop-coverage-count'),
-  sopMissingWrap: document.getElementById('sop-missing-wrap'),
-  sopMissingLabel: document.querySelector('#sop-missing-wrap .sop-missing-label'),
-  sopMissingPills: document.getElementById('sop-missing-pills'),
-  boardSearchWrap: document.getElementById('board-search-wrap'),
-  searchEntries: document.getElementById('search-entries'),
-  btnClearSearch: document.getElementById('btn-clear-search'),
-  filterCompetitor: document.getElementById('filter-competitor'),
-  entriesCountBadge: document.getElementById('entries-count-badge'),
-  filterDimensions: document.getElementById('filter-dimensions'),
-  entriesList: document.getElementById('entries-list'),
-  emptyState: document.getElementById('empty-state'),
-  emptyTitle: document.querySelector('#empty-state .empty-title'),
-  emptyDesc: document.querySelector('#empty-state .empty-desc'),
-  btnEmptyCapture: document.getElementById('btn-empty-capture'),
-
-  // Auto-Radar Inbox (NEW v6)
-  autoFeedCard: document.getElementById('auto-feed-card'),
-  autoFeedMeta: document.getElementById('auto-feed-meta'),
-  btnSyncAutoFeed: document.getElementById('btn-sync-auto-feed'),
-  autoNicheFilters: document.getElementById('auto-niche-filters'),
-  autoBrandFilter: document.getElementById('auto-brand-filter'),
-  autoStatusFilter: document.getElementById('auto-status-filter'),
-  searchAutoInbox: document.getElementById('search-auto-inbox'),
-  btnClearAutoSearch: document.getElementById('btn-clear-auto-search'),
-  autoInboxList: document.getElementById('auto-inbox-list'),
-  autoInboxEmpty: document.getElementById('auto-inbox-empty'),
-  autoInboxEmptyTitle: document.getElementById('auto-inbox-empty-title'),
-  autoInboxEmptyDesc: document.getElementById('auto-inbox-empty-desc'),
-  btnResetAutoFilters: document.getElementById('btn-reset-auto-filters'),
-
-  // Radar View
-  btnOpenRadarModal: document.getElementById('btn-open-radar-modal'),
-  radarChannelChips: document.getElementById('radar-channel-chips'),
-  radarLaunchersCard: document.getElementById('radar-launchers-card'),
-  searchRadar: document.getElementById('search-radar'),
-  btnClearRadarSearch: document.getElementById('btn-clear-radar-search'),
-  filterRadarUrgency: document.getElementById('filter-radar-urgency'),
-  filterRadarStatus: document.getElementById('filter-radar-status'),
-  radarCountBadge: document.getElementById('radar-count-badge'),
-  radarList: document.getElementById('radar-list'),
-  radarEmptyState: document.getElementById('radar-empty-state'),
-  radarEmptyTitle: document.getElementById('radar-empty-title'),
-  radarEmptyDesc: document.getElementById('radar-empty-desc'),
-  btnEmptyRadar: document.getElementById('btn-empty-radar'),
 
   // Radar Modal
   modalRadar: document.getElementById('modal-radar'),
@@ -372,68 +527,6 @@ const dom = {
   inputRadarTrigger: document.getElementById('input-radar-trigger'),
   inputRadarNote: document.getElementById('input-radar-note'),
   btnSaveRadar: document.getElementById('btn-save-radar'),
-
-  // Master Brief & Competitors View
-  clientBriefCard: document.getElementById('client-brief-card'),
-  formAddCompetitor: document.getElementById('form-add-competitor'),
-  inputNewCompetitor: document.getElementById('input-new-competitor'),
-  btnAddCompetitor: document.getElementById('btn-add-competitor'),
-  competitorsGrid: document.getElementById('competitors-grid'),
-
-  // Brain OS View & Subtabs
-  brainSubtabButtons: Array.from(document.querySelectorAll('#brain-subtabs .subtab-btn[data-subtab]')),
-  subtabIdentity: document.getElementById('subtab-identity'),
-  subtabChecklist: document.getElementById('subtab-checklist'),
-  subtabGuide: document.getElementById('subtab-guide'),
-  subtabExport: document.getElementById('subtab-export'),
-
-  // Brain Identity
-  mahmoudProfileCard: document.getElementById('mahmoud-profile-card'),
-  mahmoudThinkingCard: document.getElementById('mahmoud-thinking-card'),
-  mahmoudInterestsList: document.getElementById('mahmoud-interests-list'),
-  mahmoudFollowingList: document.getElementById('mahmoud-following-list'),
-  formAddFollowing: document.getElementById('form-add-following'),
-  inputFollowingName: document.getElementById('input-following-name'),
-  inputFollowingType: document.getElementById('input-following-type'),
-  inputFollowingUrl: document.getElementById('input-following-url'),
-  inputFollowingWhy: document.getElementById('input-following-why'),
-  factorySeries: document.getElementById('factory-series'),
-  factoryPlatform: document.getElementById('factory-platform'),
-  factoryRadarSignal: document.getElementById('factory-radar-signal'),
-  factoryTopic: document.getElementById('factory-topic'),
-  btnCopyBrandFactory: document.getElementById('btn-copy-brand-factory'),
-  mahmoudLinksGrid: document.getElementById('mahmoud-links-grid'),
-  verifiedProofList: document.getElementById('verified-proof-list'),
-  workshopCheatsheetWrap: document.getElementById('workshop-cheatsheet-wrap'),
-
-  // Brain Checklist
-  checklistProgressCount: document.getElementById('checklist-progress-count'),
-  checklistProgressPct: document.getElementById('checklist-progress-pct'),
-  checklistProgressTrack: document.getElementById('checklist-progress-track'),
-  checklistProgressBar: document.getElementById('checklist-progress-bar'),
-  checklistStatusLabel: document.getElementById('checklist-status-label'),
-  btnResetChecklist: document.getElementById('btn-reset-checklist'),
-  checklistItems: document.getElementById('checklist-items'),
-
-  // Brain Mobile Guide
-  mobileGuideHero: document.getElementById('mobile-guide-hero'),
-  mobileGuideRoutines: document.getElementById('mobile-guide-routines'),
-  mobileInstallTips: document.getElementById('mobile-install-tips'),
-  pwaInstallStatus: document.getElementById('pwa-install-status'),
-
-  // Brain Export
-  superPromptSummary: document.getElementById('super-prompt-summary'),
-  btnCopySuperPrompt: document.getElementById('btn-copy-super-prompt'),
-  btnCopyMd: document.getElementById('btn-copy-md'),
-  btnCopyRadarMd: document.getElementById('btn-copy-radar-md'),
-  btnDownloadMd: document.getElementById('btn-download-md'),
-  btnDownloadCsv: document.getElementById('btn-download-csv'),
-  btnBackupJson: document.getElementById('btn-backup-json'),
-  inputRestoreJson: document.getElementById('input-restore-json'),
-  restoreJsonLabel: document.querySelector('label[for="input-restore-json"]'),
-  exportPreviewTabs: document.getElementById('export-preview-tabs'),
-  mdPreview: document.getElementById('md-preview'),
-  mdPreviewMeta: document.getElementById('md-preview-meta'),
 
   // Capture Modal
   modalCapture: document.getElementById('modal-capture'),
@@ -482,7 +575,7 @@ const dom = {
 };
 
 /* ==========================================================================
-   INLINE SVG ICONS (Zero Emoji UI Chrome)
+   INLINE SVG ICONS (Zero Raw Emojis in UI Chrome)
    ========================================================================== */
 
 const ICONS = {
@@ -500,7 +593,6 @@ const ICONS = {
   wave: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg>`,
   filter: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>`,
   arrowLeft: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
-  shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>`,
   trendUp: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>`,
   clock: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>`,
   bars: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>`,
@@ -623,20 +715,20 @@ function detectPlatformFromUrl(rawUrl) {
   }
 }
 
-/**
- * XSS-safe Markdown-to-HTML renderer for Client Master Briefs.
- * Escapes every input line with `escapeHtml` BEFORE transforming safe Markdown syntax.
- */
+function hasSelectOption(selectEl, value) {
+  if (!selectEl || !value) return false;
+  return Array.from(selectEl.options || []).some((opt) => opt.value === value);
+}
+
 function formatInlineMarkdownSafe(rawLine) {
   let text = escapeHtml(rawLine);
-
-  // Inline code: `token`
-  text = text.replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>');
-
-  // Bold: **text**
+  text = text.replace(/`([^`]+)`/g, (_match, inner) => {
+    const hasArabic = /[\u0600-\u06FF]/.test(inner);
+    return hasArabic
+      ? `<code class="md-inline-code is-arabic-code" dir="rtl">${inner}</code>`
+      : `<code class="md-inline-code" dir="ltr">${inner}</code>`;
+  });
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-
-  // Safe HTTP/HTTPS links styled as >=44px touch-friendly pills
   text = text.replace(/(https?:\/\/[^\s<>()]+)/g, (match) => {
     const cleaned = match.replace(/[.,;،]+$/, '');
     const trailing = match.slice(cleaned.length);
@@ -649,7 +741,6 @@ function formatInlineMarkdownSafe(rawLine) {
     }
     return `<a class="md-link-pill" href="${escapeHtml(safeHref)}" target="_blank" rel="noopener noreferrer">${ICONS.externalLink}<span dir="ltr">${escapeHtml(displayText)}</span></a>${trailing}`;
   });
-
   return text;
 }
 
@@ -676,37 +767,31 @@ function renderSafeMarkdownToHtml(markdownText) {
       closeLists();
       continue;
     }
-
     if (/^---+$/.test(trimmed)) {
       closeLists();
       out.push('<hr class="sheet-divider">');
       continue;
     }
-
     if (trimmed.startsWith('### ')) {
       closeLists();
       out.push(`<h5>${formatInlineMarkdownSafe(trimmed.slice(4))}</h5>`);
       continue;
     }
-
     if (trimmed.startsWith('## ')) {
       closeLists();
       out.push(`<h4>${formatInlineMarkdownSafe(trimmed.slice(3))}</h4>`);
       continue;
     }
-
     if (trimmed.startsWith('# ')) {
       closeLists();
       out.push(`<h3>${formatInlineMarkdownSafe(trimmed.slice(2))}</h3>`);
       continue;
     }
-
     if (trimmed.startsWith('> ')) {
       closeLists();
       out.push(`<blockquote>${formatInlineMarkdownSafe(trimmed.slice(2))}</blockquote>`);
       continue;
     }
-
     const ulMatch = rawLine.match(/^\s*[-*]\s+(.*)$/);
     if (ulMatch) {
       if (inOl) {
@@ -720,7 +805,6 @@ function renderSafeMarkdownToHtml(markdownText) {
       out.push(`<li>${formatInlineMarkdownSafe(ulMatch[1])}</li>`);
       continue;
     }
-
     const olMatch = rawLine.match(/^\s*\d+\.\s+(.*)$/);
     if (olMatch) {
       if (inUl) {
@@ -734,7 +818,6 @@ function renderSafeMarkdownToHtml(markdownText) {
       out.push(`<li>${formatInlineMarkdownSafe(olMatch[1])}</li>`);
       continue;
     }
-
     closeLists();
     out.push(`<p>${formatInlineMarkdownSafe(trimmed)}</p>`);
   }
@@ -817,27 +900,66 @@ function getUniqueClientCompetitors(client, entries) {
   for (const e of entries || []) {
     addName(e.competitorName);
   }
-
   return list;
+}
+
+function loadCustomFollowing() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_FOLLOWING_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomFollowing(list) {
+  try {
+    localStorage.setItem(STORAGE_CUSTOM_FOLLOWING_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadCustomInterests() {
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_INTERESTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomInterests(list) {
+  try {
+    localStorage.setItem(STORAGE_CUSTOM_INTERESTS_KEY, JSON.stringify(list));
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 /* ==========================================================================
    TOAST NOTIFICATIONS
    ========================================================================== */
 
-function showToast(message, type = 'info', durationMs = 3200) {
+let activeToastTimer = null;
+
+function showToast(message, type = 'info', durationMs = 3000) {
   if (!dom.toastContainer || !message) return;
+  if (activeToastTimer) {
+    window.clearTimeout(activeToastTimer);
+    activeToastTimer = null;
+  }
+  dom.toastContainer.innerHTML = '';
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.textContent = String(message);
   dom.toastContainer.appendChild(toast);
 
-  while (dom.toastContainer.children.length > 3) {
-    dom.toastContainer.firstElementChild?.remove();
-  }
-
-  window.setTimeout(() => {
+  activeToastTimer = window.setTimeout(() => {
     toast.remove();
+    activeToastTimer = null;
   }, durationMs);
 }
 
@@ -854,7 +976,8 @@ function isStandaloneMode() {
 
 function isIosSafari() {
   const ua = window.navigator.userAgent || '';
-  const isIos = /iPad|iPhone|iPod/.test(ua) ||
+  const isIos =
+    /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS/i.test(ua);
   return isIos && isSafari;
@@ -936,9 +1059,7 @@ function consumeShareTargetParams() {
   const rawText = (params.get('shared_text') || '').trim();
   const rawUrl = (params.get('shared_url') || '').trim();
 
-  if (!rawTitle && !rawText && !rawUrl) {
-    return null;
-  }
+  if (!rawTitle && !rawText && !rawUrl) return null;
 
   const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
   try {
@@ -959,9 +1080,7 @@ function consumeShareTargetParams() {
   }
 
   const noteParts = [];
-  if (rawTitle && rawTitle !== resolvedUrl) {
-    noteParts.push(rawTitle);
-  }
+  if (rawTitle && rawTitle !== resolvedUrl) noteParts.push(rawTitle);
   if (remainingText && remainingText !== rawTitle && remainingText !== resolvedUrl) {
     noteParts.push(remainingText);
   }
@@ -975,11 +1094,12 @@ function consumeShareTargetParams() {
 }
 
 /* ==========================================================================
-   MODAL & VIEW NAVIGATION
+   MODAL LOCK & 5-VIEW + SUB-TAB NAVIGATION
    ========================================================================== */
 
 function syncBodyModalLock() {
   const anyOpen =
+    (dom.modalWizard && !dom.modalWizard.hidden) ||
     (dom.modalIdea && !dom.modalIdea.hidden) ||
     (dom.modalCapture && !dom.modalCapture.hidden) ||
     (dom.modalRadar && !dom.modalRadar.hidden) ||
@@ -988,61 +1108,108 @@ function syncBodyModalLock() {
   document.body.classList.toggle('modal-open', Boolean(anyOpen));
 }
 
-function switchBrainSubtab(subtabName) {
-  const target = ['identity', 'checklist', 'guide', 'export'].includes(subtabName)
-    ? subtabName
-    : 'identity';
-  state.activeBrainSubtab = target;
+function switchRadarSubtab(tabName) {
+  const target = tabName === 'manual' ? 'manual' : 'auto';
+  state.activeRadarSubtab = target;
 
   const panelMap = {
-    identity: dom.subtabIdentity,
-    checklist: dom.subtabChecklist,
-    guide: dom.subtabGuide,
-    export: dom.subtabExport,
+    auto: dom.radarPanelAuto,
+    manual: dom.radarPanelManual,
   };
-
   for (const [key, panel] of Object.entries(panelMap)) {
     if (!panel) continue;
     const isActive = key === target;
     panel.hidden = !isActive;
     panel.classList.toggle('is-active', isActive);
   }
+  for (const btn of dom.radarSubtabButtons) {
+    const isActive = btn.dataset.radarTab === target;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  }
+}
 
-  for (const btn of dom.brainSubtabButtons) {
-    const isActive = btn.dataset.subtab === target;
+function switchClientsSubtab(tabName) {
+  const target = tabName === 'sop' ? 'sop' : 'brief';
+  state.activeClientsSubtab = target;
+
+  const panelMap = {
+    brief: dom.clientsPanelBrief,
+    sop: dom.clientsPanelSop,
+  };
+  for (const [key, panel] of Object.entries(panelMap)) {
+    if (!panel) continue;
+    const isActive = key === target;
+    panel.hidden = !isActive;
+    panel.classList.toggle('is-active', isActive);
+  }
+  for (const btn of dom.clientsSubtabButtons) {
+    const isActive = btn.dataset.clientsTab === target;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  }
+}
+
+function switchLibrarySubtab(tabName) {
+  const target = ['courses', 'persona', 'tools'].includes(tabName)
+    ? tabName
+    : 'courses';
+  state.activeLibrarySubtab = target;
+
+  const panelMap = {
+    courses: dom.libraryPanelCourses,
+    persona: dom.libraryPanelPersona,
+    tools: dom.libraryPanelTools,
+  };
+  for (const [key, panel] of Object.entries(panelMap)) {
+    if (!panel) continue;
+    const isActive = key === target;
+    panel.hidden = !isActive;
+    panel.classList.toggle('is-active', isActive);
+  }
+  for (const btn of dom.librarySubtabButtons) {
+    const isActive = btn.dataset.libraryTab === target;
     btn.classList.toggle('is-active', isActive);
     btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
   }
 
-  if (target === 'export') {
-    renderExportPreview();
-  } else if (target === 'guide') {
-    updateInstallStatusUI();
-  } else if (target === 'checklist') {
+  if (target === 'tools') {
     renderChecklistView();
+    renderExportPreview();
+    updateInstallStatusUI();
   }
 }
 
 function switchView(viewName, options = {}) {
-  let target = viewName;
-  let subtabOverride = options.subtab || '';
+  let target = String(viewName || 'today');
+  let subtab = options.subtab || '';
 
-  if (target === 'export') {
-    target = 'brain';
-    subtabOverride = subtabOverride || 'export';
+  // Clean compatibility aliases
+  if (target === 'board') {
+    target = 'clients-hub';
+    subtab = subtab || 'sop';
+  } else if (target === 'competitors') {
+    target = 'clients-hub';
+    subtab = subtab || 'brief';
+  } else if (target === 'brain' || target === 'export') {
+    target = 'library';
+    if (subtab === 'identity') subtab = 'persona';
+    else if (subtab === 'checklist' || subtab === 'export' || subtab === 'guide' || target === 'export') {
+      subtab = 'tools';
+    }
   }
 
-  if (!['ideas', 'board', 'radar', 'competitors', 'brain'].includes(target)) {
-    target = 'ideas';
+  if (!['today', 'ideas', 'radar', 'clients-hub', 'library'].includes(target)) {
+    target = 'today';
   }
   state.activeView = target;
 
   const viewMap = {
+    today: dom.viewToday,
     ideas: dom.viewIdeas,
-    board: dom.viewBoard,
     radar: dom.viewRadar,
-    competitors: dom.viewCompetitors,
-    brain: dom.viewBrain,
+    'clients-hub': dom.viewClientsHub,
+    library: dom.viewLibrary,
   };
 
   for (const [key, section] of Object.entries(viewMap)) {
@@ -1064,32 +1231,43 @@ function switchView(viewName, options = {}) {
 
   if (dom.btnOpenCapture) {
     const fabLabel =
-      target === 'ideas'
-        ? 'إضافة فكرة أو ريفرنس جديد'
-        : target === 'radar'
-          ? 'رصد تريند أو إشارة رادار جديدة'
-          : 'إضافة ملاحظة تحليل جديدة';
+      target === 'today'
+        ? 'فتح معالج كتابة البوست أو حفظ فكرة'
+        : target === 'ideas'
+          ? 'إضافة فكرة أو ريفرنس جديد'
+          : target === 'radar'
+            ? 'رصد تريند أو إشارة رادار جديدة'
+            : target === 'clients-hub'
+              ? 'إضافة ملاحظة تحليل SOP جديدة'
+              : 'فتح معالج كتابة البوست';
     dom.btnOpenCapture.setAttribute('aria-label', fabLabel);
   }
 
-  if (target === 'ideas') {
+  if (target === 'today') {
+    renderTodayDashboard();
+  } else if (target === 'ideas') {
     renderIdeasBentoDashboard();
     renderIdeasClientsPanel();
     renderIdeasFilterControls();
     renderIdeasList();
-  } else if (target === 'competitors') {
-    renderClientMasterBrief();
-    renderCompetitorsView();
   } else if (target === 'radar') {
+    if (subtab) switchRadarSubtab(subtab);
     renderAutoRadarBadges();
+    renderAutoPersonaFilters();
     renderAutoNicheFilters();
     syncAutoBrandFilterOptions();
     renderAutoInboxList();
     renderRadarChannelChips();
     renderRadarLaunchers();
     renderRadarSignalsList();
-  } else if (target === 'brain') {
-    switchBrainSubtab(subtabOverride || state.activeBrainSubtab);
+  } else if (target === 'clients-hub') {
+    if (subtab) switchClientsSubtab(subtab);
+    renderClientMasterBrief();
+    renderCompetitorsView();
+    renderSopCoverage();
+    renderFilterDimensions();
+  } else if (target === 'library') {
+    switchLibrarySubtab(subtab || state.activeLibrarySubtab);
   }
 }
 
@@ -1167,6 +1345,7 @@ async function refreshIdeasData() {
   renderIdeasClientsPanel();
   renderIdeasFilterControls();
   await renderIdeasList();
+  renderTodayDashboard();
   renderExportPreview();
 }
 
@@ -1225,6 +1404,7 @@ async function refreshWorkspaceData() {
   syncCompetitorSelectors(knownCompetitors);
   syncRadarClientOptions();
   syncIdeaClientOptions();
+  syncWizardClientOptions();
   await refreshIdeasData();
   await refreshAutoInboxData();
   renderSopCoverage();
@@ -1233,11 +1413,11 @@ async function refreshWorkspaceData() {
   renderRadarChannelChips();
   renderRadarLaunchers();
   renderRadarSignalsList();
-  syncBrandFactoryRadarOptions();
   renderClientMasterBrief();
   renderCompetitorsView();
   renderExportPreview();
   renderClientsList();
+  renderTodayDashboard();
 }
 
 async function applyEntryFiltersAndRender() {
@@ -1252,30 +1432,549 @@ async function applyEntryFiltersAndRender() {
 }
 
 /* ==========================================================================
-   RENDERERS: VIEW 0 — BENTO DASHBOARD, 4 SVG CHARTS, IDEA BANK & MODAL (v5)
+   VIEW 1 RENDERER: اليوم — GUIDED EXECUTIVE HOME & TOP 3 LIVE PICKS
+   ========================================================================== */
+
+function selectTopThreeTodayPicks() {
+  const pool = (state.allAutoInbox || []).filter(
+    (item) => item && String(item.status || 'new').toLowerCase() !== 'dismissed'
+  );
+  if (pool.length === 0) return [];
+
+  const sorted = [...pool].sort((a, b) => {
+    const newA = String(a.status || 'new') === 'new' ? 1 : 0;
+    const newB = String(b.status || 'new') === 'new' ? 1 : 0;
+    if (newB !== newA) return newB - newA;
+    const confDiff = (Number(b.confidence) || 0) - (Number(a.confidence) || 0);
+    if (confDiff !== 0) return confDiff;
+    return (Date.parse(b.publishedAt || b.fetchedAt || '') || 0) -
+      (Date.parse(a.publishedAt || a.fetchedAt || '') || 0);
+  });
+
+  const usedIds = new Set();
+  const picks = [];
+
+  const claim = (predicate, slotLabel, slotCls) => {
+    const found = sorted.find((item) => !usedIds.has(item.id) && predicate(item));
+    if (found) {
+      usedIds.add(found.id);
+      picks.push({ item: found, slotLabel, slotCls });
+      return true;
+    }
+    return false;
+  };
+
+  // Pick 1: Egypt Street / Google Trends Today
+  claim(
+    (item) => item.matchedNicheId === 'niche_egypt_trends',
+    'تريند مصر اليوم',
+    'is-egypt'
+  );
+
+  // Pick 2: Mahmoud Personal Brand (Pro or Human)
+  const gotPersonal = claim(
+    (item) =>
+      item.personaTag === 'mahmoud_pro' ||
+      item.personaTag === 'mahmoud_human' ||
+      item.matchedClientId === 'client-mahmoud-workshop',
+    'لبراندك الشخصي',
+    'is-mahmoud'
+  );
+  if (gotPersonal) {
+    const lastPick = picks[picks.length - 1];
+    if (lastPick.item.personaTag === 'mahmoud_human') {
+      lastPick.slotLabel = 'محمود الإنسان';
+    } else {
+      lastPick.slotLabel = 'محمود المهني';
+    }
+  }
+
+  // Pick 3: Active Client (or top Client Work item)
+  const activeClient = getActiveClient();
+  const activeIsClient =
+    activeClient && activeClient.id !== 'client-mahmoud-workshop';
+  let gotClient = false;
+  if (activeIsClient) {
+    gotClient = claim(
+      (item) => item.matchedClientId === activeClient.id,
+      `للعميل: ${truncateAxisLabel(activeClient.name, 14)}`,
+      'is-client'
+    );
+  }
+  if (!gotClient) {
+    const gotAnyClient = claim(
+      (item) =>
+        item.personaTag === 'client_work' ||
+        (item.matchedClientId && item.matchedClientId !== 'client-mahmoud-workshop'),
+      'لعميل من عملائك',
+      'is-client'
+    );
+    if (gotAnyClient) {
+      const p = picks[picks.length - 1];
+      const clientObj = getClientById(p.item.matchedClientId);
+      const labelName = truncateAxisLabel(
+        clientObj?.name || p.item.matchedClientName || 'عميل نشط',
+        14
+      );
+      p.slotLabel = `عميل · ${labelName}`;
+    }
+  }
+
+  // Top up to 3 if any slot was empty
+  while (picks.length < 3 && picks.length < sorted.length) {
+    const nextItem = sorted.find((i) => !usedIds.has(i.id));
+    if (!nextItem) break;
+    usedIds.add(nextItem.id);
+    picks.push({
+      item: nextItem,
+      slotLabel: nextItem.matchedNicheLabel || 'فرصة جاهزة',
+      slotCls: 'is-mahmoud',
+    });
+  }
+
+  return picks;
+}
+
+function renderTodayDashboard() {
+  const analytics = computeIdeaAnalytics(state.allIdeas, state.clients);
+  const newRadarCount = (state.allAutoInbox || []).filter(
+    (item) => String(item.status || 'new').toLowerCase() === 'new'
+  ).length;
+
+  if (dom.todayStatIdeas) dom.todayStatIdeas.textContent = String(analytics.totalIdeas);
+  if (dom.todayStatRadar) dom.todayStatRadar.textContent = String(newRadarCount);
+  if (dom.todayStatExec) dom.todayStatExec.textContent = `${analytics.executionPct}%`;
+  if (dom.todayStatClients) dom.todayStatClients.textContent = String(analytics.activeClientsCount);
+
+  if (dom.todaySyncPulse) {
+    const totalInbox = state.allAutoInbox.length;
+    const syncIso =
+      state.lastAutoSyncMeta?.syncedAt ||
+      state.lastAutoSyncMeta?.generatedAt ||
+      '';
+    const syncTime = syncIso ? formatEntryDate(syncIso) : 'الآن';
+    const modeInfo =
+      SOURCE_MODE_META[state.lastAutoSyncMeta?.sourceMode] ||
+      SOURCE_MODE_META.auto_feed_json;
+    dom.todaySyncPulse.textContent =
+      totalInbox > 0
+        ? `${formatArabicCount(newRadarCount, 'تريند جديد', 'تريندين جديدين', 'تريندات جديدة')} · ${modeInfo.labelAr} · ${syncTime}`
+        : 'اضغط «هات تريندات اليوم لايف» لجلب أحدث الفرص الآن';
+  }
+
+  if (!dom.todayTopPicks) return;
+
+  const picks = selectTopThreeTodayPicks();
+  if (picks.length === 0) {
+    dom.todayTopPicks.innerHTML = `
+      <div class="card empty-state" style="grid-column: 1 / -1;">
+        <h4 class="empty-title">جاري تجهيز أقوى 3 فرص ليك النهارده</h4>
+        <p class="empty-desc">اضغط على «1 · هات تريندات اليوم لايف» فوق لتحديث تريندات مصر والعملاء فوراً</p>
+      </div>
+    `;
+    return;
+  }
+
+  dom.todayTopPicks.innerHTML = picks
+    .map(({ item, slotLabel, slotCls }) => {
+      const isSaved = String(item.status || 'new').toLowerCase() === 'saved';
+      const promoteBtn = isSaved
+        ? `
+          <button type="button" class="btn btn-secondary auto-btn-promoted" data-action="open-promoted-idea" data-auto-id="${escapeHtml(item.id)}">
+            ${ICONS.check}
+            <span>في البنك</span>
+          </button>
+        `
+        : `
+          <button type="button" class="btn btn-secondary" data-action="promote-auto-item" data-auto-id="${escapeHtml(item.id)}">
+            ${ICONS.plus}
+            <span>لبنك الأفكار</span>
+          </button>
+        `;
+
+      return `
+        <article class="today-pick-card" data-auto-id="${escapeHtml(item.id)}">
+          <div class="today-pick-top">
+            <div class="today-pick-badges">
+              <span class="today-slot-pill ${slotCls}">${escapeHtml(slotLabel)}</span>
+              <span class="auto-confidence-pill mono-stat" dir="ltr">${Math.round(Number(item.confidence) || 85)}%</span>
+            </div>
+            <span class="today-pick-source">${escapeHtml(item.sourceName || 'مصدر حي')}</span>
+            <h4 class="today-pick-title" dir="auto">${escapeHtml(item.title)}</h4>
+            ${
+              item.suggestedAngle
+                ? `<p class="today-pick-angle">${escapeHtml(item.suggestedAngle)}</p>`
+                : ''
+            }
+          </div>
+
+          <div class="today-pick-actions">
+            <button type="button" class="btn btn-primary" data-action="wizard-from-auto" data-auto-id="${escapeHtml(item.id)}">
+              ${ICONS.spark}
+              <span>اكتب بوست منها</span>
+            </button>
+            ${promoteBtn}
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
+/* ==========================================================================
+   MODAL WIZARD: INTERACTIVE 3-STEP GUIDED POST & DESIGN BRIEF WIZARD (v7)
+   ========================================================================== */
+
+function populateWizardStaticControls() {
+  if (dom.wizardStyleSelect) {
+    dom.wizardStyleSelect.innerHTML = [
+      '<option value="">بدون أسلوب محدد (صوتك الطبيعي)</option>',
+      ...(FOLLOWED_VOICE_STYLES || []).map(
+        (s) =>
+          `<option value="${escapeHtml(s.id)}">${escapeHtml(s.sourceNameAr)} · ${escapeHtml(s.mechanismNameEn)}</option>`
+      ),
+    ].join('');
+  }
+
+  if (dom.wizardFrameworkSelect) {
+    dom.wizardFrameworkSelect.innerHTML = [
+      '<option value="">بدون إطار محدد</option>',
+      ...(MAHMOUD_COURSES_AND_TOOLKIT?.frameworks || []).map(
+        (fw) =>
+          `<option value="${escapeHtml(fw.id)}">${escapeHtml(fw.nameAr)} · ${escapeHtml(fw.nameEn)}</option>`
+      ),
+    ].join('');
+  }
+}
+
+function syncWizardClientOptions() {
+  if (!dom.wizardClientSelect) return;
+  const nonWorkshopClients = state.clients.filter(
+    (c) => c.id !== 'client-mahmoud-workshop'
+  );
+  const ordered = nonWorkshopClients.length > 0 ? nonWorkshopClients : state.clients;
+
+  dom.wizardClientSelect.innerHTML = ordered
+    .map(
+      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`
+    )
+    .join('');
+
+  if (wizardState.clientId && hasSelectOption(dom.wizardClientSelect, wizardState.clientId)) {
+    dom.wizardClientSelect.value = wizardState.clientId;
+  } else if (
+    state.activeClientId &&
+    hasSelectOption(dom.wizardClientSelect, state.activeClientId)
+  ) {
+    wizardState.clientId = state.activeClientId;
+    dom.wizardClientSelect.value = state.activeClientId;
+  } else if (ordered[0]) {
+    wizardState.clientId = ordered[0].id;
+    dom.wizardClientSelect.value = ordered[0].id;
+  }
+  renderWizardClientPreview();
+}
+
+function renderWizardClientPreview() {
+  if (!dom.wizardClientPreview) return;
+  const client = getClientById(wizardState.clientId);
+  if (!client) {
+    dom.wizardClientPreview.textContent = '';
+    return;
+  }
+  const bits = [client.niche, client.tone ? `النبرة: ${client.tone}` : '']
+    .filter(Boolean)
+    .join(' · ');
+  dom.wizardClientPreview.textContent = bits;
+}
+
+function renderWizardLiveItemBanner() {
+  if (!dom.wizardLiveItemBanner || !dom.wizardLiveItemTitle) return;
+  if (!wizardState.liveItem) {
+    dom.wizardLiveItemBanner.hidden = true;
+    dom.wizardLiveItemTitle.textContent = '';
+    return;
+  }
+  dom.wizardLiveItemTitle.textContent = wizardState.liveItem.title || 'فرصة مرفقة';
+  dom.wizardLiveItemBanner.hidden = false;
+}
+
+function renderWizardPersonaUI() {
+  if (dom.wizardPersonaCards) {
+    const cards = dom.wizardPersonaCards.querySelectorAll('[data-wizard-persona]');
+    for (const card of cards) {
+      const isSelected = card.dataset.wizardPersona === wizardState.personaMode;
+      card.classList.toggle('is-selected', isSelected);
+      card.setAttribute('aria-checked', isSelected ? 'true' : 'false');
+    }
+  }
+
+  if (dom.wizardProSeriesWrap) {
+    dom.wizardProSeriesWrap.hidden = wizardState.personaMode !== 'mahmoud_pro';
+  }
+  if (dom.wizardHumanNoteWrap) {
+    dom.wizardHumanNoteWrap.hidden = wizardState.personaMode !== 'mahmoud_human';
+  }
+  if (dom.wizardClientSelectWrap) {
+    dom.wizardClientSelectWrap.hidden = wizardState.personaMode !== 'client';
+  }
+
+  if (dom.wizardSeriesPills) {
+    const pills = dom.wizardSeriesPills.querySelectorAll('[data-wizard-series]');
+    for (const pill of pills) {
+      const isActive = pill.dataset.wizardSeries === wizardState.seriesId;
+      pill.classList.toggle('is-active', isActive);
+      pill.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+  }
+
+  renderWizardClientPreview();
+}
+
+function renderWizardStep2UI() {
+  if (dom.wizardPlatformPills) {
+    const pills = dom.wizardPlatformPills.querySelectorAll('[data-wizard-platform]');
+    for (const pill of pills) {
+      const isActive = pill.dataset.wizardPlatform === wizardState.platformMode;
+      pill.classList.toggle('is-active', isActive);
+      pill.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
+  }
+
+  if (dom.wizardStyleSelect) {
+    dom.wizardStyleSelect.value = wizardState.styleId || '';
+  }
+  if (dom.wizardStyleHint) {
+    const styleObj = wizardState.styleId
+      ? getFollowedVoiceStyleById(wizardState.styleId)
+      : null;
+    if (styleObj) {
+      dom.wizardStyleHint.textContent = `بصمة محمود: ${styleObj.mahmoudTwistAr}`;
+      dom.wizardStyleHint.hidden = false;
+    } else {
+      dom.wizardStyleHint.hidden = true;
+    }
+  }
+
+  if (dom.wizardFrameworkSelect) {
+    dom.wizardFrameworkSelect.value = wizardState.frameworkId || '';
+  }
+  if (dom.wizardFrameworkHint) {
+    const fwObj = wizardState.frameworkId
+      ? getFrameworkById(wizardState.frameworkId)
+      : null;
+    if (fwObj) {
+      dom.wizardFrameworkHint.textContent = `المعادلة: ${fwObj.oneLineFormulaAr}`;
+      dom.wizardFrameworkHint.hidden = false;
+    } else {
+      dom.wizardFrameworkHint.hidden = true;
+    }
+  }
+
+  if (dom.wizardTopic && dom.wizardTopic.value !== wizardState.topic) {
+    dom.wizardTopic.value = wizardState.topic;
+  }
+}
+
+function renderWizardStep3Prompt() {
+  const selectedClient =
+    wizardState.personaMode === 'client'
+      ? getClientById(wizardState.clientId) || getActiveClient()
+      : null;
+
+  const resolvedSeries =
+    wizardState.personaMode === 'mahmoud_human'
+      ? 'kawalees_elwarsha'
+      : wizardState.personaMode === 'mahmoud_pro'
+        ? wizardState.seriesId || 'warshat_ellaham'
+        : '';
+
+  const promptText = buildGuidedWizardPrompt({
+    personaMode: wizardState.personaMode,
+    client: selectedClient,
+    platformMode: wizardState.platformMode,
+    seriesId: resolvedSeries,
+    styleId: wizardState.styleId,
+    frameworkId: wizardState.frameworkId,
+    topic: wizardState.topic,
+    liveItem: wizardState.liveItem,
+    customFollowing: loadCustomFollowing(),
+    customInterests: loadCustomInterests(),
+  });
+
+  wizardState.generatedPrompt = promptText;
+
+  if (dom.wizardPromptPreview) {
+    dom.wizardPromptPreview.textContent = promptText;
+  }
+
+  if (dom.wizardSummaryChips) {
+    const personaLabel =
+      wizardState.personaMode === 'mahmoud_human'
+        ? 'محمود الإنسان · #كواليس_الورشة'
+        : wizardState.personaMode === 'client'
+          ? `عميل: ${selectedClient?.name || 'مختار'}`
+          : `محمود المهني · ${wizardState.seriesId === 'taht_elberwaz' ? '#تحت_البرواز' : '#ورشة_اللحام'}`;
+    const platformLabel =
+      WIZARD_PLATFORM_LABELS[wizardState.platformMode] || 'كل الـ 4 منصات';
+    const styleObj = wizardState.styleId
+      ? getFollowedVoiceStyleById(wizardState.styleId)
+      : null;
+    const fwObj = wizardState.frameworkId
+      ? getFrameworkById(wizardState.frameworkId)
+      : null;
+
+    const chips = [
+      `<span class="series-tag">${escapeHtml(personaLabel)}</span>`,
+      `<span class="platform-tag">${escapeHtml(platformLabel)}</span>`,
+      styleObj ? `<span class="channel-tag">أسلوب: ${escapeHtml(styleObj.sourceNameAr)}</span>` : '',
+      fwObj ? `<span class="awareness-tag">إطار: ${escapeHtml(fwObj.nameAr)}</span>` : '',
+    ].filter(Boolean);
+
+    dom.wizardSummaryChips.innerHTML = chips.join('');
+  }
+}
+
+function setWizardStep(stepNum) {
+  const target = Math.max(1, Math.min(3, Number(stepNum) || 1));
+  wizardState.step = target;
+
+  const panels = [dom.wizardStep1, dom.wizardStep2, dom.wizardStep3];
+  panels.forEach((panel, idx) => {
+    if (!panel) return;
+    const isActive = idx + 1 === target;
+    panel.hidden = !isActive;
+    panel.classList.toggle('is-active', isActive);
+  });
+
+  if (dom.wizardStepper) {
+    const tabs = dom.wizardStepper.querySelectorAll('[data-wizard-step-nav]');
+    for (const tab of tabs) {
+      const n = Number(tab.dataset.wizardStepNav);
+      tab.classList.toggle('is-active', n === target);
+      tab.classList.toggle('is-completed', n < target);
+      tab.setAttribute('aria-selected', n === target ? 'true' : 'false');
+    }
+  }
+
+  if (dom.btnWizardPrev) {
+    dom.btnWizardPrev.hidden = target === 1;
+  }
+  if (dom.btnWizardNext) {
+    dom.btnWizardNext.hidden = target === 3;
+    const nextLabel = dom.btnWizardNext.querySelector('span');
+    if (nextLabel) {
+      nextLabel.textContent = target === 2 ? 'توليد البرومبت و Design Brief' : 'التالي';
+    }
+  }
+
+  if (target === 1) {
+    renderWizardPersonaUI();
+  } else if (target === 2) {
+    renderWizardStep2UI();
+  } else if (target === 3) {
+    renderWizardStep3Prompt();
+  }
+}
+
+function openWizardModal(options = {}) {
+  if (!dom.modalWizard) return;
+  lastFocusedBeforeModal = document.activeElement;
+
+  const {
+    personaMode = '',
+    clientId = '',
+    seriesId = '',
+    platformMode = 'all_4',
+    styleId = '',
+    frameworkId = '',
+    topic = '',
+    liveItem = null,
+    initialStep = 1,
+  } = options;
+
+  let resolvedPersona = personaMode;
+  let resolvedClientId = clientId;
+  let resolvedSeries = seriesId;
+  let resolvedStyle = styleId;
+
+  if (liveItem && typeof liveItem === 'object') {
+    if (!resolvedPersona) {
+      if (liveItem.personaTag === 'mahmoud_human') {
+        resolvedPersona = 'mahmoud_human';
+      } else if (liveItem.personaTag === 'mahmoud_pro') {
+        resolvedPersona = 'mahmoud_pro';
+      } else if (
+        liveItem.personaTag === 'client_work' ||
+        (liveItem.matchedClientId && liveItem.matchedClientId !== 'client-mahmoud-workshop')
+      ) {
+        resolvedPersona = 'client';
+        resolvedClientId = resolvedClientId || liveItem.matchedClientId || '';
+      } else {
+        resolvedPersona = 'mahmoud_pro';
+      }
+    }
+    if (!resolvedSeries && liveItem.suggestedSeries) {
+      if (String(liveItem.suggestedSeries).includes('تحت_البرواز')) {
+        resolvedSeries = 'taht_elberwaz';
+      } else if (String(liveItem.suggestedSeries).includes('كواليس_الورشة')) {
+        resolvedSeries = 'kawalees_elwarsha';
+      }
+    }
+    if (!resolvedStyle && liveItem.styleHookId) {
+      resolvedStyle = liveItem.styleHookId;
+    }
+  }
+
+  wizardState.personaMode = ['mahmoud_pro', 'mahmoud_human', 'client'].includes(resolvedPersona)
+    ? resolvedPersona
+    : 'mahmoud_pro';
+  wizardState.clientId = resolvedClientId || state.activeClientId || '';
+  wizardState.seriesId = resolvedSeries || 'warshat_ellaham';
+  wizardState.platformMode = platformMode || 'all_4';
+  wizardState.styleId = resolvedStyle || '';
+  wizardState.frameworkId = frameworkId || '';
+  wizardState.topic = String(topic || '');
+  wizardState.liveItem = liveItem || null;
+
+  syncWizardClientOptions();
+  renderWizardLiveItemBanner();
+  renderWizardPersonaUI();
+  renderWizardStep2UI();
+  setWizardStep(initialStep);
+
+  dom.modalWizard.hidden = false;
+  syncBodyModalLock();
+  dom.btnCloseWizardX?.focus();
+}
+
+function closeWizardModal() {
+  if (!dom.modalWizard || dom.modalWizard.hidden) return;
+  dom.modalWizard.hidden = true;
+  syncBodyModalLock();
+  if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+    lastFocusedBeforeModal.focus();
+  }
+}
+
+/* ==========================================================================
+   VIEW 2 RENDERERS: BENTO DASHBOARD, 4 SVG CHARTS, IDEA BANK & MODAL
    ========================================================================== */
 
 function populateIdeaStaticSelects() {
   if (dom.ideaStatus) {
     dom.ideaStatus.innerHTML = Object.values(IDEA_STATUS_META)
-      .map(
-        (st) =>
-          `<option value="${escapeHtml(st.id)}">${escapeHtml(st.labelAr)}</option>`
-      )
+      .map((st) => `<option value="${escapeHtml(st.id)}">${escapeHtml(st.labelAr)}</option>`)
       .join('');
   }
-
   if (dom.ideaPlatform) {
     dom.ideaPlatform.innerHTML = PLATFORMS.map(
-      (p) =>
-        `<option value="${escapeHtml(p.id)}">${escapeHtml(p.labelAr)} · ${escapeHtml(p.labelEn)}</option>`
+      (p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.labelAr)} · ${escapeHtml(p.labelEn)}</option>`
     ).join('');
   }
-
   if (dom.ideaFormat) {
     dom.ideaFormat.innerHTML = IDEA_FORMATS.map(
-      (f) =>
-        `<option value="${escapeHtml(f.id)}">${escapeHtml(f.labelAr)}</option>`
+      (f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.labelAr)}</option>`
     ).join('');
   }
 }
@@ -1284,9 +1983,7 @@ function syncIdeaClientOptions() {
   if (!dom.ideaClient) return;
   const currentValue = dom.ideaClient.value;
   const options = [
-    ...state.clients.map(
-      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`
-    ),
+    ...state.clients.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`),
     `<option value="">عام / بدون عميل محدد</option>`,
   ];
   dom.ideaClient.innerHTML = options.join('');
@@ -1309,8 +2006,7 @@ function syncIdeaMonthFilterOptions() {
   dom.filterIdeaMonth.innerHTML = [
     `<option value="">كل الشهور</option>`,
     ...sortedMonths.map(
-      (m) =>
-        `<option value="${escapeHtml(m)}"${m === selectedMonth ? ' selected' : ''}>شهر ${escapeHtml(m)}</option>`
+      (m) => `<option value="${escapeHtml(m)}"${m === selectedMonth ? ' selected' : ''}>شهر ${escapeHtml(m)}</option>`
     ),
   ].join('');
 }
@@ -1324,7 +2020,6 @@ function renderIdeasFilterControls() {
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
   }
-
   if (dom.ideasStatusFilters) {
     const statusBtns = dom.ideasStatusFilters.querySelectorAll('[data-idea-status]');
     for (const btn of statusBtns) {
@@ -1340,7 +2035,6 @@ function buildStatusChartHtml(analytics) {
   const done = analytics.doneCount || 0;
   const inProg = analytics.inProgressCount || 0;
   const bank = analytics.bankCount || 0;
-
   const barW = 220;
   const doneW = total > 0 ? Math.round((done / total) * barW) : 0;
   const progW = total > 0 ? Math.round((inProg / total) * barW) : 0;
@@ -1355,7 +2049,6 @@ function buildStatusChartHtml(analytics) {
       </div>
       <span class="bento-big-num mono-stat">${total}</span>
     </div>
-
     <div class="bento-svg-wrap">
       <svg class="bento-status-svg" direction="ltr" viewBox="0 0 220 34" role="img" aria-label="شريط توزيع حالات الأفكار: تمت ${done} وشغال عليها ${inProg} وفي البنك ${bank}">
         <defs>
@@ -1363,16 +2056,15 @@ function buildStatusChartHtml(analytics) {
             <rect x="0" y="0" width="220" height="34" rx="10"></rect>
           </clipPath>
         </defs>
-        <rect x="0.5" y="0.5" width="219" height="33" rx="10" fill="#1A1D24" stroke="#262A34"></rect>
+        <rect x="0.5" y="0.5" width="219" height="33" rx="10" fill="#171A22" stroke="rgba(255,255,255,0.09)"></rect>
         <g clip-path="url(#mastara-status-clip)">
           ${doneW > 0 ? `<rect x="0" y="0" width="${doneW}" height="34" fill="#14AE5C"></rect>` : ''}
           ${progW > 0 ? `<rect x="${doneW}" y="0" width="${progW}" height="34" fill="#FF6A00"></rect>` : ''}
-          ${bankW > 0 ? `<rect x="${doneW + progW}" y="0" width="${bankW}" height="34" fill="#282E3C"></rect>` : ''}
+          ${bankW > 0 ? `<rect x="${doneW + progW}" y="0" width="${bankW}" height="34" fill="#2A303E"></rect>` : ''}
         </g>
-        <text x="110" y="21" text-anchor="middle" fill="#F7F8F8" font-family="JetBrains Mono, Cairo, sans-serif" font-size="12" font-weight="700">${barLabel}</text>
+        <text x="110" y="21" text-anchor="middle" fill="#F7F8FA" font-family="JetBrains Mono, Cairo, sans-serif" font-size="12" font-weight="700">${barLabel}</text>
       </svg>
     </div>
-
     <div class="bento-legend">
       <div class="bento-legend-row">
         <span class="bento-legend-start"><span class="bento-dot is-done" aria-hidden="true"></span><span>تمت</span></span>
@@ -1395,11 +2087,7 @@ function buildGrowthSparklineHtml(analytics) {
   const series =
     Array.isArray(analytics.growthSeries) && analytics.growthSeries.length > 0
       ? analytics.growthSeries
-      : Array.from({ length: 7 }, (_, idx) => ({
-          label: `D${idx + 1}`,
-          count: 0,
-          cumulative: 0,
-        }));
+      : Array.from({ length: 7 }, (_, idx) => ({ label: `D${idx + 1}`, count: 0, cumulative: 0 }));
 
   const values = series.map((pt) => Number(pt.cumulative || 0));
   const maxVal = Math.max(1, ...values);
@@ -1427,7 +2115,7 @@ function buildGrowthSparklineHtml(analytics) {
   const dotsHtml = coords
     .map(
       (p) => `
-        <circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#111317" stroke="#FF6A00" stroke-width="2">
+        <circle cx="${p.x}" cy="${p.y}" r="3.6" fill="#111319" stroke="#FF6A00" stroke-width="2">
           <title>${escapeHtml(p.label)}: ${p.cumulative} إجمالي (+${p.count})</title>
         </circle>
       `
@@ -1445,7 +2133,6 @@ function buildGrowthSparklineHtml(analytics) {
       </div>
       <span class="bento-big-num mono-stat">${total}</span>
     </div>
-
     <div class="bento-svg-wrap">
       <svg class="bento-growth-svg" direction="ltr" viewBox="0 0 220 94" role="img" aria-label="منحنى نمو الأفكار خلال آخر 7 أيام بإجمالي ${total} فكرة">
         <defs>
@@ -1454,17 +2141,16 @@ function buildGrowthSparklineHtml(analytics) {
             <stop offset="100%" stop-color="#FF6A00" stop-opacity="0.02"></stop>
           </linearGradient>
         </defs>
-        <line x1="12" y1="20" x2="208" y2="20" stroke="#262A34" stroke-dasharray="3 3" stroke-width="1"></line>
-        <line x1="12" y1="46" x2="208" y2="46" stroke="#262A34" stroke-dasharray="3 3" stroke-width="1"></line>
-        <line x1="12" y1="72" x2="208" y2="72" stroke="#262A34" stroke-width="1"></line>
+        <line x1="12" y1="20" x2="208" y2="20" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" stroke-width="1"></line>
+        <line x1="12" y1="46" x2="208" y2="46" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" stroke-width="1"></line>
+        <line x1="12" y1="72" x2="208" y2="72" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>
         ${areaPath ? `<path d="${areaPath}" fill="url(#mastara-growth-grad)"></path>` : ''}
         ${linePoints ? `<polyline points="${linePoints}" fill="none" stroke="#FF6A00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>` : ''}
         ${dotsHtml}
-        <text x="12" y="89" text-anchor="start" direction="ltr" unicode-bidi="isolate" fill="#94A0B2" font-family="JetBrains Mono, sans-serif" font-size="9">${escapeHtml(firstLabel)}</text>
-        <text x="208" y="89" text-anchor="end" direction="ltr" unicode-bidi="isolate" fill="#94A0B2" font-family="JetBrains Mono, sans-serif" font-size="9">${escapeHtml(lastLabel)}</text>
+        <text x="12" y="89" text-anchor="start" direction="ltr" unicode-bidi="isolate" fill="#98A2B3" font-family="JetBrains Mono, sans-serif" font-size="9">${escapeHtml(firstLabel)}</text>
+        <text x="208" y="89" text-anchor="end" direction="ltr" unicode-bidi="isolate" fill="#98A2B3" font-family="JetBrains Mono, sans-serif" font-size="9">${escapeHtml(lastLabel)}</text>
       </svg>
     </div>
-
     <div class="bento-caption">تراكم الأفكار · آخر 7 أيام</div>
   `;
 }
@@ -1480,7 +2166,7 @@ function buildExecutionDonutHtml(analytics) {
   const ticksHtml = Array.from({ length: totalTicks }, (_, idx) => {
     const angle = idx * (360 / totalTicks);
     const isLit = idx < litTicks;
-    return `<line x1="70" y1="14" x2="70" y2="25" stroke="${isLit ? activeStroke : '#2A303D'}" stroke-width="3.8" stroke-linecap="round" transform="rotate(${angle} 70 70)"></line>`;
+    return `<line x1="70" y1="14" x2="70" y2="25" stroke="${isLit ? activeStroke : '#2A303E'}" stroke-width="3.8" stroke-linecap="round" transform="rotate(${angle} 70 70)"></line>`;
   }).join('');
 
   return `
@@ -1490,14 +2176,12 @@ function buildExecutionDonutHtml(analytics) {
         <h3 class="bento-card-title">نسبة التنفيذ</h3>
       </div>
     </div>
-
     <div class="bento-svg-wrap">
       <svg class="bento-donut-svg" direction="ltr" viewBox="0 0 140 140" role="img" aria-label="نسبة تنفيذ الأفكار ${pct}%">
         ${ticksHtml}
-        <text x="70" y="76" text-anchor="middle" fill="#F7F8F8" font-family="JetBrains Mono, Cairo, sans-serif" font-size="22" font-weight="700">${pct}%</text>
+        <text x="70" y="76" text-anchor="middle" fill="#F7F8FA" font-family="JetBrains Mono, Cairo, sans-serif" font-size="22" font-weight="700">${pct}%</text>
       </svg>
     </div>
-
     <div class="bento-caption">${done} من ${total} فكرة تمت</div>
   `;
 }
@@ -1525,7 +2209,7 @@ function buildIdeasByClientChartHtml(analytics) {
       const barH = count > 0 ? Math.max(10, Math.round((count / maxCount) * maxBarH)) : 6;
       const y = baselineY - barH;
       const isTop = count > 0 && count === maxCount;
-      const fill = count === 0 ? '#262A34' : isTop ? '#FF6A00' : '#D96B27';
+      const fill = count === 0 ? '#2A303E' : isTop ? '#FF6A00' : '#D96B27';
       const shortLabel = truncateAxisLabel(item.name, displayRows.length >= 5 ? 6 : 8);
       const labelDir = /[\u0600-\u06FF]/.test(shortLabel) ? 'rtl' : 'ltr';
 
@@ -1534,11 +2218,11 @@ function buildIdeasByClientChartHtml(analytics) {
           <title>${escapeHtml(item.name)}: ${count} فكرة (${item.doneCount || 0} تمت)</title>
           ${
             count > 0
-              ? `<text x="${centerX.toFixed(1)}" y="${Math.max(11, y - 5)}" text-anchor="middle" direction="ltr" fill="#F7F8F8" font-family="JetBrains Mono, sans-serif" font-size="9.5" font-weight="700">${count}</text>`
+              ? `<text x="${centerX.toFixed(1)}" y="${Math.max(11, y - 5)}" text-anchor="middle" direction="ltr" fill="#F7F8FA" font-family="JetBrains Mono, sans-serif" font-size="9.5" font-weight="700">${count}</text>`
               : ''
           }
           <rect x="${x}" y="${y}" width="${barW}" height="${barH}" rx="4" fill="${fill}"></rect>
-          <text x="${centerX.toFixed(1)}" y="99" text-anchor="middle" direction="${labelDir}" unicode-bidi="isolate" fill="#94A0B2" font-family="Cairo, sans-serif" font-size="8.5" font-weight="600">${escapeHtml(shortLabel)}</text>
+          <text x="${centerX.toFixed(1)}" y="99" text-anchor="middle" direction="${labelDir}" unicode-bidi="isolate" fill="#98A2B3" font-family="Cairo, sans-serif" font-size="8.5" font-weight="600">${escapeHtml(shortLabel)}</text>
         </g>
       `;
     })
@@ -1552,59 +2236,36 @@ function buildIdeasByClientChartHtml(analytics) {
       </div>
       <span class="bento-big-num mono-stat">${total}</span>
     </div>
-
     <div class="bento-svg-wrap">
       <svg class="bento-bars-svg" direction="ltr" viewBox="0 0 220 108" role="img" aria-label="توزيع الأفكار حسب كل عميل">
-        <line x1="8" y1="${baselineY}" x2="212" y2="${baselineY}" stroke="#262A34" stroke-width="1"></line>
+        <line x1="8" y1="${baselineY}" x2="212" y2="${baselineY}" stroke="rgba(255,255,255,0.1)" stroke-width="1"></line>
         ${barsHtml}
       </svg>
     </div>
-
     <div class="bento-caption">مقارنة سريعة بين العملاء</div>
   `;
 }
 
 function renderIdeasBentoDashboard() {
   const analytics = computeIdeaAnalytics(state.allIdeas, state.clients);
+  if (dom.kpiActiveClients) dom.kpiActiveClients.textContent = String(analytics.activeClientsCount);
+  if (dom.kpiTotalIdeas) dom.kpiTotalIdeas.textContent = String(analytics.totalIdeas);
+  if (dom.kpiDoneIdeas) dom.kpiDoneIdeas.textContent = String(analytics.doneCount);
 
-  if (dom.kpiActiveClients) {
-    dom.kpiActiveClients.textContent = String(analytics.activeClientsCount);
-  }
-  if (dom.kpiTotalIdeas) {
-    dom.kpiTotalIdeas.textContent = String(analytics.totalIdeas);
-  }
-  if (dom.kpiDoneIdeas) {
-    dom.kpiDoneIdeas.textContent = String(analytics.doneCount);
-  }
-
-  if (dom.chartIdeaStatus) {
-    dom.chartIdeaStatus.innerHTML = buildStatusChartHtml(analytics);
-  }
-  if (dom.chartIdeaGrowth) {
-    dom.chartIdeaGrowth.innerHTML = buildGrowthSparklineHtml(analytics);
-  }
-  if (dom.chartIdeaExecution) {
-    dom.chartIdeaExecution.innerHTML = buildExecutionDonutHtml(analytics);
-  }
-  if (dom.chartIdeasByClient) {
-    dom.chartIdeasByClient.innerHTML = buildIdeasByClientChartHtml(analytics);
-  }
+  if (dom.chartIdeaStatus) dom.chartIdeaStatus.innerHTML = buildStatusChartHtml(analytics);
+  if (dom.chartIdeaGrowth) dom.chartIdeaGrowth.innerHTML = buildGrowthSparklineHtml(analytics);
+  if (dom.chartIdeaExecution) dom.chartIdeaExecution.innerHTML = buildExecutionDonutHtml(analytics);
+  if (dom.chartIdeasByClient) dom.chartIdeasByClient.innerHTML = buildIdeasByClientChartHtml(analytics);
 }
 
 function renderIdeasClientsPanel() {
   if (!dom.ideasClientsList) return;
   const analytics = computeIdeaAnalytics(state.allIdeas, state.clients);
-  const byClientId = new Map(
-    (analytics.ideasByClient || []).map((row) => [row.clientId, row])
-  );
+  const byClientId = new Map((analytics.ideasByClient || []).map((row) => [row.clientId, row]));
 
   const clientRows = state.clients.map((client) => {
     const stat = byClientId.get(client.id) || { count: 0, doneCount: 0 };
-    return {
-      client,
-      count: stat.count || 0,
-      doneCount: stat.doneCount || 0,
-    };
+    return { client, count: stat.count || 0, doneCount: stat.doneCount || 0 };
   });
 
   clientRows.sort((a, b) => {
@@ -1615,14 +2276,8 @@ function renderIdeasClientsPanel() {
   });
 
   const allSelected = state.ideaFilters.scope === 'all';
-
   const allClientsBtn = `
-    <button
-      type="button"
-      class="client-quick-item${allSelected ? ' is-selected' : ''}"
-      data-action="select-ideas-all-clients"
-      aria-pressed="${allSelected ? 'true' : 'false'}"
-    >
+    <button type="button" class="client-quick-item${allSelected ? ' is-selected' : ''}" data-action="select-ideas-all-clients" aria-pressed="${allSelected ? 'true' : 'false'}">
       <span class="client-quick-meta">
         <span class="client-quick-name">كل العملاء</span>
         <span class="client-quick-niche">عرض كل أفكار الورشة مرة واحدة</span>
@@ -1635,30 +2290,15 @@ function renderIdeasClientsPanel() {
 
   const itemsHtml = clientRows
     .map(({ client, count, doneCount }) => {
-      const isSelected =
-        state.ideaFilters.scope === 'active' && client.id === state.activeClientId;
+      const isSelected = state.ideaFilters.scope === 'active' && client.id === state.activeClientId;
       return `
-        <button
-          type="button"
-          class="client-quick-item${isSelected ? ' is-selected' : ''}"
-          data-action="filter-ideas-client"
-          data-client-id="${escapeHtml(client.id)}"
-          aria-pressed="${isSelected ? 'true' : 'false'}"
-        >
+        <button type="button" class="client-quick-item${isSelected ? ' is-selected' : ''}" data-action="filter-ideas-client" data-client-id="${escapeHtml(client.id)}" aria-pressed="${isSelected ? 'true' : 'false'}">
           <span class="client-quick-meta">
             <span class="client-quick-name">${escapeHtml(client.name)}</span>
-            ${
-              client.niche
-                ? `<span class="client-quick-niche">${escapeHtml(client.niche)}</span>`
-                : ''
-            }
+            ${client.niche ? `<span class="client-quick-niche">${escapeHtml(client.niche)}</span>` : ''}
           </span>
           <span class="client-quick-counts">
-            ${
-              doneCount > 0
-                ? `<span class="client-done-pill">${doneCount} تمت</span>`
-                : ''
-            }
+            ${doneCount > 0 ? `<span class="client-done-pill">${doneCount} تمت</span>` : ''}
             <span class="client-idea-pill">${escapeHtml(formatArabicCount(count, 'فكرة', 'فكرتين', 'أفكار'))}</span>
           </span>
         </button>
@@ -1682,7 +2322,6 @@ function revokeIdeaListObjectUrls() {
 
 async function renderIdeasList() {
   if (!dom.ideasList) return;
-
   const renderToken = ++ideasRenderToken;
   const ideas = state.filteredIdeas;
   const totalCount = state.allIdeas.length;
@@ -1700,19 +2339,17 @@ async function renderIdeasList() {
   }
 
   if (ideas.length === 0) {
-    revokeIdeaListObjectUrls();
     dom.ideasList.innerHTML = '';
+    revokeIdeaListObjectUrls();
     if (dom.ideasEmptyState) {
       dom.ideasEmptyState.hidden = false;
       if (dom.ideasEmptyTitle && dom.ideasEmptyDesc) {
         if (hasFilters && totalCount > 0) {
           dom.ideasEmptyTitle.textContent = 'لا توجد أفكار مطابقة للفلاتر الحالية';
-          dom.ideasEmptyDesc.textContent =
-            'جرّب اختيار «كل العملاء» أو غيّر الحالة أو أضف فكرة جديدة لهذا العميل';
+          dom.ideasEmptyDesc.textContent = 'جرّب اختيار «كل العملاء» أو غيّر الحالة أو أضف فكرة جديدة لهذا العميل';
         } else {
           dom.ideasEmptyTitle.textContent = 'بنك الأفكار جاهز لأول ريفرنس';
-          dom.ideasEmptyDesc.textContent =
-            'احفظ أي فكرة أو ريل أو تصميم لفت نظرك واكتب إزاي تطوّره لعميلك بدون Copy&Paste';
+          dom.ideasEmptyDesc.textContent = 'احفظ أي فكرة أو ريل أو تصميم لفت نظرك واكتب إزاي تطوّره لعميلك بدون Copy&Paste';
         }
       }
     }
@@ -1723,15 +2360,10 @@ async function renderIdeasList() {
 
   const mediaRecords = await Promise.all(
     ideas.map((idea) =>
-      idea.screenshotId
-        ? getMediaBlob(idea.screenshotId).catch(() => null)
-        : Promise.resolve(null)
+      idea.screenshotId ? getMediaBlob(idea.screenshotId).catch(() => null) : Promise.resolve(null)
     )
   );
-
-  if (renderToken !== ideasRenderToken) {
-    return;
-  }
+  if (renderToken !== ideasRenderToken) return;
 
   const nextObjectUrls = [];
   const cardsHtml = ideas.map((idea, idx) => {
@@ -1756,13 +2388,7 @@ async function renderIdeasList() {
       const thumbUrl = URL.createObjectURL(mediaRec.blob);
       nextObjectUrls.push(thumbUrl);
       thumbHtml = `
-        <button
-          type="button"
-          class="idea-thumb-btn"
-          data-action="open-lightbox"
-          data-media-id="${escapeHtml(mediaRec.id)}"
-          aria-label="عرض صورة الريفرنس لفكرة ${escapeHtml(idea.title)}"
-        >
+        <button type="button" class="idea-thumb-btn" data-action="open-lightbox" data-media-id="${escapeHtml(mediaRec.id)}" aria-label="عرض صورة الريفرنس لفكرة ${escapeHtml(idea.title)}">
           <img src="${thumbUrl}" alt="صورة مرجعية لفكرة ${escapeHtml(idea.title)}" loading="lazy">
         </button>
       `;
@@ -1774,6 +2400,10 @@ async function renderIdeasList() {
         <button type="button" class="btn btn-ghost btn-compact" data-action="cancel-delete-idea">إلغاء</button>
       `
       : `
+        <button type="button" class="btn btn-secondary btn-compact" data-action="wizard-from-idea" data-idea-id="${escapeHtml(idea.id)}">
+          ${ICONS.spark}
+          <span>اكتب بوست</span>
+        </button>
         <button type="button" class="icon-btn" data-action="edit-idea" data-idea-id="${escapeHtml(idea.id)}" aria-label="تعديل الفكرة">
           ${ICONS.edit}
         </button>
@@ -1792,29 +2422,14 @@ async function renderIdeasList() {
                 <span class="idea-client-badge">${escapeHtml(clientName)}</span>
                 <span class="platform-tag">${escapeHtml(formatLabel)}</span>
                 <span class="platform-tag">${escapeHtml(platformLabel)}</span>
-                ${
-                  idea.monthKey
-                    ? `<span class="idea-month-pill mono-stat">${escapeHtml(idea.monthKey)}</span>`
-                    : ''
-                }
-                ${
-                  idea.pillarOrSeries
-                    ? `<span class="series-tag">${escapeHtml(idea.pillarOrSeries)}</span>`
-                    : ''
-                }
+                ${idea.monthKey ? `<span class="idea-month-pill mono-stat">${escapeHtml(idea.monthKey)}</span>` : ''}
+                ${idea.pillarOrSeries ? `<span class="series-tag">${escapeHtml(idea.pillarOrSeries)}</span>` : ''}
               </div>
               <h4 class="idea-card-title">${escapeHtml(idea.title)}</h4>
             </div>
           </div>
 
-          <button
-            type="button"
-            class="idea-status-btn ${statusClass}"
-            data-action="cycle-idea-status"
-            data-idea-id="${escapeHtml(idea.id)}"
-            aria-label="تغيير حالة الفكرة — الحالية: ${escapeHtml(statusMeta.labelAr)}"
-            title="اضغط لتبديل الحالة: في البنك ← شغال عليها ← تمت"
-          >
+          <button type="button" class="idea-status-btn ${statusClass}" data-action="cycle-idea-status" data-idea-id="${escapeHtml(idea.id)}" aria-label="تغيير حالة الفكرة — الحالية: ${escapeHtml(statusMeta.labelAr)}" title="اضغط لتبديل الحالة: في البنك ← شغال عليها ← تمت">
             ${statusMeta.id === 'done' ? ICONS.check : ICONS.cycle}
             <span>${escapeHtml(statusMeta.labelAr)}</span>
           </button>
@@ -1824,36 +2439,9 @@ async function renderIdeasList() {
           idea.whatILiked || idea.howToAdapt || idea.insight
             ? `
               <div class="idea-detail-stack">
-                ${
-                  idea.whatILiked
-                    ? `
-                      <div class="idea-liked-box">
-                        <span class="idea-detail-label">إيه اللي عجبني فيه</span>
-                        <p class="idea-detail-text">${escapeHtml(idea.whatILiked)}</p>
-                      </div>
-                    `
-                    : ''
-                }
-                ${
-                  idea.howToAdapt
-                    ? `
-                      <div class="idea-adapt-box">
-                        <span class="idea-detail-label">التطوير للعميل بدون Copy&amp;Paste</span>
-                        <p class="idea-detail-text">${escapeHtml(idea.howToAdapt)}</p>
-                      </div>
-                    `
-                    : ''
-                }
-                ${
-                  idea.insight
-                    ? `
-                      <div class="idea-insight-box">
-                        <span class="idea-detail-label">جوهر الفكرة (Insight / Hook)</span>
-                        <p class="idea-detail-text">${escapeHtml(idea.insight)}</p>
-                      </div>
-                    `
-                    : ''
-                }
+                ${idea.whatILiked ? `<div class="idea-liked-box"><span class="idea-detail-label">إيه اللي عجبني فيه</span><p class="idea-detail-text">${escapeHtml(idea.whatILiked)}</p></div>` : ''}
+                ${idea.howToAdapt ? `<div class="idea-adapt-box"><span class="idea-detail-label">التطوير للعميل بدون Copy&amp;Paste</span><p class="idea-detail-text">${escapeHtml(idea.howToAdapt)}</p></div>` : ''}
+                ${idea.insight ? `<div class="idea-insight-box"><span class="idea-detail-label">جوهر الفكرة (Insight / Hook)</span><p class="idea-detail-text">${escapeHtml(idea.insight)}</p></div>` : ''}
               </div>
             `
             : ''
@@ -1861,20 +2449,13 @@ async function renderIdeasList() {
 
         ${
           safeRefUrl
-            ? `
-              <a class="entry-url" href="${escapeHtml(safeRefUrl)}" target="_blank" rel="noopener noreferrer">
-                ${ICONS.externalLink}
-                <span class="entry-url-text">${escapeHtml(safeRefUrl)}</span>
-              </a>
-            `
+            ? `<a class="entry-url" href="${escapeHtml(safeRefUrl)}" target="_blank" rel="noopener noreferrer">${ICONS.externalLink}<span class="entry-url-text">${escapeHtml(safeRefUrl)}</span></a>`
             : ''
         }
 
         <div class="idea-card-footer">
           <div class="idea-footer-start">
-            <time class="entry-time" datetime="${escapeHtml(idea.createdAt || '')}">
-              ${escapeHtml(formatEntryDate(idea.createdAt))}
-            </time>
+            <time class="entry-time" datetime="${escapeHtml(idea.createdAt || '')}">${escapeHtml(formatEntryDate(idea.createdAt))}</time>
           </div>
           <div class="entry-actions">${actionsHtml}</div>
         </div>
@@ -1882,9 +2463,16 @@ async function renderIdeasList() {
     `;
   });
 
-  revokeIdeaListObjectUrls();
+  const previousIdeaUrls = ideaListObjectUrls;
   ideaListObjectUrls = nextObjectUrls;
   dom.ideasList.innerHTML = cardsHtml.join('');
+  for (const url of previousIdeaUrls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore
+    }
+  }
 }
 
 /* ---------- QUICK IDEA MODAL LIFECYCLE ---------- */
@@ -1907,16 +2495,10 @@ function renderIdeaScreenshotPreview() {
     dom.ideaScreenshotPreview.innerHTML = '';
     return;
   }
-
   dom.ideaScreenshotPreview.innerHTML = `
     <div class="thumb-preview-item">
       <img src="${shot.objectUrl}" alt="معاينة لقطة شاشة الريفرنس">
-      <button
-        type="button"
-        class="thumb-remove-btn"
-        data-action="remove-idea-shot"
-        aria-label="حذف لقطة شاشة الريفرنس"
-      >
+      <button type="button" class="thumb-remove-btn" data-action="remove-idea-shot" aria-label="حذف لقطة شاشة الريفرنس">
         ${ICONS.close}
       </button>
     </div>
@@ -1929,12 +2511,11 @@ function handleIdeaScreenshotFile(file) {
     showToast('اختر ملف صورة صالح لسكرين شوت الريفرنس', 'error');
     return ideaModalState.imageProcessingPromise;
   }
-
   const task = ideaModalState.imageProcessingPromise.then(async () => {
     try {
       const compressed = await compressImageFile(file, 1280, 0.8);
       if (!dom.modalIdea || dom.modalIdea.hidden) return;
-      clearIdeaModalMedia();
+      const previousUrl = ideaModalState.screenshot?.objectUrl || '';
       ideaModalState.screenshot = {
         existingMediaId: null,
         blob: compressed,
@@ -1942,16 +2523,23 @@ function handleIdeaScreenshotFile(file) {
         isNew: true,
       };
       renderIdeaScreenshotPreview();
+      if (previousUrl) {
+        try {
+          URL.revokeObjectURL(previousUrl);
+        } catch {
+          // Ignore
+        }
+      }
     } catch {
       showToast('تعذر ضغط صورة الريفرنس', 'error');
     }
   });
-
   ideaModalState.imageProcessingPromise = task.catch(() => {});
   return ideaModalState.imageProcessingPromise;
 }
 
 function resetIdeaModalState() {
+  if (dom.ideaScreenshotPreview) dom.ideaScreenshotPreview.innerHTML = '';
   clearIdeaModalMedia();
   ideaModalState.editingIdeaId = '';
   ideaModalState.lastClassification = null;
@@ -1960,7 +2548,6 @@ function resetIdeaModalState() {
     ideaClassifyDebounceTimer = null;
   }
   renderIdeaClassifyBar(null);
-
   if (dom.formIdea) dom.formIdea.reset();
   if (dom.ideaId) dom.ideaId.value = '';
   if (dom.ideaStatus) dom.ideaStatus.value = 'bank';
@@ -1973,7 +2560,6 @@ function resetIdeaModalState() {
 
 async function openIdeaModal(options = {}) {
   if (!dom.modalIdea) return;
-
   lastFocusedBeforeModal = document.activeElement;
   syncIdeaClientOptions();
   resetIdeaModalState();
@@ -1998,7 +2584,6 @@ async function openIdeaModal(options = {}) {
       showToast('لم يتم العثور على الفكرة المطلوبة', 'error');
       return;
     }
-
     ideaModalState.editingIdeaId = existing.id;
     if (dom.ideaModalTitle) dom.ideaModalTitle.textContent = 'تعديل فكرة في البنك';
     if (dom.btnSaveIdea) dom.btnSaveIdea.textContent = 'حفظ التعديلات';
@@ -2031,9 +2616,8 @@ async function openIdeaModal(options = {}) {
     if (dom.ideaModalTitle) dom.ideaModalTitle.textContent = 'فكرة / Reference جديدة';
     if (dom.btnSaveIdea) dom.btnSaveIdea.textContent = 'حفظ في بنك الأفكار';
     if (dom.ideaClient) {
-      const targetClientId =
+      dom.ideaClient.value =
         prefillClientId || state.activeClientId || state.clients[0]?.id || '';
-      dom.ideaClient.value = targetClientId;
     }
     if (prefillTitle && dom.ideaTitle) dom.ideaTitle.value = prefillTitle;
     if (prefillUrl && dom.ideaUrl) dom.ideaUrl.value = prefillUrl;
@@ -2071,7 +2655,6 @@ function closeIdeaModal() {
 
 async function handleSaveIdeaSubmit(event) {
   event.preventDefault();
-
   await ideaModalState.imageProcessingPromise;
 
   const title = (dom.ideaTitle?.value || '').trim();
@@ -2149,369 +2732,103 @@ function getScopedIdeasForCalendarExport() {
     targetIdeas = targetIdeas.filter((i) => String(i.monthKey || '') === monthFilter);
   }
 
-  return {
-    scopeActive,
-    activeClient,
-    monthFilter,
-    targetIdeas,
-  };
+  return { scopeActive, activeClient, monthFilter, targetIdeas };
 }
 
 /* ==========================================================================
-   RENDERERS: VIEW 1 — BOARD, SOP COVERAGE, FILTERS & ENTRY CARDS
+   VIEW 3: LIVE INSTANT AUTO-RADAR INBOX, WORKER SETTINGS & 6Ps MANUAL RADAR
    ========================================================================== */
 
-function syncCompetitorSelectors(competitors) {
-  if (dom.datalistCompetitors) {
-    dom.datalistCompetitors.innerHTML = competitors
-      .map((name) => `<option value="${escapeHtml(name)}"></option>`)
-      .join('');
+function initWorkerUrlUI() {
+  const currentUrl = getLiveWorkerUrl();
+  if (dom.inputWorkerUrl) {
+    dom.inputWorkerUrl.value = currentUrl;
   }
-
-  if (dom.filterCompetitor) {
-    const currentVal = state.filters.competitorName || '';
-    const options = [
-      `<option value="">كل المنافسين</option>`,
-      ...competitors.map(
-        (name) =>
-          `<option value="${escapeHtml(name)}"${
-            normalizeArabicKey(name) === normalizeArabicKey(currentVal) ? ' selected' : ''
-          }>${escapeHtml(name)}</option>`
-      ),
-    ];
-    dom.filterCompetitor.innerHTML = options.join('');
+  if (dom.workerUrlStatus) {
+    dom.workerUrlStatus.textContent = currentUrl
+      ? `متصل برابط Worker: ${currentUrl}`
+      : 'غير مرتبط حالياً — يشتغل تلقائياً عبر السحب الحي + Auto-Feed JSON.';
   }
-}
-
-function renderSopCoverage() {
-  const coverage = computeSopCoverage(state.allClientEntries);
-
-  if (dom.sopCoverageBar) {
-    dom.sopCoverageBar.style.width = `${coverage.percent}%`;
-    dom.sopCoverageBar.classList.toggle('is-complete', coverage.percent === 100);
-  }
-  if (dom.sopCoverageTrack) {
-    dom.sopCoverageTrack.setAttribute('aria-valuenow', String(coverage.percent));
-  }
-  if (dom.sopCoveragePct) {
-    dom.sopCoveragePct.textContent = `${coverage.percent}%`;
-  }
-  if (dom.sopCoverageCount) {
-    dom.sopCoverageCount.textContent = `${coverage.coveredCount} / ${coverage.totalDimensions}`;
-  }
-
-  if (!dom.sopMissingPills) return;
-
-  if (coverage.missingIds.length === 0) {
-    if (dom.sopMissingLabel) dom.sopMissingLabel.hidden = true;
-    dom.sopMissingPills.innerHTML = `
-      <div class="sop-complete-badge">
-        ${ICONS.check}
-        <span>تغطية مسطرة التحليل مكتملة 100% عبر الثمان أبعاد</span>
-      </div>
-    `;
-    return;
-  }
-
-  if (dom.sopMissingLabel) dom.sopMissingLabel.hidden = false;
-
-  dom.sopMissingPills.innerHTML = coverage.missingIds
-    .map((dimId) => {
-      const dim = getDimensionById(dimId);
-      if (!dim) return '';
-      return `
-        <button
-          type="button"
-          class="missing-pill"
-          data-missing-dim="${escapeHtml(dim.id)}"
-          aria-label="إضافة ملاحظة لبُعد ${escapeHtml(dim.labelAr)}"
-        >
-          <span class="missing-pill-plus" aria-hidden="true">+</span>
-          <span>${escapeHtml(dim.labelAr)}</span>
-        </button>
-      `;
-    })
-    .join('');
-}
-
-function renderFilterDimensions() {
-  if (!dom.filterDimensions) return;
-  const coverage = computeSopCoverage(state.allClientEntries);
-  const activeDim = state.filters.dimensionId || '';
-
-  const allChip = `
-    <button
-      type="button"
-      class="chip${activeDim === '' ? ' is-active' : ''}"
-      data-filter-dim=""
-      aria-pressed="${activeDim === '' ? 'true' : 'false'}"
-    >
-      <span>الكل</span>
-      <span class="mono-stat">(${state.allClientEntries.length})</span>
-    </button>
-  `;
-
-  const dimChips = SOP_DIMENSIONS.map((dim) => {
-    const count = coverage.countsByDimension[dim.id] || 0;
-    const isActive = activeDim === dim.id;
-    return `
-      <button
-        type="button"
-        class="chip${isActive ? ' is-active' : ''}"
-        data-filter-dim="${escapeHtml(dim.id)}"
-        aria-pressed="${isActive ? 'true' : 'false'}"
-        style="--chip-color: ${escapeHtml(dim.color)}"
-      >
-        <span class="chip-dot" aria-hidden="true"></span>
-        <span>${escapeHtml(dim.labelAr)}</span>
-        ${count > 0 ? `<span class="mono-stat">(${count})</span>` : ''}
-      </button>
-    `;
-  });
-
-  dom.filterDimensions.innerHTML = [allChip, ...dimChips].join('');
-}
-
-function revokeBoardObjectUrls() {
-  for (const url of boardObjectUrls) {
-    try {
-      URL.revokeObjectURL(url);
-    } catch {
-      // Ignore
-    }
-  }
-  boardObjectUrls = [];
-}
-
-async function renderEntriesList() {
-  if (!dom.entriesList) return;
-
-  const renderToken = ++entriesRenderToken;
-  const entries = state.filteredEntries;
-  const totalCount = state.allClientEntries.length;
-  const hasFilters = Boolean(
-    state.filters.dimensionId || state.filters.competitorName || state.filters.query
-  );
-
-  if (dom.entriesCountBadge) {
-    dom.entriesCountBadge.textContent = hasFilters
-      ? `${entries.length} من ${totalCount} ملاحظة`
-      : `${entries.length} ملاحظة`;
-  }
-
-  if (entries.length === 0) {
-    revokeBoardObjectUrls();
-    dom.entriesList.innerHTML = '';
-    if (dom.emptyState) {
-      dom.emptyState.hidden = false;
-      if (dom.emptyTitle && dom.emptyDesc) {
-        if (hasFilters && totalCount > 0) {
-          dom.emptyTitle.textContent = 'لا توجد ملاحظات مطابقة للبحث';
-          dom.emptyDesc.textContent = 'جرّب مسح الفلاتر أو التقط ملاحظة جديدة لهذا المنافس أو البُعد';
-        } else {
-          dom.emptyTitle.textContent = 'مسطرة التحليل جاهزة لأول عينة';
-          dom.emptyDesc.textContent = 'التقط بوست منافس أو جملة زبون بالصوت أو لقطة شاشة في أقل من 10 ثواني';
-        }
-      }
-    }
-    return;
-  }
-
-  if (dom.emptyState) dom.emptyState.hidden = true;
-
-  const mediaList = await Promise.all(
-    entries.map((entry) =>
-      getEntryMedia(entry.id).catch(() => ({ screenshots: [], audio: null }))
-    )
-  );
-
-  if (renderToken !== entriesRenderToken) {
-    return;
-  }
-
-  const nextObjectUrls = [];
-  const cardsHtml = entries.map((entry, idx) => {
-    const media = mediaList[idx] || { screenshots: [], audio: null };
-    const platformObj = getPlatformById(entry.platform);
-    const awarenessObj = getAwarenessStageById(entry.awarenessStage);
-    const ratingMeta = getRatingMeta(entry.rating);
-    const safeUrl = sanitizeExternalUrl(entry.url);
-    const isPendingDelete = state.pendingDeleteEntryId === entry.id;
-
-    const dimsHtml = (Array.isArray(entry.dimensions) ? entry.dimensions : [])
-      .map((dimId) => {
-        const dim = getDimensionById(dimId);
-        if (!dim) return '';
-        return `
-          <span class="dim-pill">
-            <span class="chip-dot" style="--chip-color: ${escapeHtml(dim.color)}" aria-hidden="true"></span>
-            <span>${escapeHtml(dim.labelAr)}</span>
-          </span>
-        `;
-      })
-      .join('');
-
-    let audioHtml = '';
-    if (media.audio && media.audio.blob instanceof Blob) {
-      const audioUrl = URL.createObjectURL(media.audio.blob);
-      nextObjectUrls.push(audioUrl);
-      audioHtml = `
-        <div class="entry-audio-wrap">
-          <audio class="entry-audio" controls preload="metadata" src="${audioUrl}"></audio>
-        </div>
-      `;
-    }
-
-    let thumbsHtml = '';
-    if (Array.isArray(media.screenshots) && media.screenshots.length > 0) {
-      const thumbItems = media.screenshots
-        .filter((shot) => shot && shot.blob instanceof Blob)
-        .map((shot, sIdx) => {
-          const shotUrl = URL.createObjectURL(shot.blob);
-          nextObjectUrls.push(shotUrl);
-          return `
-            <button
-              type="button"
-              class="entry-thumb-btn"
-              data-action="open-lightbox"
-              data-media-id="${escapeHtml(shot.id)}"
-              aria-label="عرض لقطة الشاشة رقم ${sIdx + 1} بالحجم الكامل"
-            >
-              <img src="${shotUrl}" alt="لقطة شاشة لمنافس ${escapeHtml(entry.competitorName || 'عام')}" loading="lazy">
-            </button>
-          `;
-        })
-        .join('');
-
-      if (thumbItems) {
-        thumbsHtml = `<div class="entry-thumbs">${thumbItems}</div>`;
-      }
-    }
-
-    const actionsHtml = isPendingDelete
-      ? `
-        <button type="button" class="btn btn-danger btn-compact" data-action="confirm-delete-entry" data-entry-id="${escapeHtml(entry.id)}">تأكيد الحذف</button>
-        <button type="button" class="btn btn-ghost btn-compact" data-action="cancel-delete-entry" data-entry-id="${escapeHtml(entry.id)}">إلغاء</button>
-      `
-      : `
-        <button type="button" class="icon-btn" data-action="edit-entry" data-entry-id="${escapeHtml(entry.id)}" aria-label="تعديل الملاحظة">
-          ${ICONS.edit}
-        </button>
-        <button type="button" class="icon-btn is-danger" data-action="request-delete-entry" data-entry-id="${escapeHtml(entry.id)}" aria-label="حذف الملاحظة">
-          ${ICONS.trash}
-        </button>
-      `;
-
-    return `
-      <article class="entry-card" data-entry-id="${escapeHtml(entry.id)}">
-        <div class="entry-card-top">
-          <div class="entry-meta-badges">
-            <span class="competitor-badge">${escapeHtml(entry.competitorName || 'ملاحظة عامة')}</span>
-            <span class="platform-tag">${escapeHtml(platformObj ? platformObj.labelAr : entry.platform || 'منصة')}</span>
-            ${awarenessObj ? `<span class="awareness-tag">${escapeHtml(awarenessObj.shortAr)}</span>` : ''}
-            <span class="rating-badge${ratingMeta.isGold ? ' is-gold' : ''}">${escapeHtml(ratingMeta.label)}</span>
-          </div>
-        </div>
-
-        ${dimsHtml ? `<div class="entry-dims">${dimsHtml}</div>` : ''}
-
-        ${entry.note ? `<p class="entry-note">${escapeHtml(entry.note)}</p>` : ''}
-
-        ${
-          entry.transcript
-            ? `<div class="entry-transcript"><span class="entry-transcript-label">تفريغ الملاحظة الصوتية</span>${escapeHtml(entry.transcript)}</div>`
-            : ''
-        }
-
-        ${
-          safeUrl
-            ? `
-              <a class="entry-url" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
-                ${ICONS.externalLink}
-                <span class="entry-url-text">${escapeHtml(safeUrl)}</span>
-              </a>
-            `
-            : ''
-        }
-
-        ${audioHtml}
-        ${thumbsHtml}
-
-        <div class="entry-card-footer">
-          <time class="entry-time" datetime="${escapeHtml(entry.createdAt || '')}">
-            ${escapeHtml(formatEntryDate(entry.createdAt))}
-          </time>
-          <div class="entry-actions">${actionsHtml}</div>
-        </div>
-      </article>
-    `;
-  });
-
-  revokeBoardObjectUrls();
-  boardObjectUrls = nextObjectUrls;
-  dom.entriesList.innerHTML = cardsHtml.join('');
-}
-
-/* ==========================================================================
-   AUTO-RADAR INBOX ENGINE & SMART LIVE AUTO-CLASSIFIER (NEW v6)
-   ========================================================================== */
-
-function hasSelectOption(selectEl, value) {
-  if (!selectEl || !value) return false;
-  return Array.from(selectEl.options || []).some((opt) => opt.value === value);
 }
 
 async function refreshAutoInboxData() {
-  state.allAutoInbox = await listAutoInbox();
-  state.filteredAutoInbox = await listAutoInbox({
+  const rawAll = await listAutoInbox();
+  state.allAutoInbox = hydrateAutoInboxItems(rawAll);
+
+  const rawFiltered = await listAutoInbox({
     nicheId: state.autoInboxFilters.nicheId || undefined,
     clientId: state.autoInboxFilters.clientId || undefined,
     status: state.autoInboxFilters.status || undefined,
     query: state.autoInboxFilters.query || undefined,
   });
+  let hydratedFiltered = hydrateAutoInboxItems(rawFiltered);
+
+  if (state.autoInboxFilters.personaTag) {
+    hydratedFiltered = hydratedFiltered.filter(
+      (item) => item.personaTag === state.autoInboxFilters.personaTag
+    );
+  }
+  state.filteredAutoInbox = hydratedFiltered;
   state.lastAutoSyncMeta = getLastAutoFeedSyncMeta();
 
   renderAutoRadarBadges();
+  renderAutoPersonaFilters();
   renderAutoNicheFilters();
   syncAutoBrandFilterOptions();
   renderAutoInboxList();
+  renderTodayDashboard();
 }
 
 function setAutoSyncButtonLoading(loading) {
-  if (!dom.btnSyncAutoFeed) return;
-  dom.btnSyncAutoFeed.disabled = Boolean(loading);
-  dom.btnSyncAutoFeed.classList.toggle('is-syncing', Boolean(loading));
-  const labelSpan = dom.btnSyncAutoFeed.querySelector('span');
-  if (labelSpan) {
-    labelSpan.textContent = loading ? 'جاري المزامنة...' : 'مزامنة تلقائية الآن';
+  if (dom.btnSyncAutoFeed) {
+    dom.btnSyncAutoFeed.disabled = Boolean(loading);
+    dom.btnSyncAutoFeed.classList.toggle('is-syncing', Boolean(loading));
+    const labelSpan = dom.btnSyncAutoFeed.querySelector('span');
+    if (labelSpan) {
+      labelSpan.textContent = loading ? 'جاري السحب الحي...' : 'جلب حي الآن (Live)';
+    }
+  }
+  if (dom.btnTodayLiveSync) {
+    dom.btnTodayLiveSync.disabled = Boolean(loading);
+    dom.btnTodayLiveSync.classList.toggle('is-syncing', Boolean(loading));
+    if (dom.todayLiveSyncDesc) {
+      dom.todayLiveSyncDesc.textContent = loading
+        ? 'جاري جلب أحدث تريندات مصر والشارع وأخبار عملائك لايف الآن...'
+        : 'سحب فوري لتريندات مصر والشارع وأخبار عملائك وتصنيفها تلقائياً';
+    }
   }
 }
 
-async function syncAutoFeedNow({ silent = false } = {}) {
+async function syncAutoFeedNow({ silent = false, liveBrowserRss = true } = {}) {
   if (state.autoFeedSyncing) return null;
   state.autoFeedSyncing = true;
   setAutoSyncButtonLoading(true);
 
   try {
-    const res = await fetchAndSyncAutoFeed({ clients: state.clients });
+    const res = await fetchLiveInstantFeed({
+      clients: state.clients,
+      liveBrowserRss,
+    });
     await refreshAutoInboxData();
 
     if (!silent) {
+      const modeInfo =
+        SOURCE_MODE_META[res?.sourceMode] || SOURCE_MODE_META.auto_feed_json;
       if (res && res.synced) {
         if (res.newlyAdded > 0) {
           showToast(
-            `تمت المزامنة: ${formatArabicCount(res.newlyAdded, 'فكرة جديدة', 'فكرتين جديدتين', 'أفكار جديدة')} في صندوق الرادار`,
+            `تم السحب الحي (${modeInfo.labelAr}): ${formatArabicCount(res.newlyAdded, 'فرصة جديدة', 'فرصتين جديدتين', 'فرص جديدة')}`,
             'success'
           );
         } else {
           showToast(
-            `صندوق الأفكار التلقائي محدّث بالفعل (${formatArabicCount(res.totalInbox, 'فكرة', 'فكرتين', 'أفكار')})`,
+            `الرادار محدّث الآن عبر ${modeInfo.labelAr} (${formatArabicCount(res.totalInbox, 'فرصة جاهزة', 'فرصتين جاهزتين', 'فرص جاهزة')})`,
             'info'
           );
         }
       } else {
         showToast(
-          `أنت تعمل Offline — يتم عرض ${formatArabicCount(state.allAutoInbox.length, 'فكرة محفوظة', 'فكرتين محفوظتين', 'أفكار محفوظة')}`,
+          `أنت تعمل Offline — يتم عرض ${formatArabicCount(state.allAutoInbox.length, 'فرصة محفوظة', 'فرصتين محفوظتين', 'فرص محفوظة')}`,
           'info'
         );
       }
@@ -2519,7 +2836,7 @@ async function syncAutoFeedNow({ silent = false } = {}) {
     return res;
   } catch {
     if (!silent) {
-      showToast('تعذر الاتصال بتغذية الرادار — يمكنك العمل على الأفكار المحفوظة محلياً', 'info');
+      showToast('تعذر الاتصال بتغذية الرادار — يمكنك العمل على الفرص المحفوظة محلياً', 'info');
     }
     return null;
   } finally {
@@ -2538,10 +2855,6 @@ function renderAutoRadarBadges() {
     if (newCount > 0) {
       dom.radarBadgeCount.hidden = false;
       dom.radarBadgeCount.textContent = newCount > 99 ? '99+' : String(newCount);
-      dom.radarBadgeCount.setAttribute(
-        'aria-label',
-        `${formatArabicCount(newCount, 'فكرة جديدة', 'فكرتين جديدتين', 'أفكار جديدة')} في الرادار التلقائي`
-      );
     } else {
       dom.radarBadgeCount.hidden = true;
       dom.radarBadgeCount.textContent = '0';
@@ -2550,9 +2863,16 @@ function renderAutoRadarBadges() {
 
   if (dom.ideasRadarPillCount) {
     dom.ideasRadarPillCount.textContent =
-      newCount > 0
-        ? `${newCount} جديدة`
-        : `${activeItems.length} بالصندوق`;
+      newCount > 0 ? `${newCount} جديدة` : `${activeItems.length} بالصندوق`;
+  }
+
+  if (dom.autoFeedSourceBadge) {
+    const modeInfo =
+      SOURCE_MODE_META[state.lastAutoSyncMeta?.sourceMode] ||
+      SOURCE_MODE_META.auto_feed_json;
+    dom.autoFeedSourceBadge.textContent = modeInfo.labelAr;
+    dom.autoFeedSourceBadge.classList.toggle('is-live-green', Boolean(modeInfo.isGreen));
+    dom.autoFeedSourceBadge.classList.toggle('is-verified', !modeInfo.isGreen);
   }
 
   if (dom.autoFeedMeta) {
@@ -2561,28 +2881,39 @@ function renderAutoRadarBadges() {
       state.lastAutoSyncMeta?.generatedAt ||
       '';
     const syncLabel = syncIso ? formatEntryDate(syncIso) : 'الآن';
-    const countLabel = formatArabicCount(
-      newCount,
-      'فكرة جديدة',
-      'فكرتين جديدتين',
-      'أفكار جديدة'
-    );
-    dom.autoFeedMeta.textContent = `${countLabel} · آخر مزامنة ${syncLabel}`;
-    dom.autoFeedMeta.classList.toggle('has-fresh', newCount > 0);
+    const countLabel = formatArabicCount(newCount, 'فرصة جديدة', 'فرصتين جديدتين', 'فرص جديدة');
+    dom.autoFeedMeta.textContent = `${countLabel} · إجمالي ${activeItems.length} · آخر مزامنة ${syncLabel}`;
   }
 }
 
-function getAutoInboxStatusScopedItems() {
+function renderAutoPersonaFilters() {
+  if (!dom.autoPersonaFilters) return;
+  const activePersona = state.autoInboxFilters.personaTag || '';
+  const btns = dom.autoPersonaFilters.querySelectorAll('[data-auto-persona]');
+  for (const btn of btns) {
+    const isActive = (btn.dataset.autoPersona || '') === activePersona;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+  }
+}
+
+function getAutoInboxScopedBaseItems() {
   const statusFilter = state.autoInboxFilters.status || '';
-  if (!statusFilter) return state.allAutoInbox;
-  return state.allAutoInbox.filter(
-    (item) => String(item.status || 'new').toLowerCase() === statusFilter
-  );
+  const personaFilter = state.autoInboxFilters.personaTag || '';
+  return state.allAutoInbox.filter((item) => {
+    if (statusFilter && String(item.status || 'new').toLowerCase() !== statusFilter) {
+      return false;
+    }
+    if (personaFilter && item.personaTag !== personaFilter) {
+      return false;
+    }
+    return true;
+  });
 }
 
 function renderAutoNicheFilters() {
   if (!dom.autoNicheFilters) return;
-  const scopedItems = getAutoInboxStatusScopedItems();
+  const scopedItems = getAutoInboxScopedBaseItems();
   const activeNiche = state.autoInboxFilters.nicheId || '';
 
   const counts = {};
@@ -2593,12 +2924,7 @@ function renderAutoNicheFilters() {
   }
 
   const allPill = `
-    <button
-      type="button"
-      class="chip${activeNiche === '' ? ' is-active' : ''}"
-      data-auto-niche=""
-      aria-pressed="${activeNiche === '' ? 'true' : 'false'}"
-    >
+    <button type="button" class="chip${activeNiche === '' ? ' is-active' : ''}" data-auto-niche="" aria-pressed="${activeNiche === '' ? 'true' : 'false'}">
       <span>كل النيشات</span>
       <span class="mono-stat">(${scopedItems.length})</span>
     </button>
@@ -2608,13 +2934,7 @@ function renderAutoNicheFilters() {
     const isActive = activeNiche === niche.id;
     const count = counts[niche.id] || 0;
     return `
-      <button
-        type="button"
-        class="chip${isActive ? ' is-active' : ''}"
-        data-auto-niche="${escapeHtml(niche.id)}"
-        aria-pressed="${isActive ? 'true' : 'false'}"
-        style="--chip-color: ${escapeHtml(niche.color)}"
-      >
+      <button type="button" class="chip${isActive ? ' is-active' : ''}" data-auto-niche="${escapeHtml(niche.id)}" aria-pressed="${isActive ? 'true' : 'false'}" style="--chip-color: ${escapeHtml(niche.color)}">
         <span class="chip-dot" aria-hidden="true"></span>
         <span>${escapeHtml(niche.labelAr)}</span>
         <span class="mono-stat">(${count})</span>
@@ -2627,7 +2947,7 @@ function renderAutoNicheFilters() {
 
 function syncAutoBrandFilterOptions() {
   if (!dom.autoBrandFilter) return;
-  const scopedItems = getAutoInboxStatusScopedItems();
+  const scopedItems = getAutoInboxScopedBaseItems();
   const currentBrand = state.autoInboxFilters.clientId || '';
 
   const counts = {};
@@ -2671,7 +2991,8 @@ function renderAutoInboxList() {
   const items = state.filteredAutoInbox;
   const totalCount = state.allAutoInbox.length;
   const hasFilters = Boolean(
-    state.autoInboxFilters.nicheId ||
+    state.autoInboxFilters.personaTag ||
+      state.autoInboxFilters.nicheId ||
       state.autoInboxFilters.clientId ||
       state.autoInboxFilters.status ||
       state.autoInboxFilters.query
@@ -2683,18 +3004,14 @@ function renderAutoInboxList() {
       dom.autoInboxEmpty.hidden = false;
       if (dom.autoInboxEmptyTitle && dom.autoInboxEmptyDesc) {
         if (hasFilters && totalCount > 0) {
-          dom.autoInboxEmptyTitle.textContent = 'لا توجد أفكار تلقائية مطابقة للفلاتر الحالية';
-          dom.autoInboxEmptyDesc.textContent =
-            'جرّب اختيار «كل النيشات» أو «كل البراندات» أو امسح كلمة البحث';
+          dom.autoInboxEmptyTitle.textContent = 'لا توجد تريندات مطابقة للفلاتر الحالية';
+          dom.autoInboxEmptyDesc.textContent = 'جرّب إعادة ضبط الفلاتر أو غيّر الشخصية أو النيش';
         } else {
-          dom.autoInboxEmptyTitle.textContent = 'صندوق الأفكار التلقائي جاهز للمزامنة';
-          dom.autoInboxEmptyDesc.textContent =
-            'اضغط «مزامنة تلقائية الآن» لجلب أحدث الأفكار والتريندات الحية المتصنّفة حسب البراند والنيش';
+          dom.autoInboxEmptyTitle.textContent = 'صندوق التريندات جاهز للسحب الحي';
+          dom.autoInboxEmptyDesc.textContent = 'اضغط «جلب حي الآن (Live)» لجلب أحدث تريندات مصر والعملاء';
         }
       }
-      if (dom.btnResetAutoFilters) {
-        dom.btnResetAutoFilters.hidden = !hasFilters;
-      }
+      if (dom.btnResetAutoFilters) dom.btnResetAutoFilters.hidden = !hasFilters;
     }
     return;
   }
@@ -2704,55 +3021,36 @@ function renderAutoInboxList() {
   dom.autoInboxList.innerHTML = items
     .map((item) => {
       const clientObj = getClientById(item.matchedClientId);
-      const brandLabel =
-        clientObj?.name || item.matchedClientName || 'ورشة محمود متولي';
+      const brandLabel = clientObj?.name || item.matchedClientName || 'ورشة محمود متولي';
       const nicheObj = getNicheById(item.matchedNicheId);
-      const nicheLabel =
-        nicheObj?.labelAr || item.matchedNicheLabel || 'تسويق وكوبي وAI';
+      const nicheLabel = nicheObj?.labelAr || item.matchedNicheLabel || 'تريندات مصر والشارع';
       const nicheColor = nicheObj?.color || '#FF6A00';
-      const confidence = Math.max(
-        0,
-        Math.min(100, Math.round(Number(item.confidence) || 0))
-      );
+      const personaMeta =
+        PERSONA_BADGE_META[item.personaTag] || PERSONA_BADGE_META.mahmoud_pro;
+      const confidence = Math.max(0, Math.min(100, Math.round(Number(item.confidence) || 0)));
       const safeSourceUrl = sanitizeUrl(item.url);
       const isSaved = String(item.status || 'new').toLowerCase() === 'saved';
       const relDate = formatEntryDate(item.publishedAt || item.fetchedAt);
 
       const promoteBtnHtml = isSaved
         ? `
-          <button
-            type="button"
-            class="btn btn-secondary auto-btn-promoted"
-            data-action="open-promoted-idea"
-            data-auto-id="${escapeHtml(item.id)}"
-            data-idea-id="${escapeHtml(item.promotedIdeaId || '')}"
-          >
+          <button type="button" class="btn btn-secondary auto-btn-promoted" data-action="open-promoted-idea" data-auto-id="${escapeHtml(item.id)}">
             ${ICONS.check}
-            <span>في بنك الأفكار</span>
+            <span>في البنك</span>
           </button>
         `
         : `
-          <button
-            type="button"
-            class="btn btn-primary auto-btn-promote"
-            data-action="promote-auto-item"
-            data-auto-id="${escapeHtml(item.id)}"
-          >
+          <button type="button" class="btn btn-secondary auto-btn-promote" data-action="promote-auto-item" data-auto-id="${escapeHtml(item.id)}">
             ${ICONS.plus}
-            <span>أضف لبنك الأفكار</span>
+            <span>لبنك الأفكار</span>
           </button>
         `;
 
       const sourceLinkHtml = safeSourceUrl
         ? `
-          <a
-            class="btn btn-secondary auto-btn-source"
-            href="${escapeHtml(safeSourceUrl)}"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a class="btn btn-ghost auto-btn-source" href="${escapeHtml(safeSourceUrl)}" target="_blank" rel="noopener noreferrer">
             ${ICONS.externalLink}
-            <span>فتح المصدر</span>
+            <span>فتح</span>
           </a>
         `
         : '';
@@ -2765,7 +3063,7 @@ function renderAutoInboxList() {
                 <span>${escapeHtml(item.sourceName || 'مصدر حي')}</span>
                 ${
                   relDate
-                    ? `<span class="auto-meta-sep" aria-hidden="true">·</span><time datetime="${escapeHtml(item.publishedAt || item.fetchedAt || '')}">${escapeHtml(relDate)}</time>`
+                    ? `<span aria-hidden="true">·</span><time datetime="${escapeHtml(item.publishedAt || item.fetchedAt || '')}">${escapeHtml(relDate)}</time>`
                     : ''
                 }
               </span>
@@ -2773,30 +3071,17 @@ function renderAutoInboxList() {
             </div>
 
             <div class="auto-card-badges">
-              <span class="auto-brand-pill">${escapeHtml(brandLabel)}</span>
+              <span class="persona-tag-pill ${personaMeta.cls}">${escapeHtml(personaMeta.labelAr)}</span>
               <span class="auto-niche-pill">
                 <span class="chip-dot" style="--chip-color: ${escapeHtml(nicheColor)}" aria-hidden="true"></span>
                 <span>${escapeHtml(nicheLabel)}</span>
               </span>
-              ${
-                item.suggestedSeries
-                  ? `<span class="series-tag">${escapeHtml(item.suggestedSeries)}</span>`
-                  : ''
-              }
-              ${
-                isSaved
-                  ? `<span class="auto-saved-pill">${ICONS.check}<span>محفوظة</span></span>`
-                  : ''
-              }
+              <span class="auto-brand-pill">${escapeHtml(brandLabel)}</span>
+              ${isSaved ? `<span class="auto-saved-pill">${ICONS.check}<span>محفوظة</span></span>` : ''}
             </div>
 
             <h4 class="auto-card-title" dir="auto">${escapeHtml(item.title)}</h4>
-
-            ${
-              item.summary
-                ? `<p class="auto-card-summary" dir="auto">${escapeHtml(item.summary)}</p>`
-                : ''
-            }
+            ${item.summary ? `<p class="auto-card-summary" dir="auto">${escapeHtml(item.summary)}</p>` : ''}
 
             ${
               item.suggestedAngle
@@ -2811,14 +3096,13 @@ function renderAutoInboxList() {
           </div>
 
           <div class="auto-card-actions">
+            <button type="button" class="btn btn-primary auto-btn-wizard" data-action="wizard-from-auto" data-auto-id="${escapeHtml(item.id)}">
+              ${ICONS.spark}
+              <span>اكتب بوست منها</span>
+            </button>
             ${promoteBtnHtml}
             ${sourceLinkHtml}
-            <button
-              type="button"
-              class="btn btn-ghost auto-btn-dismiss"
-              data-action="dismiss-auto-item"
-              data-auto-id="${escapeHtml(item.id)}"
-            >
+            <button type="button" class="btn btn-ghost auto-btn-dismiss" data-action="dismiss-auto-item" data-auto-id="${escapeHtml(item.id)}">
               <span>تجاهل</span>
             </button>
           </div>
@@ -2850,9 +3134,7 @@ async function handlePromoteAutoItem(autoId, triggerBtn) {
 
 async function handleDismissAutoItem(autoId, cardEl) {
   if (!autoId) return;
-  if (cardEl) {
-    cardEl.classList.add('is-dismissing');
-  }
+  if (cardEl) cardEl.classList.add('is-dismissing');
 
   try {
     await markAutoInboxStatus(autoId, 'dismissed');
@@ -2862,14 +3144,14 @@ async function handleDismissAutoItem(autoId, cardEl) {
       await new Promise((resolve) => window.setTimeout(resolve, 180));
     }
     await refreshAutoInboxData();
-    showToast('تم تجاهل الفكرة وإزالتها من الصندوق', 'info');
+    showToast('تم تجاهل الفرصة وإزالتها من الصندوق', 'info');
   } catch (err) {
     if (cardEl) cardEl.classList.remove('is-dismissing');
-    showToast(err?.message || 'تعذر تجاهل الفكرة', 'error');
+    showToast(err?.message || 'تعذر تجاهل الفرصة', 'error');
   }
 }
 
-/* ---------- SMART LIVE AUTO-CLASSIFIER (IDEA MODAL & CAPTURE MODAL) ---------- */
+/* ---------- SMART LIVE AUTO-CLASSIFIER ---------- */
 
 function renderIdeaClassifyBar(result, { applied = false } = {}) {
   if (!dom.ideaAutoClassifyBar || !dom.ideaAutoClassifyText) return;
@@ -2879,7 +3161,6 @@ function renderIdeaClassifyBar(result, { applied = false } = {}) {
     dom.ideaAutoClassifyBar.classList.remove('is-applied');
     return;
   }
-
   ideaModalState.lastClassification = result;
   dom.ideaAutoClassifyText.textContent = `تصنيف تلقائي مقترح: ${result.matchedClientName} · ${result.matchedNicheLabel} (${result.confidence}%)`;
   dom.ideaAutoClassifyBar.classList.toggle('is-applied', Boolean(applied));
@@ -2894,7 +3175,6 @@ function scheduleIdeaAutoClassify({ immediate = false } = {}) {
     window.clearTimeout(ideaClassifyDebounceTimer);
     ideaClassifyDebounceTimer = null;
   }
-
   const run = () => {
     if (!dom.modalIdea || dom.modalIdea.hidden) return;
     const text = [
@@ -2914,25 +3194,18 @@ function scheduleIdeaAutoClassify({ immediate = false } = {}) {
     const result = classifyTextToBrandAndNiche(text, url, state.clients);
     renderIdeaClassifyBar(result && result.confidence > 0 ? result : null);
   };
-
-  if (immediate) {
-    run();
-  } else {
-    ideaClassifyDebounceTimer = window.setTimeout(run, 200);
-  }
+  if (immediate) run();
+  else ideaClassifyDebounceTimer = window.setTimeout(run, 200);
 }
 
 function applyIdeaClassification({ silent = false } = {}) {
   const result = ideaModalState.lastClassification;
   if (!result || !result.matchedClientId) return false;
-
   syncIdeaClientOptions();
   if (dom.ideaClient && hasSelectOption(dom.ideaClient, result.matchedClientId)) {
     dom.ideaClient.value = result.matchedClientId;
   }
-  if (dom.ideaPillar && result.suggestedSeries) {
-    dom.ideaPillar.value = result.suggestedSeries;
-  }
+  if (dom.ideaPillar && result.suggestedSeries) dom.ideaPillar.value = result.suggestedSeries;
   if (dom.ideaPlatform && result.suggestedPlatform && hasSelectOption(dom.ideaPlatform, result.suggestedPlatform)) {
     dom.ideaPlatform.value = result.suggestedPlatform;
   }
@@ -2942,13 +3215,9 @@ function applyIdeaClassification({ silent = false } = {}) {
   if (dom.ideaHowAdapt && !dom.ideaHowAdapt.value.trim() && result.suggestedAngle) {
     dom.ideaHowAdapt.value = result.suggestedAngle;
   }
-
   renderIdeaClassifyBar(result, { applied: true });
   if (!silent) {
-    showToast(
-      `تم تطبيق التصنيف: ${result.matchedClientName} · ${result.matchedNicheLabel}`,
-      'success'
-    );
+    showToast(`تم تطبيق التصنيف: ${result.matchedClientName} · ${result.matchedNicheLabel}`, 'success');
   }
   return true;
 }
@@ -2961,7 +3230,6 @@ function renderCaptureClassifyBar(result, { applied = false } = {}) {
     dom.captureAutoClassifyBar.classList.remove('is-applied');
     return;
   }
-
   captureState.lastClassification = result;
   dom.captureAutoClassifyText.textContent = `تصنيف تلقائي مقترح: ${result.matchedClientName} · ${result.matchedNicheLabel} (${result.confidence}%)`;
   dom.captureAutoClassifyBar.classList.toggle('is-applied', Boolean(applied));
@@ -2976,13 +3244,9 @@ function scheduleCaptureAutoClassify({ immediate = false } = {}) {
     window.clearTimeout(captureClassifyDebounceTimer);
     captureClassifyDebounceTimer = null;
   }
-
   const run = () => {
     if (!dom.modalCapture || dom.modalCapture.hidden) return;
-    const text = [
-      dom.inputCompetitor?.value || '',
-      dom.inputNote?.value || '',
-    ]
+    const text = [dom.inputCompetitor?.value || '', dom.inputNote?.value || '']
       .map((s) => s.trim())
       .filter(Boolean)
       .join(' ');
@@ -2994,52 +3258,35 @@ function scheduleCaptureAutoClassify({ immediate = false } = {}) {
     const result = classifyTextToBrandAndNiche(text, url, state.clients);
     renderCaptureClassifyBar(result && result.confidence > 0 ? result : null);
   };
-
-  if (immediate) {
-    run();
-  } else {
-    captureClassifyDebounceTimer = window.setTimeout(run, 200);
-  }
+  if (immediate) run();
+  else captureClassifyDebounceTimer = window.setTimeout(run, 200);
 }
 
 async function applyCaptureClassification({ silent = false } = {}) {
   const result = captureState.lastClassification;
   if (!result || !result.matchedClientId) return false;
-
   if (
     result.matchedClientId !== state.activeClientId &&
     state.clients.some((c) => c.id === result.matchedClientId)
   ) {
     await setActiveClient(result.matchedClientId, { announce: false });
   }
-
-  if (
-    dom.inputPlatform &&
-    result.suggestedPlatform &&
-    hasSelectOption(dom.inputPlatform, result.suggestedPlatform)
-  ) {
+  if (dom.inputPlatform && result.suggestedPlatform && hasSelectOption(dom.inputPlatform, result.suggestedPlatform)) {
     dom.inputPlatform.value = result.suggestedPlatform;
   }
-
   if (result.suggestedDimensionId && getDimensionById(result.suggestedDimensionId)) {
     captureState.selectedDimensions.add(result.suggestedDimensionId);
     captureState.lastSelectedDimensionId = result.suggestedDimensionId;
     renderCaptureDimensions();
   }
-
   renderCaptureClassifyBar(result, { applied: true });
   if (!silent) {
-    showToast(
-      `تم تطبيق التصنيف: ${result.matchedClientName} · ${result.matchedNicheLabel}`,
-      'success'
-    );
+    showToast(`تم تطبيق التصنيف: ${result.matchedClientName} · ${result.matchedNicheLabel}`, 'success');
   }
   return true;
 }
 
-/* ==========================================================================
-   RENDERERS: VIEW 2 — TREND RADAR HUB & RADAR MODAL (NEW v2)
-   ========================================================================== */
+/* ---------- MANUAL 6Ps RADAR SIGNALS & LAUNCHERS ---------- */
 
 function populateRadarStaticControls() {
   if (dom.inputRadarChannel) {
@@ -3047,7 +3294,6 @@ function populateRadarStaticControls() {
       (ch) => `<option value="${escapeHtml(ch.id)}">${escapeHtml(ch.labelAr)}</option>`
     ).join('');
   }
-
   if (dom.filterRadarUrgency) {
     dom.filterRadarUrgency.innerHTML = [
       `<option value="">كل الأولويات</option>`,
@@ -3056,20 +3302,16 @@ function populateRadarStaticControls() {
       ),
     ].join('');
   }
-
   renderRadarUrgencyButtons();
 }
 
 function syncRadarClientOptions() {
   if (!dom.inputRadarClient) return;
   const currentValue = dom.inputRadarClient.value;
-  const options = [
+  dom.inputRadarClient.innerHTML = [
     `<option value="">عام / بدون عميل محدد</option>`,
-    ...state.clients.map(
-      (c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`
-    ),
-  ];
-  dom.inputRadarClient.innerHTML = options.join('');
+    ...state.clients.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`),
+  ].join('');
   if (currentValue && state.clients.some((c) => c.id === currentValue)) {
     dom.inputRadarClient.value = currentValue;
   }
@@ -3080,66 +3322,43 @@ function renderRadarUrgencyButtons() {
   dom.radarUrgencyGroup.innerHTML = RADAR_URGENCY_LEVELS.map((u) => {
     const isActive = radarModalState.urgency === u.id;
     return `
-      <button
-        type="button"
-        class="urgency-btn${isActive ? ' is-active' : ''}"
-        data-urgency="${escapeHtml(u.id)}"
-        aria-pressed="${isActive ? 'true' : 'false'}"
-      >
+      <button type="button" class="urgency-btn${isActive ? ' is-active' : ''}" data-urgency="${escapeHtml(u.id)}" aria-pressed="${isActive ? 'true' : 'false'}">
         <span class="urgency-btn-label">${escapeHtml(u.labelAr)}</span>
         <span class="urgency-btn-sub">${escapeHtml(u.subAr)}</span>
       </button>
     `;
   }).join('');
-
-  if (dom.inputRadarUrgency) {
-    dom.inputRadarUrgency.value = radarModalState.urgency;
-  }
+  if (dom.inputRadarUrgency) dom.inputRadarUrgency.value = radarModalState.urgency;
 }
 
 function renderRadarChannelChips() {
   if (!dom.radarChannelChips) return;
   const activeChannel = state.radarFilters.channelId || '';
-
   const counts = {};
   for (const sig of state.allRadarSignals) {
     counts[sig.channelId] = (counts[sig.channelId] || 0) + 1;
   }
-
   const allChip = `
-    <button
-      type="button"
-      class="chip${activeChannel === '' ? ' is-active' : ''}"
-      data-radar-channel=""
-      aria-pressed="${activeChannel === '' ? 'true' : 'false'}"
-    >
+    <button type="button" class="chip${activeChannel === '' ? ' is-active' : ''}" data-radar-channel="" aria-pressed="${activeChannel === '' ? 'true' : 'false'}">
       <span>الكل</span>
       <span class="mono-stat">(${state.allRadarSignals.length})</span>
     </button>
   `;
-
   const channelChips = RADAR_CHANNELS.map((ch) => {
     const isActive = activeChannel === ch.id;
     const count = counts[ch.id] || 0;
     return `
-      <button
-        type="button"
-        class="chip${isActive ? ' is-active' : ''}"
-        data-radar-channel="${escapeHtml(ch.id)}"
-        aria-pressed="${isActive ? 'true' : 'false'}"
-      >
+      <button type="button" class="chip${isActive ? ' is-active' : ''}" data-radar-channel="${escapeHtml(ch.id)}" aria-pressed="${isActive ? 'true' : 'false'}">
         <span>${escapeHtml(ch.labelAr)}</span>
         ${count > 0 ? `<span class="mono-stat">(${count})</span>` : ''}
       </button>
     `;
   });
-
   dom.radarChannelChips.innerHTML = [allChip, ...channelChips].join('');
 }
 
 function renderRadarLaunchers() {
   if (!dom.radarLaunchersCard) return;
-
   const activeChannelId = state.radarFilters.channelId || '';
   const selectedChannel = activeChannelId ? getRadarChannelById(activeChannelId) : null;
 
@@ -3148,32 +3367,19 @@ function renderRadarLaunchers() {
       .map((item) => {
         const safeUrl = sanitizeExternalUrl(item.url);
         if (!safeUrl) return '';
-        return `
-          <a class="launcher-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
-            <span>${escapeHtml(item.labelAr)}</span>
-            ${ICONS.externalLink}
-          </a>
-        `;
+        return `<a class="launcher-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(item.labelAr)}</span>${ICONS.externalLink}</a>`;
       })
       .join('');
-
     const watchHtml = (selectedChannel.watchForAr || [])
-      .map(
-        (tip) =>
-          `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(tip)}</span></li>`
-      )
+      .map((tip) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(tip)}</span></li>`)
       .join('');
 
     dom.radarLaunchersCard.innerHTML = `
-      <div class="radar-launcher-head">
-        <div>
-          <h3 class="card-title">${escapeHtml(selectedChannel.labelAr)}</h3>
-          <p class="radar-launcher-desc">${escapeHtml(selectedChannel.descriptionAr)}</p>
-        </div>
+      <div>
+        <h3 class="card-title">${escapeHtml(selectedChannel.labelAr)}</h3>
+        <p class="muted-meta">${escapeHtml(selectedChannel.descriptionAr)}</p>
       </div>
-
       <div class="launcher-links-grid">${linksHtml}</div>
-
       <details class="collapsible-panel" open>
         <summary class="collapsible-summary">
           <span class="collapsible-summary-title">إيه اللي تدور عليه في القناة دي؟</span>
@@ -3187,7 +3393,6 @@ function renderRadarLaunchers() {
     return;
   }
 
-  // All 4 Radar channels compact overview (keeps saved 6Ps signals visible above the fold on 390x844)
   let totalLinksCount = 0;
   const quickSpotlightHtml = RADAR_CHANNELS.map((ch) => {
     const links = Array.isArray(ch.quickLinks) ? ch.quickLinks : [];
@@ -3199,12 +3404,7 @@ function renderRadarLaunchers() {
     if (!spotlightLink) return '';
     const safeUrl = sanitizeExternalUrl(spotlightLink.url);
     if (!safeUrl) return '';
-    return `
-      <a class="launcher-quick-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
-        <span>${escapeHtml(spotlightLink.labelAr)}</span>
-        ${ICONS.externalLink}
-      </a>
-    `;
+    return `<a class="launcher-quick-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(spotlightLink.labelAr)}</span>${ICONS.externalLink}</a>`;
   }).join('');
 
   const blocksHtml = RADAR_CHANNELS.map((ch) => {
@@ -3212,37 +3412,13 @@ function renderRadarLaunchers() {
       .map((item) => {
         const safeUrl = sanitizeExternalUrl(item.url);
         if (!safeUrl) return '';
-        return `
-          <a class="launcher-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
-            <span>${escapeHtml(item.labelAr)}</span>
-            ${ICONS.externalLink}
-          </a>
-        `;
+        return `<a class="launcher-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(item.labelAr)}</span>${ICONS.externalLink}</a>`;
       })
       .join('');
-
-    const watchHtml = (ch.watchForAr || [])
-      .map(
-        (tip) =>
-          `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(tip)}</span></li>`
-      )
-      .join('');
-
     return `
       <div class="launcher-channel-block">
-        <div class="section-card-head">
-          <h4 class="launcher-channel-title">${escapeHtml(ch.labelAr)}</h4>
-        </div>
+        <h4 class="launcher-channel-title">${escapeHtml(ch.labelAr)}</h4>
         <div class="launcher-links-grid">${linksHtml}</div>
-        <details class="collapsible-panel">
-          <summary class="collapsible-summary">
-            <span class="collapsible-summary-title">إيه اللي تدور عليه؟</span>
-            ${ICONS.chevronDown}
-          </summary>
-          <div class="collapsible-body">
-            <ul class="watch-list">${watchHtml}</ul>
-          </div>
-        </details>
       </div>
     `;
   }).join('');
@@ -3250,12 +3426,12 @@ function renderRadarLaunchers() {
   dom.radarLaunchersCard.innerHTML = `
     <div class="section-card-head">
       <h3 class="card-title">إطلاق الرادار المباشر · 4 قنوات</h3>
-      <span class="muted-meta">إطلاق بضغطة</span>
+      <span class="muted-meta">فتح بضغطة</span>
     </div>
     <div class="launcher-quick-grid">${quickSpotlightHtml}</div>
     <details id="radar-all-launchers-details" class="collapsible-panel">
       <summary class="collapsible-summary">
-        <span class="collapsible-summary-title">كل روابط القنوات الأربع ونصائح الرصد · ${totalLinksCount} رابط</span>
+        <span class="collapsible-summary-title">كل روابط القنوات الأربع · ${totalLinksCount} رابط</span>
         ${ICONS.chevronDown}
       </summary>
       <div class="collapsible-body">
@@ -3267,7 +3443,6 @@ function renderRadarLaunchers() {
 
 function renderRadarSignalsList() {
   if (!dom.radarList) return;
-
   const signals = state.filteredRadarSignals;
   const totalCount = state.allRadarSignals.length;
   const hasFilters = Boolean(
@@ -3317,14 +3492,7 @@ function renderRadarSignalsList() {
       const statusButtonsHtml = RADAR_STATUS_OPTIONS.map((st) => {
         const isCurrent = (sig.status || 'new') === st.id;
         return `
-          <button
-            type="button"
-            class="status-toggle-btn${isCurrent ? ' is-active' : ''}${st.id === 'published' ? ' is-published' : ''}"
-            data-action="set-radar-status"
-            data-radar-id="${escapeHtml(sig.id)}"
-            data-status="${escapeHtml(st.id)}"
-            aria-pressed="${isCurrent ? 'true' : 'false'}"
-          >
+          <button type="button" class="status-toggle-btn${isCurrent ? ' is-active' : ''}${st.id === 'published' ? ' is-published' : ''}" data-action="set-radar-status" data-radar-id="${escapeHtml(sig.id)}" data-status="${escapeHtml(st.id)}" aria-pressed="${isCurrent ? 'true' : 'false'}">
             ${isCurrent ? ICONS.check : ''}
             <span>${escapeHtml(st.labelAr)}</span>
           </button>
@@ -3337,16 +3505,16 @@ function renderRadarSignalsList() {
           <button type="button" class="btn btn-ghost btn-compact" data-action="cancel-delete-radar">إلغاء</button>
         `
         : `
-          <button type="button" class="btn btn-primary btn-grow" data-action="copy-radar-prompt" data-radar-id="${escapeHtml(sig.id)}">
+          <button type="button" class="btn btn-primary btn-grow" data-action="wizard-from-signal" data-radar-id="${escapeHtml(sig.id)}">
             ${ICONS.spark}
-            <span>نسخ برومبت للبوست</span>
+            <span>افتح في المعالج</span>
           </button>
-          <button type="button" class="icon-btn" data-action="edit-radar" data-radar-id="${escapeHtml(sig.id)}" aria-label="تعديل إشارة الرادار">
-            ${ICONS.edit}
+          <button type="button" class="btn btn-secondary btn-compact" data-action="copy-radar-prompt" data-radar-id="${escapeHtml(sig.id)}">
+            ${ICONS.copy}
+            <span>نسخ سريع</span>
           </button>
-          <button type="button" class="icon-btn is-danger" data-action="request-delete-radar" data-radar-id="${escapeHtml(sig.id)}" aria-label="حذف إشارة الرادار">
-            ${ICONS.trash}
-          </button>
+          <button type="button" class="icon-btn" data-action="edit-radar" data-radar-id="${escapeHtml(sig.id)}" aria-label="تعديل إشارة الرادار">${ICONS.edit}</button>
+          <button type="button" class="icon-btn is-danger" data-action="request-delete-radar" data-radar-id="${escapeHtml(sig.id)}" aria-label="حذف إشارة الرادار">${ICONS.trash}</button>
         `;
 
       return `
@@ -3357,50 +3525,25 @@ function renderRadarSignalsList() {
             ${linkedClient ? `<span class="platform-tag">${escapeHtml(linkedClient.name)}</span>` : ''}
             ${sig.targetSeries ? `<span class="series-tag">${escapeHtml(sig.targetSeries)}</span>` : ''}
           </div>
-
           <h3 class="radar-card-title">${escapeHtml(sig.title)}</h3>
-
           ${sig.angle ? `<div class="radar-angle-box">${escapeHtml(sig.angle)}</div>` : ''}
-
           ${sig.note ? `<p class="entry-note">${escapeHtml(sig.note)}</p>` : ''}
-
           ${
             hasSixPs
               ? `
                 <div class="radar-sixps-grid">
-                  ${six.purpose ? `<div class="sixp-row"><strong>Purpose:</strong> ${escapeHtml(six.purpose)}</div>` : ''}
-                  ${six.person ? `<div class="sixp-row"><strong>Person:</strong> ${escapeHtml(six.person)}</div>` : ''}
-                  ${six.point ? `<div class="sixp-row"><strong>Point:</strong> ${escapeHtml(six.point)}</div>` : ''}
-                  ${six.valueTrigger ? `<div class="sixp-row"><strong>Trigger:</strong> ${escapeHtml(six.valueTrigger)}</div>` : ''}
+                  ${six.purpose ? `<div><strong>Purpose:</strong> ${escapeHtml(six.purpose)}</div>` : ''}
+                  ${six.person ? `<div><strong>Person:</strong> ${escapeHtml(six.person)}</div>` : ''}
+                  ${six.point ? `<div><strong>Point:</strong> ${escapeHtml(six.point)}</div>` : ''}
+                  ${six.valueTrigger ? `<div><strong>Trigger:</strong> ${escapeHtml(six.valueTrigger)}</div>` : ''}
                 </div>
               `
               : ''
           }
-
-          ${
-            safeUrl
-              ? `
-                <a class="entry-url" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
-                  ${ICONS.externalLink}
-                  <span class="entry-url-text">${escapeHtml(safeUrl)}</span>
-                </a>
-              `
-              : ''
-          }
-
-          ${
-            sig.source
-              ? `<span class="muted-meta">المصدر: ${escapeHtml(sig.source)}</span>`
-              : ''
-          }
-
-          <div class="radar-status-row" role="group" aria-label="حالة تنفيذ الإشارة">
-            ${statusButtonsHtml}
-          </div>
-
-          <div class="radar-card-actions">
-            ${manageActionsHtml}
-          </div>
+          ${safeUrl ? `<a class="entry-url" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${ICONS.externalLink}<span class="entry-url-text">${escapeHtml(safeUrl)}</span></a>` : ''}
+          ${sig.source ? `<span class="muted-meta">المصدر: ${escapeHtml(sig.source)}</span>` : ''}
+          <div class="radar-status-row" role="group" aria-label="حالة تنفيذ الإشارة">${statusButtonsHtml}</div>
+          <div class="radar-card-actions">${manageActionsHtml}</div>
         </article>
       `;
     })
@@ -3417,7 +3560,6 @@ function getSuggestedChannelForClient(clientId) {
 
 async function openRadarModal(editRadarId = '') {
   if (!dom.modalRadar) return;
-
   lastFocusedBeforeModal = document.activeElement;
   syncRadarClientOptions();
 
@@ -3425,7 +3567,6 @@ async function openRadarModal(editRadarId = '') {
   radarModalState.editingRadarId = '';
   radarModalState.urgency = 'soon';
   radarModalState.status = 'new';
-
   if (dom.radarId) dom.radarId.value = '';
   if (dom.inputRadarStatus) dom.inputRadarStatus.value = 'new';
   if (dom.radarSixpsDetails) dom.radarSixpsDetails.open = false;
@@ -3436,11 +3577,9 @@ async function openRadarModal(editRadarId = '') {
       showToast('لم يتم العثور على إشارة الرادار المطلوبة', 'error');
       return;
     }
-
     radarModalState.editingRadarId = existing.id;
     radarModalState.urgency = existing.urgency || 'soon';
     radarModalState.status = existing.status || 'new';
-
     if (dom.radarModalTitle) dom.radarModalTitle.textContent = 'تعديل إشارة الرادار';
     if (dom.btnSaveRadar) dom.btnSaveRadar.textContent = 'حفظ التعديلات';
     if (dom.radarId) dom.radarId.value = existing.id;
@@ -3453,7 +3592,6 @@ async function openRadarModal(editRadarId = '') {
     if (dom.inputRadarTargetSeries) dom.inputRadarTargetSeries.value = existing.targetSeries || '';
     if (dom.inputRadarAngle) dom.inputRadarAngle.value = existing.angle || '';
     if (dom.inputRadarNote) dom.inputRadarNote.value = existing.note || '';
-
     const six = existing.sixPs && typeof existing.sixPs === 'object' ? existing.sixPs : {};
     if (dom.inputRadarPurpose) dom.inputRadarPurpose.value = six.purpose || '';
     if (dom.inputRadarPerson) dom.inputRadarPerson.value = six.person || '';
@@ -3466,9 +3604,7 @@ async function openRadarModal(editRadarId = '') {
     if (dom.radarModalTitle) dom.radarModalTitle.textContent = 'رصد تريند أو إشارة جديدة';
     if (dom.btnSaveRadar) dom.btnSaveRadar.textContent = 'حفظ في الرادار';
     if (dom.inputRadarClient) dom.inputRadarClient.value = state.activeClientId || '';
-    if (dom.inputRadarChannel) {
-      dom.inputRadarChannel.value = getSuggestedChannelForClient(state.activeClientId);
-    }
+    if (dom.inputRadarChannel) dom.inputRadarChannel.value = getSuggestedChannelForClient(state.activeClientId);
   }
 
   renderRadarUrgencyButtons();
@@ -3489,7 +3625,6 @@ function closeRadarModal() {
 
 async function handleSaveRadarSubmit(event) {
   event.preventDefault();
-
   const title = (dom.inputRadarTitle?.value || '').trim();
   if (!title) {
     showToast('اكتب عنوان التريند أو الإشارة الأول', 'error');
@@ -3509,7 +3644,6 @@ async function handleSaveRadarSubmit(event) {
   }
 
   if (dom.btnSaveRadar) dom.btnSaveRadar.disabled = true;
-
   try {
     const isEdit = Boolean(radarModalState.editingRadarId);
     await saveRadarSignal({
@@ -3531,7 +3665,6 @@ async function handleSaveRadarSubmit(event) {
       status: radarModalState.status || 'new',
       note: (dom.inputRadarNote?.value || '').trim(),
     });
-
     closeRadarModal();
     await refreshRadarData();
     showToast(isEdit ? 'تم تحديث إشارة الرادار' : 'تم حفظ الإشارة في الرادار بنجاح', 'success');
@@ -3543,7 +3676,7 @@ async function handleSaveRadarSubmit(event) {
 }
 
 /* ==========================================================================
-   RENDERERS: VIEW 3 — CLIENT MASTER BRIEF & COMPETITORS MATRIX
+   VIEW 4 RENDERERS: CLIENTS HUB (MASTER BRIEF + COMPETITORS + v1 SOP BOARD)
    ========================================================================== */
 
 function renderClientMasterBrief() {
@@ -3572,9 +3705,7 @@ function renderClientMasterBrief() {
         <div class="brief-block">
           <span class="brief-block-label">محاور المحتوى (Content Pillars)</span>
           <ul class="brief-list">
-            ${client.pillars
-              .map((p) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(p)}</span></li>`)
-              .join('')}
+            ${client.pillars.map((p) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(p)}</span></li>`).join('')}
           </ul>
         </div>
       `
@@ -3586,9 +3717,7 @@ function renderClientMasterBrief() {
         <div class="brief-block">
           <span class="brief-block-label">زوايا سريعة مجرّبة للكتابة</span>
           <ul class="brief-list">
-            ${client.quickAngles
-              .map((a) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(a)}</span></li>`)
-              .join('')}
+            ${client.quickAngles.map((a) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(a)}</span></li>`).join('')}
           </ul>
         </div>
       `
@@ -3614,55 +3743,33 @@ function renderClientMasterBrief() {
     <div class="brief-head">
       <div class="brief-title-row">
         <h3 class="brief-client-title">${escapeHtml(client.name)}</h3>
-        ${
-          client.isPreloaded
-            ? `<span class="status-pill is-verified">بريف موثّق</span>`
-            : `<span class="status-pill">مساحة مخصصة</span>`
-        }
+        ${client.isPreloaded ? `<span class="status-pill is-verified">بريف موثّق</span>` : `<span class="status-pill">مساحة مخصصة</span>`}
       </div>
       ${client.niche ? `<p class="muted-meta">${escapeHtml(client.niche)}</p>` : ''}
     </div>
 
-    <button type="button" id="btn-copy-client-brief" class="btn btn-primary btn-block" data-action="copy-client-brief">
-      ${ICONS.copy}
-      <span>نسخ بريف العميل لـ Gemini / Hoda</span>
-    </button>
+    <div class="brief-actions-row">
+      <button type="button" class="btn btn-primary" data-action="wizard-for-active-client">
+        ${ICONS.spark}
+        <span>اكتب بوست للعميل ده</span>
+      </button>
+      <button type="button" id="btn-copy-client-brief" class="btn btn-secondary" data-action="copy-client-brief">
+        ${ICONS.copy}
+        <span>نسخ البريف لـ Gemini / Hoda</span>
+      </button>
+    </div>
 
     ${
       hasRichBrief
         ? `
           <div class="brief-grid">
-            ${
-              client.role
-                ? `<div class="brief-block"><span class="brief-block-label">الدور والمسؤولية</span><p class="brief-block-text">${escapeHtml(client.role)}</p></div>`
-                : ''
-            }
-            ${
-              client.positioning
-                ? `<div class="brief-block"><span class="brief-block-label">التموضع (Positioning)</span><p class="brief-block-text">${escapeHtml(client.positioning)}</p></div>`
-                : ''
-            }
-            ${
-              client.audience
-                ? `<div class="brief-block"><span class="brief-block-label">الجمهور المستهدف</span><p class="brief-block-text">${escapeHtml(client.audience)}</p></div>`
-                : ''
-            }
-            ${
-              client.tone
-                ? `<div class="brief-block"><span class="brief-block-label">نبرة الصوت (Brand Voice)</span><p class="brief-block-text">${escapeHtml(client.tone)}</p></div>`
-                : ''
-            }
+            ${client.role ? `<div class="brief-block"><span class="brief-block-label">الدور والمسؤولية</span><p class="brief-block-text">${escapeHtml(client.role)}</p></div>` : ''}
+            ${client.positioning ? `<div class="brief-block"><span class="brief-block-label">التموضع (Positioning)</span><p class="brief-block-text">${escapeHtml(client.positioning)}</p></div>` : ''}
+            ${client.audience ? `<div class="brief-block"><span class="brief-block-label">الجمهور المستهدف</span><p class="brief-block-text">${escapeHtml(client.audience)}</p></div>` : ''}
+            ${client.tone ? `<div class="brief-block"><span class="brief-block-label">نبرة الصوت (Brand Voice)</span><p class="brief-block-text">${escapeHtml(client.tone)}</p></div>` : ''}
             ${pillarsHtml}
-            ${
-              client.verifiedProof
-                ? `<div class="proof-highlight-box"><span class="brief-block-label">الإثبات والنتائج الموثّقة</span><p class="brief-block-text">${escapeHtml(client.verifiedProof)}</p></div>`
-                : ''
-            }
-            ${
-              client.proofBoundary
-                ? `<div class="boundary-warning-box"><span class="brief-block-label">حد الإثبات الصارم · Fact-To-Copy Firewall</span><p class="brief-block-text">${escapeHtml(client.proofBoundary)}</p></div>`
-                : ''
-            }
+            ${client.verifiedProof ? `<div class="proof-highlight-box"><span class="brief-block-label">الإثبات والنتائج الموثّقة</span><p class="brief-block-text">${escapeHtml(client.verifiedProof)}</p></div>` : ''}
+            ${client.proofBoundary ? `<div class="boundary-warning-box"><span class="brief-block-label">حد الإثبات الصارم · Fact-To-Copy Firewall</span><p class="brief-block-text">${escapeHtml(client.proofBoundary)}</p></div>` : ''}
             ${anglesHtml}
           </div>
           ${fullBriefDetailsHtml}
@@ -3687,20 +3794,14 @@ function renderCompetitorsView() {
   for (const name of knownCompetitors) {
     grouped.set(normalizeArabicKey(name), { name, entries: [] });
   }
-
   for (const entry of state.allClientEntries) {
     const cleanName = String(entry.competitorName || '').trim() || 'ملاحظات عامة للبراند';
     const key = normalizeArabicKey(cleanName);
-    if (!grouped.has(key)) {
-      grouped.set(key, { name: cleanName, entries: [] });
-    }
+    if (!grouped.has(key)) grouped.set(key, { name: cleanName, entries: [] });
     grouped.get(key).entries.push(entry);
   }
 
-  const items = Array.from(grouped.values()).sort(
-    (a, b) => b.entries.length - a.entries.length
-  );
-
+  const items = Array.from(grouped.values()).sort((a, b) => b.entries.length - a.entries.length);
   if (items.length === 0) {
     dom.competitorsGrid.innerHTML = `
       <div class="card empty-state">
@@ -3717,58 +3818,33 @@ function renderCompetitorsView() {
       for (const e of entries) {
         for (const d of e.dimensions || []) coveredDimIds.add(d);
       }
-
       const dimsHtml =
         coveredDimIds.size > 0
           ? Array.from(coveredDimIds)
               .map((dimId) => {
                 const dim = getDimensionById(dimId);
                 if (!dim) return '';
-                return `
-                  <span class="dim-pill">
-                    <span class="chip-dot" style="--chip-color: ${escapeHtml(dim.color)}" aria-hidden="true"></span>
-                    <span>${escapeHtml(dim.labelAr)}</span>
-                  </span>
-                `;
+                return `<span class="dim-pill"><span class="chip-dot" style="--chip-color: ${escapeHtml(dim.color)}" aria-hidden="true"></span><span>${escapeHtml(dim.labelAr)}</span></span>`;
               })
               .join('')
           : `<span class="muted-meta">لم تُرصد أبعاد لهذا المنافس بعد</span>`;
 
       const isGeneralBucket = name === 'ملاحظات عامة للبراند';
-
       return `
         <article class="competitor-card">
           <div class="competitor-card-head">
             <h3 class="competitor-card-name">${escapeHtml(name)}</h3>
             <span class="competitor-count-pill">${entries.length} ملاحظة</span>
           </div>
-
           <div class="competitor-dims">${dimsHtml}</div>
-
           <div class="competitor-card-actions">
-            <button
-              type="button"
-              class="btn btn-primary btn-grow"
-              data-action="capture-for-competitor"
-              data-competitor="${escapeHtml(isGeneralBucket ? '' : name)}"
-            >
+            <button type="button" class="btn btn-primary btn-grow" data-action="capture-for-competitor" data-competitor="${escapeHtml(isGeneralBucket ? '' : name)}">
               ${ICONS.plus}
               <span>إضافة ملاحظة لهذا المنافس</span>
             </button>
             ${
               entries.length > 0 && !isGeneralBucket
-                ? `
-                  <button
-                    type="button"
-                    class="icon-btn"
-                    data-action="filter-by-competitor"
-                    data-competitor="${escapeHtml(name)}"
-                    aria-label="عرض ملاحظات ${escapeHtml(name)} في اللوحة"
-                    title="عرض في اللوحة"
-                  >
-                    ${ICONS.filter}
-                  </button>
-                `
+                ? `<button type="button" class="icon-btn" data-action="filter-by-competitor" data-competitor="${escapeHtml(name)}" aria-label="عرض ملاحظات ${escapeHtml(name)} في لوحة SOP">${ICONS.filter}</button>`
                 : ''
             }
           </div>
@@ -3778,11 +3854,403 @@ function renderCompetitorsView() {
     .join('');
 }
 
+/* ---------- SOP BOARD RENDERERS ---------- */
+
+function syncCompetitorSelectors(competitors) {
+  if (dom.datalistCompetitors) {
+    dom.datalistCompetitors.innerHTML = competitors
+      .map((name) => `<option value="${escapeHtml(name)}"></option>`)
+      .join('');
+  }
+  if (dom.filterCompetitor) {
+    const currentVal = state.filters.competitorName || '';
+    dom.filterCompetitor.innerHTML = [
+      `<option value="">كل المنافسين</option>`,
+      ...competitors.map(
+        (name) =>
+          `<option value="${escapeHtml(name)}"${
+            normalizeArabicKey(name) === normalizeArabicKey(currentVal) ? ' selected' : ''
+          }>${escapeHtml(name)}</option>`
+      ),
+    ].join('');
+  }
+}
+
+function renderSopCoverage() {
+  const coverage = computeSopCoverage(state.allClientEntries);
+  if (dom.sopCoverageBar) {
+    dom.sopCoverageBar.style.width = `${coverage.percent}%`;
+    dom.sopCoverageBar.classList.toggle('is-complete', coverage.percent === 100);
+  }
+  if (dom.sopCoverageTrack) dom.sopCoverageTrack.setAttribute('aria-valuenow', String(coverage.percent));
+  if (dom.sopCoveragePct) dom.sopCoveragePct.textContent = `${coverage.percent}%`;
+  if (dom.sopCoverageCount) dom.sopCoverageCount.textContent = `${coverage.coveredCount} / ${coverage.totalDimensions}`;
+  if (!dom.sopMissingPills) return;
+
+  if (coverage.missingIds.length === 0) {
+    if (dom.sopMissingLabel) dom.sopMissingLabel.hidden = true;
+    dom.sopMissingPills.innerHTML = `<div class="sop-complete-badge">${ICONS.check}<span>تغطية مسطرة التحليل مكتملة 100% عبر الثمان أبعاد</span></div>`;
+    return;
+  }
+
+  if (dom.sopMissingLabel) dom.sopMissingLabel.hidden = false;
+  dom.sopMissingPills.innerHTML = coverage.missingIds
+    .map((dimId) => {
+      const dim = getDimensionById(dimId);
+      if (!dim) return '';
+      return `
+        <button type="button" class="missing-pill" data-missing-dim="${escapeHtml(dim.id)}" aria-label="إضافة ملاحظة لبُعد ${escapeHtml(dim.labelAr)}">
+          <span class="missing-pill-plus" aria-hidden="true">+</span>
+          <span>${escapeHtml(dim.labelAr)}</span>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+function renderFilterDimensions() {
+  if (!dom.filterDimensions) return;
+  const coverage = computeSopCoverage(state.allClientEntries);
+  const activeDim = state.filters.dimensionId || '';
+  const allChip = `
+    <button type="button" class="chip${activeDim === '' ? ' is-active' : ''}" data-filter-dim="" aria-pressed="${activeDim === '' ? 'true' : 'false'}">
+      <span>الكل</span>
+      <span class="mono-stat">(${state.allClientEntries.length})</span>
+    </button>
+  `;
+  const dimChips = SOP_DIMENSIONS.map((dim) => {
+    const count = coverage.countsByDimension[dim.id] || 0;
+    const isActive = activeDim === dim.id;
+    return `
+      <button type="button" class="chip${isActive ? ' is-active' : ''}" data-filter-dim="${escapeHtml(dim.id)}" aria-pressed="${isActive ? 'true' : 'false'}" style="--chip-color: ${escapeHtml(dim.color)}">
+        <span class="chip-dot" aria-hidden="true"></span>
+        <span>${escapeHtml(dim.labelAr)}</span>
+        ${count > 0 ? `<span class="mono-stat">(${count})</span>` : ''}
+      </button>
+    `;
+  });
+  dom.filterDimensions.innerHTML = [allChip, ...dimChips].join('');
+}
+
+function revokeBoardObjectUrls() {
+  for (const url of boardObjectUrls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore
+    }
+  }
+  boardObjectUrls = [];
+}
+
+async function renderEntriesList() {
+  if (!dom.entriesList) return;
+  const renderToken = ++entriesRenderToken;
+  const entries = state.filteredEntries;
+  const totalCount = state.allClientEntries.length;
+  const hasFilters = Boolean(
+    state.filters.dimensionId || state.filters.competitorName || state.filters.query
+  );
+
+  if (dom.entriesCountBadge) {
+    dom.entriesCountBadge.textContent = hasFilters
+      ? `${entries.length} من ${totalCount} ملاحظة`
+      : `${entries.length} ملاحظة`;
+  }
+
+  if (entries.length === 0) {
+    dom.entriesList.innerHTML = '';
+    revokeBoardObjectUrls();
+    if (dom.emptyState) {
+      dom.emptyState.hidden = false;
+      if (dom.emptyTitle && dom.emptyDesc) {
+        if (hasFilters && totalCount > 0) {
+          dom.emptyTitle.textContent = 'لا توجد ملاحظات مطابقة للبحث';
+          dom.emptyDesc.textContent = 'جرّب مسح الفلاتر أو التقط ملاحظة جديدة لهذا المنافس أو البُعد';
+        } else {
+          dom.emptyTitle.textContent = 'مسطرة التحليل جاهزة لأول عينة';
+          dom.emptyDesc.textContent = 'التقط بوست منافس أو جملة زبون بالصوت أو لقطة شاشة في أقل من 10 ثواني';
+        }
+      }
+    }
+    return;
+  }
+
+  if (dom.emptyState) dom.emptyState.hidden = true;
+
+  const mediaList = await Promise.all(
+    entries.map((entry) => getEntryMedia(entry.id).catch(() => ({ screenshots: [], audio: null })))
+  );
+  if (renderToken !== entriesRenderToken) return;
+
+  const nextObjectUrls = [];
+  const cardsHtml = entries.map((entry, idx) => {
+    const media = mediaList[idx] || { screenshots: [], audio: null };
+    const platformObj = getPlatformById(entry.platform);
+    const awarenessObj = getAwarenessStageById(entry.awarenessStage);
+    const ratingMeta = getRatingMeta(entry.rating);
+    const safeUrl = sanitizeExternalUrl(entry.url);
+    const isPendingDelete = state.pendingDeleteEntryId === entry.id;
+
+    const dimsHtml = (Array.isArray(entry.dimensions) ? entry.dimensions : [])
+      .map((dimId) => {
+        const dim = getDimensionById(dimId);
+        if (!dim) return '';
+        return `<span class="dim-pill"><span class="chip-dot" style="--chip-color: ${escapeHtml(dim.color)}" aria-hidden="true"></span><span>${escapeHtml(dim.labelAr)}</span></span>`;
+      })
+      .join('');
+
+    let audioHtml = '';
+    if (media.audio && media.audio.blob instanceof Blob) {
+      const audioUrl = URL.createObjectURL(media.audio.blob);
+      nextObjectUrls.push(audioUrl);
+      audioHtml = `<div class="entry-audio-wrap"><audio class="entry-audio" controls preload="metadata" src="${audioUrl}"></audio></div>`;
+    }
+
+    let thumbsHtml = '';
+    if (Array.isArray(media.screenshots) && media.screenshots.length > 0) {
+      const thumbItems = media.screenshots
+        .filter((shot) => shot && shot.blob instanceof Blob)
+        .map((shot, sIdx) => {
+          const shotUrl = URL.createObjectURL(shot.blob);
+          nextObjectUrls.push(shotUrl);
+          return `
+            <button type="button" class="entry-thumb-btn" data-action="open-lightbox" data-media-id="${escapeHtml(shot.id)}" aria-label="عرض لقطة الشاشة رقم ${sIdx + 1} بالحجم الكامل">
+              <img src="${shotUrl}" alt="لقطة شاشة لمنافس ${escapeHtml(entry.competitorName || 'عام')}" loading="lazy">
+            </button>
+          `;
+        })
+        .join('');
+      if (thumbItems) thumbsHtml = `<div class="entry-thumbs">${thumbItems}</div>`;
+    }
+
+    const actionsHtml = isPendingDelete
+      ? `
+        <button type="button" class="btn btn-danger btn-compact" data-action="confirm-delete-entry" data-entry-id="${escapeHtml(entry.id)}">تأكيد الحذف</button>
+        <button type="button" class="btn btn-ghost btn-compact" data-action="cancel-delete-entry">إلغاء</button>
+      `
+      : `
+        <button type="button" class="icon-btn" data-action="edit-entry" data-entry-id="${escapeHtml(entry.id)}" aria-label="تعديل الملاحظة">${ICONS.edit}</button>
+        <button type="button" class="icon-btn is-danger" data-action="request-delete-entry" data-entry-id="${escapeHtml(entry.id)}" aria-label="حذف الملاحظة">${ICONS.trash}</button>
+      `;
+
+    return `
+      <article class="entry-card" data-entry-id="${escapeHtml(entry.id)}">
+        <div class="entry-meta-badges">
+          <span class="competitor-badge">${escapeHtml(entry.competitorName || 'ملاحظة عامة')}</span>
+          <span class="platform-tag">${escapeHtml(platformObj ? platformObj.labelAr : entry.platform || 'منصة')}</span>
+          ${awarenessObj ? `<span class="awareness-tag">${escapeHtml(awarenessObj.shortAr)}</span>` : ''}
+          <span class="rating-badge${ratingMeta.isGold ? ' is-gold' : ''}">${escapeHtml(ratingMeta.label)}</span>
+        </div>
+        ${dimsHtml ? `<div class="entry-dims">${dimsHtml}</div>` : ''}
+        ${entry.note ? `<p class="entry-note">${escapeHtml(entry.note)}</p>` : ''}
+        ${entry.transcript ? `<div class="entry-transcript"><span class="entry-transcript-label">تفريغ الملاحظة الصوتية</span>${escapeHtml(entry.transcript)}</div>` : ''}
+        ${safeUrl ? `<a class="entry-url" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${ICONS.externalLink}<span class="entry-url-text">${escapeHtml(safeUrl)}</span></a>` : ''}
+        ${audioHtml}
+        ${thumbsHtml}
+        <div class="entry-card-footer">
+          <time class="entry-time" datetime="${escapeHtml(entry.createdAt || '')}">${escapeHtml(formatEntryDate(entry.createdAt))}</time>
+          <div class="entry-actions">${actionsHtml}</div>
+        </div>
+      </article>
+    `;
+  });
+
+  const previousBoardUrls = boardObjectUrls;
+  boardObjectUrls = nextObjectUrls;
+  dom.entriesList.innerHTML = cardsHtml.join('');
+  for (const url of previousBoardUrls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      // Ignore
+    }
+  }
+}
+
 /* ==========================================================================
-   RENDERERS: VIEW 4 — BRAIN OS (IDENTITY, CHECKLIST, GUIDE & SUPER EXPORT)
+   VIEW 5 RENDERERS: مكتبتي (COURSES/TOOLS | DUAL PERSONA/STYLES | CHECKLIST/EXPORT)
    ========================================================================== */
 
+function renderCoursesAndToolkit() {
+  // 7 Daily Work Tools
+  if (dom.libraryDailyTools) {
+    dom.libraryDailyTools.innerHTML = (MAHMOUD_COURSES_AND_TOOLKIT?.dailyTools || [])
+      .map((tool) => {
+        const safeUrl = sanitizeUrl(tool.url);
+        if (!safeUrl) return '';
+        return `
+          <a class="tool-card" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">
+            <span class="tool-card-copy">
+              <span class="tool-card-name">${escapeHtml(tool.nameAr)}</span>
+              <span class="tool-card-role">${escapeHtml(tool.roleAr)}</span>
+            </span>
+            <span class="tool-card-arrow" aria-hidden="true">${ICONS.externalLink}</span>
+          </a>
+        `;
+      })
+      .join('');
+  }
+
+  // 8 Core Frameworks with 1-tap launch in Wizard
+  if (dom.libraryFrameworks) {
+    dom.libraryFrameworks.innerHTML = (MAHMOUD_COURSES_AND_TOOLKIT?.frameworks || [])
+      .map((fw) => {
+        const hasArabicEn = /[\u0600-\u06FF]/.test(fw.nameEn || '');
+        return `
+          <article class="framework-card" data-framework-id="${escapeHtml(fw.id)}">
+            <div class="framework-head">
+              <h4 class="framework-title-ar">${escapeHtml(fw.nameAr)}</h4>
+              <span class="framework-title-en${hasArabicEn ? ' is-arabic-code' : ''}" dir="${hasArabicEn ? 'rtl' : 'ltr'}">${escapeHtml(fw.nameEn)}</span>
+            </div>
+            <p class="framework-when">${escapeHtml(fw.whenToUseAr)}</p>
+            <div class="framework-formula">${escapeHtml(fw.oneLineFormulaAr)}</div>
+            <button type="button" class="btn btn-primary btn-block" data-action="wizard-with-framework" data-framework-id="${escapeHtml(fw.id)}">
+              ${ICONS.spark}
+              <span>استخدم الإطار ده في بوست</span>
+            </button>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  // 6 Verified Courses & Assessments with Fact-To-Copy Firewall boundaries
+  if (dom.libraryCourses) {
+    dom.libraryCourses.innerHTML = (MAHMOUD_COURSES_AND_TOOLKIT?.courses || [])
+      .map(
+        (course) => `
+          <article class="course-card" data-course-id="${escapeHtml(course.id)}">
+            <div class="course-head">
+              <h4 class="course-title">${escapeHtml(course.titleAr)}</h4>
+              <div class="course-meta-row">
+                <span class="platform-tag">${escapeHtml(course.provider)}</span>
+                <span class="course-score-pill">${escapeHtml(course.hoursOrScore)}</span>
+              </div>
+            </div>
+            <ul class="brief-list">
+              ${(course.keyTakeawaysAr || [])
+                .map((tk) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(tk)}</span></li>`)
+                .join('')}
+            </ul>
+            <div class="proof-boundary-box">
+              <span class="proof-boundary-label">حد الإثبات الموثّق · Fact-To-Copy Firewall</span>
+              <span>${escapeHtml(course.boundaryAr)}</span>
+            </div>
+          </article>
+        `
+      )
+      .join('');
+  }
+}
+
+function renderDualPersonaAndStyles() {
+  if (dom.dualPersonaGrid) {
+    const personas = [
+      { data: MAHMOUD_DUAL_PERSONA?.professional, cls: 'is-pro', cta: 'اكتب بصوت محمود المهني', mode: 'mahmoud_pro' },
+      { data: MAHMOUD_DUAL_PERSONA?.human, cls: 'is-human', cta: 'اكتب بصوت محمود الإنسان', mode: 'mahmoud_human' },
+    ].filter((p) => Boolean(p.data));
+
+    dom.dualPersonaGrid.innerHTML = personas
+      .map(
+        ({ data, cls, cta, mode }) => `
+          <article class="persona-profile-card ${cls}">
+            <div class="persona-profile-top">
+              <div class="persona-profile-head">
+                <div>
+                  <h4 class="persona-profile-title">${escapeHtml(data.labelAr)}</h4>
+                  <p class="muted-meta">${escapeHtml(data.roleTitleAr || '')}</p>
+                </div>
+                <div class="persona-series-row">
+                  ${(data.seriesTags || []).map((tag) => `<span class="series-tag">${escapeHtml(tag)}</span>`).join('')}
+                </div>
+              </div>
+
+              <div class="persona-profile-tagline">${escapeHtml(data.taglineAr)}</div>
+
+              <div class="meta-kv-list">
+                <div><strong>الطبقة الصوتية:</strong> ${escapeHtml(data.voiceTierAr)}</div>
+                <div><strong>الجمهور المستهدف:</strong> ${escapeHtml(data.targetAudienceAr)}</div>
+              </div>
+
+              <details class="collapsible-panel">
+                <summary class="collapsible-summary">
+                  <span class="collapsible-summary-title">زوايا القوة والممنوعات</span>
+                  ${ICONS.chevronDown}
+                </summary>
+                <div class="collapsible-body">
+                  <span class="brief-block-label">زوايا معتمدة</span>
+                  <ul class="brief-list">
+                    ${(data.contentAnglesAr || []).map((a) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(a)}</span></li>`).join('')}
+                  </ul>
+                  <span class="brief-block-label">ممنوعات</span>
+                  <ul class="brief-list">
+                    ${(data.avoidAr || []).map((av) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(av)}</span></li>`).join('')}
+                  </ul>
+                </div>
+              </details>
+            </div>
+
+            <button type="button" class="btn btn-primary btn-block" data-action="wizard-with-persona" data-persona-mode="${escapeHtml(mode)}">
+              ${ICONS.spark}
+              <span>${escapeHtml(cta)}</span>
+            </button>
+          </article>
+        `
+      )
+      .join('');
+  }
+
+  if (dom.followedStylesGrid) {
+    dom.followedStylesGrid.innerHTML = (FOLLOWED_VOICE_STYLES || [])
+      .map((style) => {
+        const personaLabel =
+          style.bestPersona === 'mahmoud_human' ? 'أنسب لمحمود الإنسان' : 'أنسب لمحمود المهني';
+        const personaCls = style.bestPersona === 'mahmoud_human' ? 'is-human' : 'is-pro';
+        return `
+          <article class="style-mech-card" data-style-id="${escapeHtml(style.id)}">
+            <div class="style-mech-head">
+              <div class="style-mech-title-row">
+                <h4 class="style-mech-source">${escapeHtml(style.sourceNameAr)}</h4>
+                <span class="persona-tag-pill ${personaCls}">${escapeHtml(personaLabel)}</span>
+              </div>
+              <span class="style-mech-en">${escapeHtml(style.mechanismNameEn)}</span>
+            </div>
+
+            <div class="style-steal-box">
+              <span class="style-box-label">اسرق الميكانيزم ده (Steal This)</span>
+              <ul class="brief-list">
+                ${(style.stealThisAr || []).map((item) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(item)}</span></li>`).join('')}
+              </ul>
+            </div>
+
+            <div class="style-avoid-box">
+              <span class="style-box-label">امنع ده نهائياً (Avoid This)</span>
+              <ul class="brief-list">
+                ${(style.avoidThisAr || []).map((item) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(item)}</span></li>`).join('')}
+              </ul>
+            </div>
+
+            <div class="style-twist-box">
+              <span class="style-box-label">تطويع وبصمة محمود: </span>
+              <span>${escapeHtml(style.mahmoudTwistAr)}</span>
+            </div>
+
+            <button type="button" class="btn btn-secondary btn-block" data-action="wizard-with-style" data-style-id="${escapeHtml(style.id)}" data-persona-mode="${escapeHtml(style.bestPersona || 'mahmoud_pro')}">
+              ${ICONS.spark}
+              <span>طبّق الميكانيزم ده في بوست</span>
+            </button>
+          </article>
+        `;
+      })
+      .join('');
+  }
+}
+
 function renderMahmoudIdentityVault() {
+  renderCoursesAndToolkit();
+  renderDualPersonaAndStyles();
+
   if (dom.mahmoudProfileCard) {
     dom.mahmoudProfileCard.innerHTML = `
       <div class="brief-head">
@@ -3795,15 +4263,11 @@ function renderMahmoudIdentityVault() {
         </div>
         <p class="muted-meta">${escapeHtml(MAHMOUD_PROFILE.location)}</p>
       </div>
-
       <div class="profile-quote-box">
         <p class="profile-philosophy">${escapeHtml(MAHMOUD_PROFILE.philosophy)}</p>
         <span class="profile-creed">${escapeHtml(MAHMOUD_PROFILE.creed)}</span>
       </div>
-
       <p class="brief-block-text">${escapeHtml(MAHMOUD_PROFILE.bioShortAr)}</p>
-      <p class="muted-meta">${escapeHtml(MAHMOUD_PROFILE.background)}</p>
-
       <div class="profile-actions-row">
         <button type="button" id="btn-copy-wa-pitch" class="btn btn-primary" data-action="copy-wa-pitch">
           ${ICONS.copy}
@@ -3829,25 +4293,11 @@ function renderMahmoudIdentityVault() {
               <span class="link-row-handle mono-stat">${escapeHtml(link.handle || safeUrl)}</span>
             </div>
             <div class="link-row-actions">
-              <button
-                type="button"
-                class="btn btn-secondary btn-compact"
-                data-action="copy-profile-link"
-                data-url="${escapeHtml(safeUrl)}"
-                data-label="${escapeHtml(link.labelAr)}"
-              >
+              <button type="button" class="btn btn-secondary btn-compact" data-action="copy-profile-link" data-url="${escapeHtml(safeUrl)}" data-label="${escapeHtml(link.labelAr)}">
                 ${ICONS.copy}
                 <span>نسخ</span>
               </button>
-              <a
-                class="icon-btn"
-                href="${escapeHtml(safeUrl)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="فتح ${escapeHtml(link.labelAr)}"
-              >
-                ${ICONS.externalLink}
-              </a>
+              <a class="icon-btn" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="فتح ${escapeHtml(link.labelAr)}">${ICONS.externalLink}</a>
             </div>
           </div>
         `;
@@ -3867,12 +4317,7 @@ function renderMahmoudIdentityVault() {
               <span class="proof-boundary-label">حد الإثبات · Fact-To-Copy Firewall</span>
               <span>${escapeHtml(item.boundary)}</span>
             </div>
-            <button
-              type="button"
-              class="btn btn-secondary btn-block"
-              data-action="copy-proof-item"
-              data-proof-id="${escapeHtml(item.id)}"
-            >
+            <button type="button" class="btn btn-secondary btn-block" data-action="copy-proof-item" data-proof-id="${escapeHtml(item.id)}">
               ${ICONS.copy}
               <span>نسخ الإثبات الموثّق للرد السريع</span>
             </button>
@@ -3893,7 +4338,6 @@ function renderMahmoudIdentityVault() {
             </div>
             <p class="brief-block-text">${escapeHtml(s.titleAr)}</p>
             <div class="meta-kv-list">
-              <div><strong>الثانوي والمضاعف:</strong> ${escapeHtml(s.secondary)} · ${escapeHtml(s.multiplier)}</div>
               <div><strong>KPI:</strong> ${escapeHtml(s.kpi)}</div>
               <div><strong>الفورمات:</strong> ${escapeHtml(s.format)}</div>
               <div><strong>الصوت:</strong> ${escapeHtml(s.voice)}</div>
@@ -3911,9 +4355,8 @@ function renderMahmoudIdentityVault() {
             <div class="meta-kv-list">
               <div><strong>أقوى إشارة خوارزمية:</strong> ${escapeHtml(p.topSignal)}</div>
               <div><strong>النبرة:</strong> ${escapeHtml(p.voice)}</div>
-              <div><strong>الفورمات:</strong> ${escapeHtml(p.format)}</div>
-              <div><strong>القيود والمحاذير:</strong> ${escapeHtml(p.limits)}</div>
-              <div><strong>أفضل أوقات النشر:</strong> ${escapeHtml(p.bestTimes)}</div>
+              <div><strong>القيود:</strong> ${escapeHtml(p.limits)}</div>
+              <div><strong>أفضل الأوقات:</strong> ${escapeHtml(p.bestTimes)}</div>
             </div>
           </article>
         `
@@ -3921,81 +4364,21 @@ function renderMahmoudIdentityVault() {
       .join('');
 
     dom.workshopCheatsheetWrap.innerHTML = `
-      <div class="card vault-section-card">
-        <div class="section-card-head">
-          <h3 class="card-title">سلاسل الورشة الثلاث (2026)</h3>
-          <span class="status-pill">${escapeHtml(WORKSHOP_CHEATSHEET.modelName)}</span>
+      <details class="collapsible-panel card-collapsible">
+        <summary class="collapsible-summary">
+          <span class="collapsible-summary-title">سلاسل الورشة الثلاث وورقة غش خوارزميات 2026 (FB / LI / IG / X)</span>
+          ${ICONS.chevronDown}
+        </summary>
+        <div class="collapsible-body">
+          <div class="hint-box">${escapeHtml(WORKSHOP_CHEATSHEET.designHack)}</div>
+          ${seriesHtml}
+          ${platformsHtml}
         </div>
-        <p class="muted-meta">${escapeHtml(WORKSHOP_CHEATSHEET.weeklyBudget)}</p>
-        <div class="hint-box">${escapeHtml(WORKSHOP_CHEATSHEET.designHack)}</div>
-        ${seriesHtml}
-      </div>
-
-      <div class="card vault-section-card">
-        <div class="section-card-head">
-          <h3 class="card-title">ورقة غش خوارزميات 2026 (FB / LI / IG / X)</h3>
-          <span class="muted-meta">4 منصات</span>
-        </div>
-        ${platformsHtml}
-      </div>
+      </details>
     `;
   }
 
   renderThinkingAndFollowing();
-}
-
-const STORAGE_CUSTOM_FOLLOWING_KEY = 'mastara_custom_following_v1';
-const STORAGE_CUSTOM_INTERESTS_KEY = 'mastara_custom_interests_v1';
-
-function loadCustomFollowing() {
-  try {
-    const raw = localStorage.getItem(STORAGE_CUSTOM_FOLLOWING_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveCustomFollowing(list) {
-  try {
-    localStorage.setItem(STORAGE_CUSTOM_FOLLOWING_KEY, JSON.stringify(list));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function loadCustomInterests() {
-  try {
-    const raw = localStorage.getItem(STORAGE_CUSTOM_INTERESTS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveCustomInterests(list) {
-  try {
-    localStorage.setItem(STORAGE_CUSTOM_INTERESTS_KEY, JSON.stringify(list));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-function syncBrandFactoryRadarOptions() {
-  if (!dom.factoryRadarSignal) return;
-  const prev = dom.factoryRadarSignal.value;
-  const opts = ['<option value="">بدون إشارة — هكتب الفكرة بنفسي</option>'];
-  for (const sig of state.allRadarSignals || []) {
-    opts.push(
-      `<option value="${escapeHtml(sig.id)}">${escapeHtml(sig.title || 'إشارة بدون عنوان')}</option>`
-    );
-  }
-  dom.factoryRadarSignal.innerHTML = opts.join('');
-  if (prev && (state.allRadarSignals || []).some((s) => s.id === prev)) {
-    dom.factoryRadarSignal.value = prev;
-  }
 }
 
 function renderThinkingAndFollowing() {
@@ -4003,27 +4386,21 @@ function renderThinkingAndFollowing() {
     const pillarsHtml = (MAHMOUD_THINKING_OS.mindsetPillars || [])
       .map(
         (p) => `
-        <div class="thinking-pillar">
-          <div class="thinking-pillar-title">${escapeHtml(p.titleAr)}</div>
-          <div class="thinking-pillar-desc">${escapeHtml(p.detailAr)}</div>
-        </div>`
+          <div class="thinking-pillar">
+            <div class="thinking-pillar-title">${escapeHtml(p.titleAr)}</div>
+            <div class="thinking-pillar-desc">${escapeHtml(p.detailAr)}</div>
+          </div>
+        `
       )
       .join('');
-
-    const antiHtml = (MAHMOUD_THINKING_OS.antiPatterns || [])
-      .map((item) => `<li><span class="watch-dot" aria-hidden="true"></span><span>${escapeHtml(item)}</span></li>`)
-      .join('');
-
     dom.mahmoudThinkingCard.innerHTML = `
-      <div class="section-card-head">
-        <h3 class="card-title">${escapeHtml(MAHMOUD_THINKING_OS.headlineAr)}</h3>
-        <span class="status-pill" dir="ltr">Thinking OS</span>
-      </div>
-      <div class="following-list">${pillarsHtml}</div>
       <details class="collapsible-panel">
-        <summary class="collapsible-summary">أعداء الفكرة ومواصفات Design Brief البراند</summary>
+        <summary class="collapsible-summary">
+          <span class="collapsible-summary-title">${escapeHtml(MAHMOUD_THINKING_OS.headlineAr)}</span>
+          ${ICONS.chevronDown}
+        </summary>
         <div class="collapsible-body">
-          <ul class="watch-list">${antiHtml}</ul>
+          <div class="following-list">${pillarsHtml}</div>
           <div class="hint-box"><strong>Design Brief:</strong> ${escapeHtml(MAHMOUD_THINKING_OS.designBriefSpec.ratio)} · ${escapeHtml(MAHMOUD_THINKING_OS.designBriefSpec.palette)} · ${escapeHtml(MAHMOUD_THINKING_OS.designBriefSpec.engineRule)}</div>
         </div>
       </details>
@@ -4046,36 +4423,28 @@ function renderThinkingAndFollowing() {
       ...(MY_FOLLOWING_AND_INTERESTS.defaultFollowing || []).map((x) => ({ ...x, isCustom: false })),
       ...customList.map((x) => ({ ...x, isCustom: true })),
     ];
-
     dom.mahmoudFollowingList.innerHTML = combined
       .map((item) => {
         const safeUrl = sanitizeUrl(item.url);
         return `
-        <div class="following-item">
-          <div class="following-item-head">
-            <span class="following-item-name">${escapeHtml(item.nameAr)}</span>
-            <span class="platform-tag">${escapeHtml(item.category || item.platform || 'متابعة')}</span>
+          <div class="following-item">
+            <div class="following-item-head">
+              <span class="following-item-name">${escapeHtml(item.nameAr)}</span>
+              <span class="platform-tag">${escapeHtml(item.category || item.platform || 'متابعة')}</span>
+            </div>
+            ${item.whyFollowAr ? `<p class="following-item-why">${escapeHtml(item.whyFollowAr)}</p>` : ''}
+            <div class="following-item-actions">
+              ${safeUrl ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">فتح المصدر</a>` : ''}
+              ${item.isCustom ? `<button type="button" class="btn btn-danger btn-sm" data-action="remove-following" data-id="${escapeHtml(item.id)}">حذف</button>` : ''}
+            </div>
           </div>
-          ${item.whyFollowAr ? `<p class="following-item-why">${escapeHtml(item.whyFollowAr)}</p>` : ''}
-          <div class="following-item-actions">
-            ${
-              safeUrl
-                ? `<a class="btn btn-secondary btn-sm" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">فتح المصدر</a>`
-                : ''
-            }
-            ${
-              item.isCustom
-                ? `<button type="button" class="btn btn-secondary btn-sm" data-action="remove-following" data-id="${escapeHtml(item.id)}">حذف</button>`
-                : ''
-            }
-          </div>
-        </div>`;
+        `;
       })
       .join('');
   }
 }
 
-/* ---------- SUB-TAB 2: INTERACTIVE 12-POINT CHECKLIST ---------- */
+/* ---------- 12-POINT CHECKLIST, MOBILE GUIDE & EXPORT HUB ---------- */
 
 function loadChecklistState() {
   state.checkedChecklistIds = new Set();
@@ -4096,10 +4465,7 @@ function loadChecklistState() {
 
 function saveChecklistState() {
   try {
-    localStorage.setItem(
-      STORAGE_CHECKLIST_KEY,
-      JSON.stringify(Array.from(state.checkedChecklistIds))
-    );
+    localStorage.setItem(STORAGE_CHECKLIST_KEY, JSON.stringify(Array.from(state.checkedChecklistIds)));
   } catch {
     // Ignore storage write errors
   }
@@ -4110,19 +4476,13 @@ function renderChecklistView() {
   const checkedCount = state.checkedChecklistIds.size;
   const pct = total > 0 ? Math.round((checkedCount / total) * 100) : 0;
 
-  if (dom.checklistProgressCount) {
-    dom.checklistProgressCount.textContent = `${checkedCount} / ${total}`;
-  }
-  if (dom.checklistProgressPct) {
-    dom.checklistProgressPct.textContent = `${pct}%`;
-  }
+  if (dom.checklistProgressCount) dom.checklistProgressCount.textContent = `${checkedCount} / ${total}`;
+  if (dom.checklistProgressPct) dom.checklistProgressPct.textContent = `${pct}%`;
   if (dom.checklistProgressBar) {
     dom.checklistProgressBar.style.width = `${pct}%`;
     dom.checklistProgressBar.classList.toggle('is-complete', checkedCount === total && total > 0);
   }
-  if (dom.checklistProgressTrack) {
-    dom.checklistProgressTrack.setAttribute('aria-valuenow', String(pct));
-  }
+  if (dom.checklistProgressTrack) dom.checklistProgressTrack.setAttribute('aria-valuenow', String(pct));
   if (dom.checklistStatusLabel) {
     dom.checklistStatusLabel.textContent =
       checkedCount === total && total > 0
@@ -4135,18 +4495,11 @@ function renderChecklistView() {
   dom.checklistItems.innerHTML = CHECKLIST_CATEGORIES.map((cat) => {
     const items = COPY_DNA_CHECKLIST.filter((item) => item.category === cat.id);
     if (items.length === 0) return '';
-
     const itemsHtml = items
       .map((item) => {
         const isChecked = state.checkedChecklistIds.has(item.id);
         return `
-          <button
-            type="button"
-            class="check-item${isChecked ? ' is-checked' : ''}"
-            role="checkbox"
-            aria-checked="${isChecked ? 'true' : 'false'}"
-            data-check-id="${escapeHtml(item.id)}"
-          >
+          <button type="button" class="check-item${isChecked ? ' is-checked' : ''}" role="checkbox" aria-checked="${isChecked ? 'true' : 'false'}" data-check-id="${escapeHtml(item.id)}">
             <span class="check-box" aria-hidden="true">${isChecked ? ICONS.check : ''}</span>
             <span class="check-item-body">
               <span class="check-item-label">${escapeHtml(item.labelAr)}</span>
@@ -4156,23 +4509,15 @@ function renderChecklistView() {
         `;
       })
       .join('');
-
-    return `
-      <div class="card checklist-group-card">
-        <h4 class="card-title">${escapeHtml(cat.titleAr)}</h4>
-        ${itemsHtml}
-      </div>
-    `;
+    return `<div class="card checklist-group-card"><h4 class="card-title">${escapeHtml(cat.titleAr)}</h4>${itemsHtml}</div>`;
   }).join('');
 }
-
-/* ---------- SUB-TAB 3: MOBILE REMOTE WORKFLOW GUIDE ---------- */
 
 function renderMobileWorkflowGuide() {
   if (dom.mobileGuideHero) {
     dom.mobileGuideHero.innerHTML = `
       <span class="export-hero-badge" dir="ltr">MOBILE REMOTE PLAYBOOK</span>
-      <h3 class="card-title">${escapeHtml(MOBILE_WORKFLOW_GUIDE.headlineAr)}</h3>
+      <h4 class="card-title">${escapeHtml(MOBILE_WORKFLOW_GUIDE.headlineAr)}</h4>
       <p class="muted-meta">${escapeHtml(MOBILE_WORKFLOW_GUIDE.subtitleAr)}</p>
     `;
   }
@@ -4181,19 +4526,15 @@ function renderMobileWorkflowGuide() {
     const actionLabelMap = {
       morning_radar: 'افتح تبويب الرادار الآن',
       scroll_capture: 'افتح شاشة الالتقاط السريع',
-      mobile_writing_factory: 'افتح تبويب السوبر تصدير',
-      whatsapp_closing: 'افتح هويتي وروابط واتساب',
+      mobile_writing_factory: 'افتح معالج كتابة البوست',
+      whatsapp_closing: 'افتح مهني وإنسان وروابط واتساب',
     };
 
     dom.mobileGuideRoutines.innerHTML = (MOBILE_WORKFLOW_GUIDE.routines || [])
       .map((routine) => {
         const stepsHtml = (routine.steps || [])
-          .map(
-            (step, sIdx) =>
-              `<li><span class="step-num mono-stat">${sIdx + 1}</span><span>${escapeHtml(step)}</span></li>`
-          )
+          .map((step, sIdx) => `<li><span class="step-num mono-stat">${sIdx + 1}</span><span>${escapeHtml(step)}</span></li>`)
           .join('');
-
         return `
           <article class="card routine-card">
             <div class="routine-head">
@@ -4206,21 +4547,10 @@ function renderMobileWorkflowGuide() {
                 <h4 class="card-title">${escapeHtml(routine.titleAr)}</h4>
               </div>
             </div>
-
             <p class="muted-meta">${escapeHtml(routine.goalAr)}</p>
-
             <ol class="guide-steps">${stepsHtml}</ol>
-
-            <div class="routine-tip-box">
-              <strong>نصيحة الورشة:</strong> ${escapeHtml(routine.proTipAr)}
-            </div>
-
-            <button
-              type="button"
-              class="btn btn-secondary btn-block"
-              data-action="guide-jump"
-              data-routine-id="${escapeHtml(routine.id)}"
-            >
+            <div class="routine-tip-box"><strong>نصيحة الورشة:</strong> ${escapeHtml(routine.proTipAr)}</div>
+            <button type="button" class="btn btn-secondary btn-block" data-action="guide-jump" data-routine-id="${escapeHtml(routine.id)}">
               <span>${escapeHtml(actionLabelMap[routine.id] || 'افتح الأداة الآن')}</span>
               ${ICONS.arrowLeft}
             </button>
@@ -4236,8 +4566,6 @@ function renderMobileWorkflowGuide() {
       .join('');
   }
 }
-
-/* ---------- SUB-TAB 4: SUPER EXPORT & SYNC HUB ---------- */
 
 function renderExportPreview() {
   const activeClient = getActiveClient();
@@ -4288,23 +4616,19 @@ function renderExportPreview() {
   }
 
   dom.mdPreview.textContent = previewText;
-  if (dom.mdPreviewMeta) {
-    dom.mdPreviewMeta.textContent = metaText;
-  }
+  if (dom.mdPreviewMeta) dom.mdPreviewMeta.textContent = metaText;
 }
 
 /* ==========================================================================
-   CLIENT SWITCHER MODAL
+   CLIENT SWITCHER MODAL & QUICK CAPTURE MODAL (VOICE + SCREENSHOTS)
    ========================================================================== */
 
 function renderClientsList() {
   if (!dom.clientsList) return;
-
   dom.clientsList.innerHTML = state.clients
     .map((client) => {
       const isActive = client.id === state.activeClientId;
       const isPendingDelete = state.pendingDeleteClientId === client.id;
-
       const actionsHtml = isPendingDelete
         ? `
           <button type="button" class="btn btn-danger btn-compact" data-action="confirm-delete-client" data-client-id="${escapeHtml(client.id)}">تأكيد الحذف</button>
@@ -4312,25 +4636,13 @@ function renderClientsList() {
         `
         : `
           ${isActive ? `<span class="client-active-tag">نشط</span>` : ''}
-          <button type="button" class="icon-btn is-danger" data-action="request-delete-client" data-client-id="${escapeHtml(client.id)}" aria-label="حذف مساحة ${escapeHtml(client.name)}">
-            ${ICONS.trash}
-          </button>
+          <button type="button" class="icon-btn is-danger" data-action="request-delete-client" data-client-id="${escapeHtml(client.id)}" aria-label="حذف مساحة ${escapeHtml(client.name)}">${ICONS.trash}</button>
         `;
-
       return `
         <div class="client-item${isActive ? ' is-active' : ''}" data-client-id="${escapeHtml(client.id)}">
-          <button
-            type="button"
-            class="client-item-select"
-            data-action="select-client"
-            data-client-id="${escapeHtml(client.id)}"
-          >
+          <button type="button" class="client-item-select" data-action="select-client" data-client-id="${escapeHtml(client.id)}">
             <span class="client-item-name">${escapeHtml(client.name)}</span>
-            ${
-              client.niche
-                ? `<span class="client-item-niche">${escapeHtml(client.niche)}</span>`
-                : ''
-            }
+            ${client.niche ? `<span class="client-item-niche">${escapeHtml(client.niche)}</span>` : ''}
           </button>
           <div class="client-item-actions">${actionsHtml}</div>
         </div>
@@ -4359,71 +4671,52 @@ function closeClientsModal() {
   }
 }
 
-/* ==========================================================================
-   QUICK CAPTURE MODAL — FORM, CHIPS, VOICE STUDIO & SCREENSHOTS (v1 Preserved)
-   ========================================================================== */
-
 function populateCaptureStaticSelects() {
   if (dom.inputPlatform) {
     dom.inputPlatform.innerHTML = PLATFORMS.map(
       (p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.labelAr)} · ${escapeHtml(p.labelEn)}</option>`
     ).join('');
   }
-
   if (dom.inputAwareness) {
     dom.inputAwareness.innerHTML = [
       `<option value="">غير محددة</option>`,
-      ...AWARENESS_STAGES.map(
-        (s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.labelAr)}</option>`
-      ),
+      ...AWARENESS_STAGES.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.labelAr)}</option>`),
     ].join('');
   }
 }
 
 function renderCaptureDimensions() {
   if (!dom.captureDimensions) return;
-
   dom.captureDimensions.innerHTML = SOP_DIMENSIONS.map((dim) => {
     const isSelected = captureState.selectedDimensions.has(dim.id);
     return `
-      <button
-        type="button"
-        class="chip${isSelected ? ' is-active' : ''}"
-        data-capture-dim="${escapeHtml(dim.id)}"
-        aria-pressed="${isSelected ? 'true' : 'false'}"
-        style="--chip-color: ${escapeHtml(dim.color)}"
-      >
+      <button type="button" class="chip${isSelected ? ' is-active' : ''}" data-capture-dim="${escapeHtml(dim.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" style="--chip-color: ${escapeHtml(dim.color)}">
         <span class="chip-dot" aria-hidden="true"></span>
         <span>${escapeHtml(dim.labelAr)}</span>
       </button>
     `;
   }).join('');
-
   renderCaptureDimensionHint();
 }
 
 function renderCaptureDimensionHint() {
   if (!dom.dimensionHintBox) return;
-
   const selectedIds = Array.from(captureState.selectedDimensions);
   if (selectedIds.length === 0) {
     dom.dimensionHintBox.hidden = true;
     dom.dimensionHintBox.textContent = '';
     return;
   }
-
   const focusId =
     captureState.lastSelectedDimensionId &&
     captureState.selectedDimensions.has(captureState.lastSelectedDimensionId)
       ? captureState.lastSelectedDimensionId
       : selectedIds[selectedIds.length - 1];
-
   const dim = getDimensionById(focusId);
   if (!dim) {
     dom.dimensionHintBox.hidden = true;
     return;
   }
-
   dom.dimensionHintBox.hidden = false;
   dom.dimensionHintBox.innerHTML = `<strong>${escapeHtml(dim.labelAr)}:</strong> ${escapeHtml(dim.promptHintAr)}`;
 }
@@ -4431,40 +4724,24 @@ function renderCaptureDimensionHint() {
 function clearCaptureMediaUrls() {
   for (const item of captureState.screenshots) {
     if (item && item.objectUrl) {
-      try {
-        URL.revokeObjectURL(item.objectUrl);
-      } catch {
-        // Ignore
-      }
+      try { URL.revokeObjectURL(item.objectUrl); } catch { /* ignore */ }
     }
   }
   captureState.screenshots = [];
-
   if (captureState.audio && captureState.audio.objectUrl) {
-    try {
-      URL.revokeObjectURL(captureState.audio.objectUrl);
-    } catch {
-      // Ignore
-    }
+    try { URL.revokeObjectURL(captureState.audio.objectUrl); } catch { /* ignore */ }
   }
   captureState.audio = null;
 }
 
 function renderCaptureScreenshots() {
   if (!dom.screenshotsPreview) return;
-
   dom.screenshotsPreview.innerHTML = captureState.screenshots
     .map(
       (item, idx) => `
         <div class="thumb-preview-item">
           <img src="${item.objectUrl}" alt="لقطة شاشة مرفقة ${idx + 1}">
-          <button
-            type="button"
-            class="thumb-remove-btn"
-            data-action="remove-capture-shot"
-            data-shot-key="${escapeHtml(item.key)}"
-            aria-label="حذف لقطة الشاشة ${idx + 1}"
-          >
+          <button type="button" class="thumb-remove-btn" data-action="remove-capture-shot" data-shot-key="${escapeHtml(item.key)}" aria-label="حذف لقطة الشاشة ${idx + 1}">
             ${ICONS.close}
           </button>
         </div>
@@ -4475,26 +4752,16 @@ function renderCaptureScreenshots() {
 
 function renderCaptureAudioPreview() {
   if (!dom.audioPreviewWrap) return;
-
   if (!captureState.audio || !captureState.audio.objectUrl) {
     dom.audioPreviewWrap.hidden = true;
     dom.audioPreviewWrap.innerHTML = '';
     return;
   }
-
   dom.audioPreviewWrap.hidden = false;
   dom.audioPreviewWrap.innerHTML = `
     <div class="audio-preview-card">
       <audio controls preload="metadata" src="${captureState.audio.objectUrl}"></audio>
-      <button
-        type="button"
-        class="icon-btn is-danger"
-        data-action="remove-capture-audio"
-        aria-label="حذف التسجيل الصوتي وإعادة التسجيل"
-        title="حذف الصوت"
-      >
-        ${ICONS.trash}
-      </button>
+      <button type="button" class="icon-btn is-danger" data-action="remove-capture-audio" aria-label="حذف التسجيل الصوتي">${ICONS.trash}</button>
     </div>
   `;
 }
@@ -4507,12 +4774,10 @@ function setVoiceRecordUI({ recording, statusText, durationSec }) {
       ? `${ICONS.stop}<span>إيقاف التسجيل</span>`
       : `${ICONS.mic}<span>${captureState.audio ? 'إعادة التسجيل' : 'تسجيل صوتي'}</span>`;
   }
-
   if (dom.recordStatus && typeof statusText === 'string') {
     dom.recordStatus.textContent = statusText;
     dom.recordStatus.classList.toggle('is-live', Boolean(recording || captureState.isDictating));
   }
-
   if (dom.recordTimer && typeof durationSec === 'number') {
     dom.recordTimer.textContent = formatTimer(durationSec);
   }
@@ -4526,7 +4791,6 @@ function setDictateUI({ dictating, statusText }) {
       ? `${ICONS.stop}<span>إيقاف الإملاء</span>`
       : `${ICONS.wave}<span>إملاء عربي مباشر</span>`;
   }
-
   if (dom.recordStatus && typeof statusText === 'string') {
     dom.recordStatus.textContent = statusText;
     dom.recordStatus.classList.toggle('is-live', Boolean(dictating || captureState.isRecording));
@@ -4534,10 +4798,7 @@ function setDictateUI({ dictating, statusText }) {
 }
 
 function pickSupportedAudioMimeType() {
-  if (
-    typeof window.MediaRecorder === 'undefined' ||
-    typeof window.MediaRecorder.isTypeSupported !== 'function'
-  ) {
+  if (typeof window.MediaRecorder === 'undefined' || typeof window.MediaRecorder.isTypeSupported !== 'function') {
     return '';
   }
   const candidates = [
@@ -4558,11 +4819,7 @@ function cleanupMediaStream() {
   }
   if (captureState.mediaStream) {
     for (const track of captureState.mediaStream.getTracks()) {
-      try {
-        track.stop();
-      } catch {
-        // Ignore
-      }
+      try { track.stop(); } catch { /* ignore */ }
     }
     captureState.mediaStream = null;
   }
@@ -4570,7 +4827,6 @@ function cleanupMediaStream() {
 
 function stopAudioRecording({ discard = false } = {}) {
   captureState.discardOnStop = Boolean(discard);
-
   if (captureState.mediaRecorder && captureState.mediaRecorder.state !== 'inactive') {
     try {
       captureState.mediaRecorder.stop();
@@ -4586,24 +4842,14 @@ function stopAudioRecording({ discard = false } = {}) {
 }
 
 async function toggleAudioRecording() {
-  if (captureState.isStartingRecording) {
-    return;
-  }
-
+  if (captureState.isStartingRecording) return;
   if (captureState.isRecording) {
     stopAudioRecording({ discard: false });
     return;
   }
+  if (captureState.isDictating) stopArabicDictation();
 
-  if (captureState.isDictating) {
-    stopArabicDictation();
-  }
-
-  if (
-    !navigator.mediaDevices ||
-    typeof navigator.mediaDevices.getUserMedia !== 'function' ||
-    typeof window.MediaRecorder === 'undefined'
-  ) {
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function' || typeof window.MediaRecorder === 'undefined') {
     setVoiceRecordUI({ recording: false, statusText: 'الصوت غير مدعوم هنا', durationSec: 0 });
     showToast('التسجيل الصوتي غير مدعوم في هذا المتصفح', 'error');
     return;
@@ -4615,31 +4861,22 @@ async function toggleAudioRecording() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (err) {
     captureState.isStartingRecording = false;
-    const isPermission =
-      err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
-    const isMissingDevice =
-      err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError');
-
+    const isPermission = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
+    const isMissingDevice = err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError');
     const msg = isPermission
       ? 'تم رفض صلاحية المايكروفون — اسمح بها من إعدادات المتصفح'
       : isMissingDevice
         ? 'لم يتم العثور على مايكروفون متصل على هذا الجهاز'
         : 'تعذر تشغيل المايكروفون في هذا المتصفح';
-
     setVoiceRecordUI({ recording: false, statusText: 'تعذر تشغيل المايك', durationSec: 0 });
     showToast(msg, 'error');
     return;
   }
 
   captureState.isStartingRecording = false;
-
   if (!dom.modalCapture || dom.modalCapture.hidden) {
     for (const track of stream.getTracks()) {
-      try {
-        track.stop();
-      } catch {
-        // Ignore
-      }
+      try { track.stop(); } catch { /* ignore */ }
     }
     return;
   }
@@ -4658,11 +4895,8 @@ async function toggleAudioRecording() {
     captureState.recordStartedAt = Date.now();
 
     recorder.ondataavailable = (event) => {
-      if (event.data && event.data.size > 0) {
-        captureState.audioChunks.push(event.data);
-      }
+      if (event.data && event.data.size > 0) captureState.audioChunks.push(event.data);
     };
-
     recorder.onerror = () => {
       cleanupMediaStream();
       captureState.isRecording = false;
@@ -4670,12 +4904,8 @@ async function toggleAudioRecording() {
       setVoiceRecordUI({ recording: false, statusText: 'فشل التسجيل', durationSec: 0 });
       showToast('حدث خطأ أثناء التسجيل الصوتي — حاول مرة أخرى', 'error');
     };
-
     recorder.onstop = () => {
-      const elapsedSec = Math.max(
-        1,
-        Math.round((Date.now() - captureState.recordStartedAt) / 1000)
-      );
+      const elapsedSec = Math.max(1, Math.round((Date.now() - captureState.recordStartedAt) / 1000));
       const shouldDiscard = captureState.discardOnStop;
       const chunks = captureState.audioChunks.slice();
       const finalMime = recorder.mimeType || mimeType || 'audio/webm';
@@ -4696,14 +4926,7 @@ async function toggleAudioRecording() {
       }
 
       const blob = new Blob(chunks, { type: finalMime });
-      if (captureState.audio && captureState.audio.objectUrl) {
-        try {
-          URL.revokeObjectURL(captureState.audio.objectUrl);
-        } catch {
-          // Ignore
-        }
-      }
-
+      const previousAudioUrl = captureState.audio?.objectUrl || '';
       captureState.audio = {
         existingMediaId: null,
         blob,
@@ -4711,19 +4934,16 @@ async function toggleAudioRecording() {
         durationSec: elapsedSec,
         isNew: true,
       };
-
       renderCaptureAudioPreview();
-      setVoiceRecordUI({
-        recording: false,
-        statusText: 'التسجيل جاهز للمعاينة',
-        durationSec: elapsedSec,
-      });
+      if (previousAudioUrl) {
+        try { URL.revokeObjectURL(previousAudioUrl); } catch { /* ignore */ }
+      }
+      setVoiceRecordUI({ recording: false, statusText: 'التسجيل جاهز للمعاينة', durationSec: elapsedSec });
       showToast('تم حفظ التسجيل الصوتي في الملاحظة', 'success');
     };
 
     recorder.start();
     setVoiceRecordUI({ recording: true, statusText: 'جاري التسجيل...', durationSec: 0 });
-
     captureState.recordTimerInterval = window.setInterval(() => {
       const sec = Math.floor((Date.now() - captureState.recordStartedAt) / 1000);
       if (dom.recordTimer) dom.recordTimer.textContent = formatTimer(sec);
@@ -4748,16 +4968,11 @@ function stopArabicDictation() {
       captureState.recognition.onerror = null;
       captureState.recognition.onend = null;
       captureState.recognition.stop();
-    } catch {
-      // Ignore
-    }
+    } catch { /* ignore */ }
     captureState.recognition = null;
   }
   captureState.isDictating = false;
-  setDictateUI({
-    dictating: false,
-    statusText: captureState.audio ? 'التسجيل جاهز' : 'جاهز',
-  });
+  setDictateUI({ dictating: false, statusText: captureState.audio ? 'التسجيل جاهز' : 'جاهز' });
 }
 
 function toggleArabicDictation() {
@@ -4766,28 +4981,19 @@ function toggleArabicDictation() {
     showToast('تم إيقاف الإملاء العربي', 'info');
     return;
   }
-
   const SpeechRecognitionCtor = getSpeechRecognitionCtor();
   if (!SpeechRecognitionCtor) {
     setDictateUI({ dictating: false, statusText: 'الإملاء غير مدعوم هنا' });
-    showToast(
-      'الإملاء العربي المباشر غير مدعوم في هذا المتصفح — يمكنك استخدام التسجيل الصوتي أو الكتابة مباشرة',
-      'info',
-      4200
-    );
+    showToast('الإملاء العربي المباشر غير مدعوم في هذا المتصفح — يمكنك استخدام التسجيل الصوتي أو الكتابة مباشرة', 'info', 4200);
     return;
   }
-
-  if (captureState.isRecording) {
-    stopAudioRecording({ discard: false });
-  }
+  if (captureState.isRecording) stopAudioRecording({ discard: false });
 
   try {
     const recognition = new SpeechRecognitionCtor();
     recognition.lang = 'ar-EG';
     recognition.continuous = true;
     recognition.interimResults = true;
-
     captureState.recognition = recognition;
     captureState.isDictating = true;
     captureState.dictationBaseNote = (dom.inputNote?.value || '').trim();
@@ -4796,28 +5002,19 @@ function toggleArabicDictation() {
     recognition.onresult = (event) => {
       let finalChunk = '';
       let interimChunk = '';
-
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const res = event.results[i];
         const transcript = (res[0]?.transcript || '').trim();
         if (!transcript) continue;
-        if (res.isFinal) {
-          finalChunk += (finalChunk ? ' ' : '') + transcript;
-        } else {
-          interimChunk += (interimChunk ? ' ' : '') + transcript;
-        }
+        if (res.isFinal) finalChunk += (finalChunk ? ' ' : '') + transcript;
+        else interimChunk += (interimChunk ? ' ' : '') + transcript;
       }
-
       if (finalChunk) {
         captureState.dictationFinalText = captureState.dictationFinalText
           ? `${captureState.dictationFinalText} ${finalChunk}`
           : finalChunk;
       }
-
-      const combinedDictation = [captureState.dictationFinalText, interimChunk]
-        .filter(Boolean)
-        .join(' ');
-
+      const combinedDictation = [captureState.dictationFinalText, interimChunk].filter(Boolean).join(' ');
       if (dom.inputNote) {
         dom.inputNote.value = [captureState.dictationBaseNote, combinedDictation]
           .filter(Boolean)
@@ -4825,7 +5022,6 @@ function toggleArabicDictation() {
         scheduleCaptureAutoClassify();
       }
     };
-
     recognition.onerror = (event) => {
       const code = event?.error || '';
       stopArabicDictation();
@@ -4835,7 +5031,6 @@ function toggleArabicDictation() {
         showToast('توقف الإملاء العربي — يمكنك الاستمرار بالكتابة أو التسجيل الصوتي', 'info');
       }
     };
-
     recognition.onend = () => {
       if (captureState.isDictating) {
         captureState.isDictating = false;
@@ -4843,7 +5038,6 @@ function toggleArabicDictation() {
         setDictateUI({ dictating: false, statusText: 'تم تحويل الكلام لنص' });
       }
     };
-
     recognition.start();
     setDictateUI({ dictating: true, statusText: 'يستمع للعربية الآن...' });
   } catch {
@@ -4864,34 +5058,27 @@ function handleAddScreenshotFiles(fileList) {
       showToast(`الحد الأقصى ${MAX_SCREENSHOTS} لقطات شاشة لكل ملاحظة`, 'info');
       return;
     }
-
     const batch = files.slice(0, remaining);
     if (files.length > remaining) {
       showToast(`تم قبول ${remaining} صور فقط — الحد الأقصى ${MAX_SCREENSHOTS} صور`, 'info');
     }
-
     for (const file of batch) {
       try {
         const compressed = await compressImageFile(file, 1280, 0.8);
-        if (!dom.modalCapture || dom.modalCapture.hidden) {
-          return;
-        }
-        const objectUrl = URL.createObjectURL(compressed);
+        if (!dom.modalCapture || dom.modalCapture.hidden) return;
         captureState.screenshots.push({
           key: generateId('shot'),
           existingMediaId: null,
           blob: compressed,
-          objectUrl,
+          objectUrl: URL.createObjectURL(compressed),
           isNew: true,
         });
       } catch {
         showToast('تعذر معالجة إحدى الصور المرفقة', 'error');
       }
     }
-
     renderCaptureScreenshots();
   });
-
   captureState.imageProcessingPromise = task.catch(() => {});
   return captureState.imageProcessingPromise;
 }
@@ -4899,6 +5086,11 @@ function handleAddScreenshotFiles(fileList) {
 function resetCaptureFormState() {
   stopAudioRecording({ discard: true });
   stopArabicDictation();
+  if (dom.screenshotsPreview) dom.screenshotsPreview.innerHTML = '';
+  if (dom.audioPreviewWrap) {
+    dom.audioPreviewWrap.hidden = true;
+    dom.audioPreviewWrap.innerHTML = '';
+  }
   clearCaptureMediaUrls();
 
   captureState.editingEntryId = '';
@@ -4928,7 +5120,6 @@ function resetCaptureFormState() {
 
 async function openCaptureModal(options = {}) {
   if (!dom.modalCapture) return;
-
   lastFocusedBeforeModal = document.activeElement;
   resetCaptureFormState();
 
@@ -4947,10 +5138,8 @@ async function openCaptureModal(options = {}) {
       showToast('لم يتم العثور على الملاحظة المطلوبة', 'error');
       return;
     }
-
     captureState.editingEntryId = entry.id;
     captureState.editingTranscript = entry.transcript || '';
-
     if (dom.captureModalTitle) dom.captureModalTitle.textContent = 'تعديل الملاحظة';
     if (dom.btnSaveEntry) dom.btnSaveEntry.textContent = 'حفظ التعديلات';
     if (dom.entryId) dom.entryId.value = entry.id;
@@ -4966,11 +5155,7 @@ async function openCaptureModal(options = {}) {
       captureState.lastSelectedDimensionId = dimId;
     }
 
-    const media = await getEntryMedia(entry.id).catch(() => ({
-      screenshots: [],
-      audio: null,
-    }));
-
+    const media = await getEntryMedia(entry.id).catch(() => ({ screenshots: [], audio: null }));
     for (const shot of media.screenshots || []) {
       if (shot && shot.blob instanceof Blob) {
         captureState.screenshots.push({
@@ -4982,7 +5167,6 @@ async function openCaptureModal(options = {}) {
         });
       }
     }
-
     if (media.audio && media.audio.blob instanceof Blob) {
       captureState.audio = {
         existingMediaId: media.audio.id,
@@ -4991,32 +5175,18 @@ async function openCaptureModal(options = {}) {
         durationSec: entry.audioDurationSec || 0,
         isNew: false,
       };
-      setVoiceRecordUI({
-        recording: false,
-        statusText: 'تسجيل صوتي مرفق',
-        durationSec: entry.audioDurationSec || 0,
-      });
+      setVoiceRecordUI({ recording: false, statusText: 'تسجيل صوتي مرفق', durationSec: entry.audioDurationSec || 0 });
     }
-
     renderCaptureDimensions();
     renderCaptureScreenshots();
     renderCaptureAudioPreview();
   } else {
     if (dom.captureModalTitle) dom.captureModalTitle.textContent = 'التقاط ملاحظة سريعة';
     if (dom.btnSaveEntry) dom.btnSaveEntry.textContent = 'حفظ الملاحظة';
-
-    if (prefillCompetitor && dom.inputCompetitor) {
-      dom.inputCompetitor.value = prefillCompetitor;
-    }
-    if (prefillUrl && dom.inputUrl) {
-      dom.inputUrl.value = prefillUrl;
-    }
-    if (prefillNote && dom.inputNote) {
-      dom.inputNote.value = prefillNote;
-    }
-    if (prefillPlatform && dom.inputPlatform) {
-      dom.inputPlatform.value = prefillPlatform;
-    }
+    if (prefillCompetitor && dom.inputCompetitor) dom.inputCompetitor.value = prefillCompetitor;
+    if (prefillUrl && dom.inputUrl) dom.inputUrl.value = prefillUrl;
+    if (prefillNote && dom.inputNote) dom.inputNote.value = prefillNote;
+    if (prefillPlatform && dom.inputPlatform) dom.inputPlatform.value = prefillPlatform;
     if (prefillDimension && getDimensionById(prefillDimension)) {
       captureState.selectedDimensions.add(prefillDimension);
       captureState.lastSelectedDimensionId = prefillDimension;
@@ -5026,16 +5196,11 @@ async function openCaptureModal(options = {}) {
 
   dom.modalCapture.hidden = false;
   syncBodyModalLock();
-
   if (!editEntryId && (prefillCompetitor || prefillUrl || prefillNote)) {
     scheduleCaptureAutoClassify({ immediate: true });
   }
-
-  if (dom.inputCompetitor && !dom.inputCompetitor.value.trim()) {
-    dom.inputCompetitor.focus();
-  } else {
-    dom.inputNote?.focus();
-  }
+  if (dom.inputCompetitor && !dom.inputCompetitor.value.trim()) dom.inputCompetitor.focus();
+  else dom.inputNote?.focus();
 }
 
 function closeCaptureModal() {
@@ -5050,15 +5215,11 @@ function closeCaptureModal() {
 
 async function handleSaveCaptureSubmit(event) {
   event.preventDefault();
-
   if (captureState.isRecording) {
     showToast('أوقف التسجيل الصوتي الأول قبل الحفظ', 'info');
     return;
   }
-  if (captureState.isDictating) {
-    stopArabicDictation();
-  }
-
+  if (captureState.isDictating) stopArabicDictation();
   await captureState.imageProcessingPromise;
 
   const competitorName = (dom.inputCompetitor?.value || '').trim();
@@ -5067,14 +5228,12 @@ async function handleSaveCaptureSubmit(event) {
     dom.inputCompetitor?.focus();
     return;
   }
-
   const dimensions = Array.from(captureState.selectedDimensions);
   if (dimensions.length === 0) {
     showToast('اختر بُعد واحد على الأقل من أبعاد المسطرة', 'error');
     dom.captureDimensions?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
-
   const rawUrl = (dom.inputUrl?.value || '').trim();
   let safeUrl = '';
   if (rawUrl) {
@@ -5085,11 +5244,9 @@ async function handleSaveCaptureSubmit(event) {
       return;
     }
   }
-
   const note = (dom.inputNote?.value || '').trim();
   const hasScreenshots = captureState.screenshots.length > 0;
   const hasAudio = Boolean(captureState.audio);
-
   if (!note && !safeUrl && !hasScreenshots && !hasAudio) {
     showToast('اكتب ملاحظة أو أضف رابط أو صوت أو لقطة شاشة قبل الحفظ', 'error');
     dom.inputNote?.focus();
@@ -5097,32 +5254,26 @@ async function handleSaveCaptureSubmit(event) {
   }
 
   if (dom.btnSaveEntry) dom.btnSaveEntry.disabled = true;
-
   try {
     const isEdit = Boolean(captureState.editingEntryId);
     const entryId = isEdit ? captureState.editingEntryId : generateId('entry');
-
     const screenshotIds = [];
     for (const shot of captureState.screenshots) {
-      if (shot.existingMediaId) {
-        screenshotIds.push(shot.existingMediaId);
-      } else if (shot.blob instanceof Blob) {
+      if (shot.existingMediaId) screenshotIds.push(shot.existingMediaId);
+      else if (shot.blob instanceof Blob) {
         const mediaId = await saveMediaBlob(entryId, 'image', shot.blob);
         screenshotIds.push(mediaId);
       }
     }
-
     let audioId = null;
     let audioDurationSec = 0;
     if (captureState.audio) {
       audioDurationSec = captureState.audio.durationSec || 0;
-      if (captureState.audio.existingMediaId) {
-        audioId = captureState.audio.existingMediaId;
-      } else if (captureState.audio.blob instanceof Blob) {
+      if (captureState.audio.existingMediaId) audioId = captureState.audio.existingMediaId;
+      else if (captureState.audio.blob instanceof Blob) {
         audioId = await saveMediaBlob(entryId, 'audio', captureState.audio.blob);
       }
     }
-
     await saveEntry({
       id: entryId,
       clientId: state.activeClientId,
@@ -5141,20 +5292,11 @@ async function handleSaveCaptureSubmit(event) {
 
     const activeClient = getActiveClient();
     if (activeClient) {
-      const existingComps = Array.isArray(activeClient.competitors)
-        ? activeClient.competitors
-        : [];
-      const alreadyExists = existingComps.some(
-        (c) => normalizeArabicKey(c) === normalizeArabicKey(competitorName)
-      );
-      if (!alreadyExists) {
-        await saveClient({
-          ...activeClient,
-          competitors: [...existingComps, competitorName],
-        });
+      const existingComps = Array.isArray(activeClient.competitors) ? activeClient.competitors : [];
+      if (!existingComps.some((c) => normalizeArabicKey(c) === normalizeArabicKey(competitorName))) {
+        await saveClient({ ...activeClient, competitors: [...existingComps, competitorName] });
       }
     }
-
     closeCaptureModal();
     await refreshWorkspaceData();
     showToast(isEdit ? 'تم تحديث الملاحظة بنجاح' : 'تم حفظ الملاحظة في مسطرة التحليل', 'success');
@@ -5171,17 +5313,12 @@ async function handleSaveCaptureSubmit(event) {
 
 async function openLightboxByMediaId(mediaId, fallbackSrc = '') {
   if (!dom.modalLightbox || !dom.lightboxImg) return;
-
   lastFocusedBeforeModal = document.activeElement;
+  dom.lightboxImg.removeAttribute('src');
   if (lightboxObjectUrl) {
-    try {
-      URL.revokeObjectURL(lightboxObjectUrl);
-    } catch {
-      // Ignore
-    }
+    try { URL.revokeObjectURL(lightboxObjectUrl); } catch { /* ignore */ }
     lightboxObjectUrl = null;
   }
-
   let imgSrc = fallbackSrc;
   if (mediaId) {
     try {
@@ -5190,16 +5327,12 @@ async function openLightboxByMediaId(mediaId, fallbackSrc = '') {
         lightboxObjectUrl = URL.createObjectURL(mediaRec.blob);
         imgSrc = lightboxObjectUrl;
       }
-    } catch {
-      // Fall back cleanly to thumbnail src
-    }
+    } catch { /* fall back cleanly */ }
   }
-
   if (!imgSrc) {
     showToast('تعذر تحميل الصورة للمعاينة', 'error');
     return;
   }
-
   dom.lightboxImg.src = imgSrc;
   dom.modalLightbox.hidden = false;
   syncBodyModalLock();
@@ -5211,11 +5344,7 @@ function closeLightbox() {
   dom.modalLightbox.hidden = true;
   if (dom.lightboxImg) dom.lightboxImg.removeAttribute('src');
   if (lightboxObjectUrl) {
-    try {
-      URL.revokeObjectURL(lightboxObjectUrl);
-    } catch {
-      // Ignore
-    }
+    try { URL.revokeObjectURL(lightboxObjectUrl); } catch { /* ignore */ }
     lightboxObjectUrl = null;
   }
   syncBodyModalLock();
@@ -5229,23 +5358,29 @@ function closeLightbox() {
    ========================================================================== */
 
 function bindEvents() {
-  // Bottom navigation
+  // 5 Main Navigation Tabs
   for (const btn of dom.navButtons) {
     btn.addEventListener('click', () => {
       switchView(btn.dataset.view);
     });
   }
 
-  // Brain OS 4 segmented sub-tabs
-  for (const btn of dom.brainSubtabButtons) {
-    btn.addEventListener('click', () => {
-      switchBrainSubtab(btn.dataset.subtab);
-    });
+  // Sub-Tabs: Radar, Clients Hub, Library
+  for (const btn of dom.radarSubtabButtons) {
+    btn.addEventListener('click', () => switchRadarSubtab(btn.dataset.radarTab));
+  }
+  for (const btn of dom.clientsSubtabButtons) {
+    btn.addEventListener('click', () => switchClientsSubtab(btn.dataset.clientsTab));
+  }
+  for (const btn of dom.librarySubtabButtons) {
+    btn.addEventListener('click', () => switchLibrarySubtab(btn.dataset.libraryTab));
   }
 
-  // Open Context-Aware FAB & Empty State button
+  // Floating Context-Aware FAB
   dom.btnOpenCapture?.addEventListener('click', () => {
-    if (state.activeView === 'ideas') {
+    if (state.activeView === 'today' || state.activeView === 'library') {
+      openWizardModal();
+    } else if (state.activeView === 'ideas') {
       openIdeaModal();
     } else if (state.activeView === 'radar') {
       openRadarModal();
@@ -5253,46 +5388,174 @@ function bindEvents() {
       openCaptureModal();
     }
   });
-  dom.btnEmptyCapture?.addEventListener('click', () => {
-    openCaptureModal();
-  });
 
-  // Header Quick Search button
+  dom.btnEmptyCapture?.addEventListener('click', () => openCaptureModal());
+
+  // Header Quick Search
   dom.btnToggleSearch?.addEventListener('click', () => {
     if (state.activeView === 'ideas') {
       dom.searchIdeas?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       dom.searchIdeas?.focus();
     } else if (state.activeView === 'radar') {
-      const radarSearchTarget = dom.searchAutoInbox || dom.searchRadar;
-      radarSearchTarget?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      radarSearchTarget?.focus();
-    } else {
-      if (state.activeView !== 'board') {
-        switchView('board');
-      }
+      const targetSearch =
+        state.activeRadarSubtab === 'manual' ? dom.searchRadar : dom.searchAutoInbox;
+      targetSearch?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetSearch?.focus();
+    } else if (state.activeView === 'clients-hub') {
+      switchClientsSubtab('sop');
       dom.boardSearchWrap?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       dom.searchEntries?.focus();
+    } else {
+      switchView('radar', { subtab: 'auto' });
+      dom.searchAutoInbox?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      dom.searchAutoInbox?.focus();
     }
     dom.btnToggleSearch.setAttribute('aria-expanded', 'true');
   });
 
-  /* ---------- VIEW 0: BENTO DASHBOARD & IDEA BANK EVENTS (v5) ---------- */
+  /* ---------- VIEW 1: TODAY GUIDED HOME EVENTS ---------- */
 
-  dom.btnOpenIdeaModal?.addEventListener('click', () => {
+  dom.btnTodayLiveSync?.addEventListener('click', async () => {
+    await syncAutoFeedNow({ silent: false, liveBrowserRss: true });
+    switchView('radar', { subtab: 'auto' });
+  });
+
+  dom.btnTodayOpenWizard?.addEventListener('click', () => {
+    openWizardModal();
+  });
+
+  dom.btnTodayQuickIdea?.addEventListener('click', () => {
     openIdeaModal();
   });
-  dom.btnEmptyIdea?.addEventListener('click', () => {
-    openIdeaModal();
+
+  dom.btnTodayViewAllRadar?.addEventListener('click', () => {
+    switchView('radar', { subtab: 'auto' });
   });
+
+  dom.todayPulseStrip?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-jump-view]');
+    if (!btn) return;
+    switchView(btn.dataset.jumpView);
+  });
+
+  dom.todayTopPicks?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const autoId = btn.dataset.autoId || '';
+    if (!autoId) return;
+
+    if (action === 'wizard-from-auto') {
+      const item = state.allAutoInbox.find((x) => x.id === autoId);
+      if (item) openWizardModal({ liveItem: item });
+      return;
+    }
+    if (action === 'promote-auto-item') {
+      await handlePromoteAutoItem(autoId, btn);
+      return;
+    }
+    if (action === 'open-promoted-idea') {
+      switchView('ideas');
+    }
+  });
+
+  /* ---------- MODAL WIZARD EVENTS ---------- */
+
+  dom.btnCloseWizardX?.addEventListener('click', closeWizardModal);
+  dom.modalWizard?.addEventListener('click', (event) => {
+    if (event.target === dom.modalWizard) closeWizardModal();
+  });
+
+  dom.wizardStepper?.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-wizard-step-nav]');
+    if (!tab) return;
+    setWizardStep(Number(tab.dataset.wizardStepNav));
+  });
+
+  dom.btnWizardPrev?.addEventListener('click', () => {
+    setWizardStep(wizardState.step - 1);
+  });
+
+  dom.btnWizardNext?.addEventListener('click', () => {
+    setWizardStep(wizardState.step + 1);
+  });
+
+  dom.btnWizardClearLiveItem?.addEventListener('click', () => {
+    wizardState.liveItem = null;
+    renderWizardLiveItemBanner();
+    if (wizardState.step === 3) renderWizardStep3Prompt();
+  });
+
+  dom.wizardPersonaCards?.addEventListener('click', (event) => {
+    const card = event.target.closest('[data-wizard-persona]');
+    if (!card) return;
+    wizardState.personaMode = card.dataset.wizardPersona || 'mahmoud_pro';
+    if (wizardState.personaMode === 'client') {
+      syncWizardClientOptions();
+    }
+    renderWizardPersonaUI();
+  });
+
+  dom.wizardSeriesPills?.addEventListener('click', (event) => {
+    const pill = event.target.closest('[data-wizard-series]');
+    if (!pill) return;
+    wizardState.seriesId = pill.dataset.wizardSeries || 'warshat_ellaham';
+    renderWizardPersonaUI();
+  });
+
+  dom.wizardClientSelect?.addEventListener('change', () => {
+    wizardState.clientId = dom.wizardClientSelect.value || '';
+    renderWizardClientPreview();
+  });
+
+  dom.wizardPlatformPills?.addEventListener('click', (event) => {
+    const pill = event.target.closest('[data-wizard-platform]');
+    if (!pill) return;
+    wizardState.platformMode = pill.dataset.wizardPlatform || 'all_4';
+    renderWizardStep2UI();
+  });
+
+  dom.wizardStyleSelect?.addEventListener('change', () => {
+    wizardState.styleId = dom.wizardStyleSelect.value || '';
+    renderWizardStep2UI();
+  });
+
+  dom.wizardFrameworkSelect?.addEventListener('change', () => {
+    wizardState.frameworkId = dom.wizardFrameworkSelect.value || '';
+    renderWizardStep2UI();
+  });
+
+  dom.wizardTopic?.addEventListener('input', () => {
+    wizardState.topic = dom.wizardTopic.value || '';
+  });
+
+  dom.btnWizardCopyPrompt?.addEventListener('click', async () => {
+    renderWizardStep3Prompt();
+    const ok = await copyTextToClipboard(wizardState.generatedPrompt);
+    showToast(
+      ok
+        ? 'تم نسخ البرومبت + Design Brief بالكامل لـ Gemini / Hoda OS'
+        : 'تعذر النسخ التلقائي — يمكنك التحديد من المعاينة',
+      ok ? 'success' : 'error'
+    );
+  });
+
+  dom.btnWizardOpenChecklist?.addEventListener('click', () => {
+    closeWizardModal();
+    switchView('library', { subtab: 'tools' });
+  });
+
+  /* ---------- VIEW 2: IDEAS BENTO EVENTS ---------- */
+
+  dom.btnOpenIdeaModal?.addEventListener('click', () => openIdeaModal());
+  dom.btnEmptyIdea?.addEventListener('click', () => openIdeaModal());
   dom.btnIdeasAddClient?.addEventListener('click', openClientsModal);
   dom.btnIdeasOpenAutoRadar?.addEventListener('click', () => {
-    switchView('radar');
-    dom.autoFeedCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    switchView('radar', { subtab: 'auto' });
   });
 
   dom.btnExportCalendarPrompt?.addEventListener('click', async () => {
-    const { scopeActive, activeClient, monthFilter, targetIdeas } =
-      getScopedIdeasForCalendarExport();
+    const { scopeActive, activeClient, monthFilter, targetIdeas } = getScopedIdeasForCalendarExport();
     const promptText = buildMonthlyCalendarPrompt(
       scopeActive ? activeClient : null,
       targetIdeas,
@@ -5301,22 +5564,16 @@ function bindEvents() {
     );
     const ok = await copyTextToClipboard(promptText);
     showToast(
-      ok
-        ? `تم نسخ برومبت كالندر الشهر (${targetIdeas.length} فكرة) جاهز لـ Hoda / Gemini`
-        : 'تعذر النسخ التلقائي للحافظة',
+      ok ? `تم نسخ برومبت كالندر الشهر (${targetIdeas.length} فكرة) جاهز لـ Hoda / Gemini` : 'تعذر النسخ التلقائي للحافظة',
       ok ? 'success' : 'error'
     );
   });
 
   dom.btnExportIdeasCsv?.addEventListener('click', () => {
     const { scopeActive, activeClient, targetIdeas } = getScopedIdeasForCalendarExport();
-    const csv = buildIdeaBankNotionCSV(
-      scopeActive ? activeClient : state.clients,
-      targetIdeas
-    );
+    const csv = buildIdeaBankNotionCSV(scopeActive ? activeClient : state.clients, targetIdeas);
     const slug = scopeActive && activeClient ? `${activeClient.name}-ideas` : 'ideabank-calendar';
-    const filename = buildSafeExportFilename(slug, 'csv');
-    downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+    downloadTextFile(buildSafeExportFilename(slug, 'csv'), csv, 'text/csv;charset=utf-8');
     showToast(`تم تصدير CSV لكالندر Notion (${targetIdeas.length} فكرة)`, 'success');
   });
 
@@ -5333,8 +5590,7 @@ function bindEvents() {
     const chip = event.target.closest('[data-idea-status]');
     if (!chip) return;
     const nextStatus = chip.dataset.ideaStatus || '';
-    state.ideaFilters.status =
-      state.ideaFilters.status === nextStatus && nextStatus !== '' ? '' : nextStatus;
+    state.ideaFilters.status = state.ideaFilters.status === nextStatus && nextStatus !== '' ? '' : nextStatus;
     await refreshIdeasData();
   });
 
@@ -5367,13 +5623,11 @@ function bindEvents() {
     const btn = event.target.closest('[data-action]');
     if (!btn) return;
     const action = btn.dataset.action;
-
     if (action === 'select-ideas-all-clients') {
       state.ideaFilters.scope = 'all';
       await refreshIdeasData();
       return;
     }
-
     if (action === 'filter-ideas-client') {
       const clientId = btn.dataset.clientId || '';
       if (!clientId) return;
@@ -5382,15 +5636,10 @@ function bindEvents() {
         await refreshIdeasData();
       } else {
         state.ideaFilters.scope = 'active';
-        if (state.activeClientId !== clientId) {
-          await setActiveClient(clientId, { announce: false });
-        } else {
-          await refreshIdeasData();
-        }
+        if (state.activeClientId !== clientId) await setActiveClient(clientId, { announce: false });
+        else await refreshIdeasData();
         const matched = getClientById(clientId);
-        if (matched) {
-          showToast(`تمت التصفية على أفكار: ${matched.name}`, 'info');
-        }
+        if (matched) showToast(`تمت التصفية على أفكار: ${matched.name}`, 'info');
       }
     }
   });
@@ -5410,13 +5659,32 @@ function bindEvents() {
     const ideaId = trigger.dataset.ideaId || '';
     if (!ideaId) return;
 
+    if (action === 'wizard-from-idea') {
+      const idea = state.allIdeas.find((i) => i.id === ideaId);
+      if (idea) {
+        const isClient = idea.clientId && idea.clientId !== 'client-mahmoud-workshop';
+        openWizardModal({
+          personaMode: isClient ? 'client' : 'mahmoud_pro',
+          clientId: isClient ? idea.clientId : '',
+          platformMode: ['facebook', 'linkedin', 'instagram', 'x'].includes(idea.platform) ? idea.platform : 'all_4',
+          topic: [idea.title, idea.howToAdapt, idea.insight].filter(Boolean).join('\n'),
+          liveItem: {
+            title: idea.title,
+            url: idea.referenceUrl,
+            suggestedAngle: idea.howToAdapt || idea.insight,
+            summary: idea.whatILiked,
+          },
+        });
+      }
+      return;
+    }
+
     if (action === 'cycle-idea-status') {
       try {
         const updated = await cycleIdeaStatus(ideaId);
         if (updated) {
           await refreshIdeasData();
-          const statusMeta = getIdeaStatusMeta(updated.status);
-          showToast(`تم تحديث الحالة إلى: ${statusMeta.labelAr}`, 'success');
+          showToast(`تم تحديث الحالة إلى: ${getIdeaStatusMeta(updated.status).labelAr}`, 'success');
         }
       } catch (err) {
         showToast(err?.message || 'تعذر تحديث حالة الفكرة', 'error');
@@ -5453,7 +5721,7 @@ function bindEvents() {
     }
   });
 
-  /* ---------- QUICK IDEA MODAL EVENTS ---------- */
+  /* ---------- IDEA MODAL EVENTS ---------- */
 
   dom.btnCloseIdea?.addEventListener('click', closeIdeaModal);
   dom.btnCloseIdeaX?.addEventListener('click', closeIdeaModal);
@@ -5464,19 +5732,13 @@ function bindEvents() {
 
   dom.ideaUrl?.addEventListener('change', () => {
     const detected = detectPlatformFromUrl(dom.ideaUrl.value);
-    if (detected && dom.ideaPlatform) {
-      dom.ideaPlatform.value = detected;
-    }
+    if (detected && dom.ideaPlatform) dom.ideaPlatform.value = detected;
     scheduleIdeaAutoClassify({ immediate: true });
   });
-
-  // Smart Live Auto-Classifier listeners inside #modal-idea (debounced 200ms)
   for (const el of [dom.ideaTitle, dom.ideaUrl, dom.ideaWhatLiked, dom.ideaInsight]) {
     el?.addEventListener('input', () => scheduleIdeaAutoClassify());
   }
-  dom.btnApplyIdeaClassify?.addEventListener('click', () => {
-    applyIdeaClassification({ silent: false });
-  });
+  dom.btnApplyIdeaClassify?.addEventListener('click', () => applyIdeaClassification({ silent: false }));
 
   dom.btnPasteIdeaUrl?.addEventListener('click', async () => {
     if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
@@ -5504,43 +5766,41 @@ function bindEvents() {
 
   dom.ideaScreenshotInput?.addEventListener('change', async () => {
     const file = dom.ideaScreenshotInput.files?.[0];
-    if (file) {
-      await handleIdeaScreenshotFile(file);
-    }
+    if (file) await handleIdeaScreenshotFile(file);
     dom.ideaScreenshotInput.value = '';
   });
-
   dom.ideaScreenshotDropzone?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       dom.ideaScreenshotInput?.click();
     }
   });
-
   dom.ideaScreenshotPreview?.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-action="remove-idea-shot"]');
-    if (!btn) return;
+    if (!event.target.closest('[data-action="remove-idea-shot"]')) return;
+    dom.ideaScreenshotPreview.innerHTML = '';
     clearIdeaModalMedia();
     renderIdeaScreenshotPreview();
   });
 
-  // 1-Tap Switch between Quick Idea Modal and SOP Capture Modal
+  // 3-way Modal Mode Switchers
   dom.btnSwitchToCapture?.addEventListener('click', async () => {
     const carryUrl = (dom.ideaUrl?.value || '').trim();
     const carryPlatform = dom.ideaPlatform?.value || '';
-    const carryNote = [
-      (dom.ideaTitle?.value || '').trim(),
-      (dom.ideaWhatLiked?.value || '').trim(),
-      (dom.ideaInsight?.value || '').trim(),
-    ]
+    const carryNote = [dom.ideaTitle?.value, dom.ideaWhatLiked?.value, dom.ideaInsight?.value]
+      .map((s) => String(s || '').trim())
       .filter(Boolean)
       .join('\n');
     closeIdeaModal();
-    await openCaptureModal({
-      prefillUrl: carryUrl,
-      prefillPlatform: carryPlatform,
-      prefillNote: carryNote,
-    });
+    await openCaptureModal({ prefillUrl: carryUrl, prefillPlatform: carryPlatform, prefillNote: carryNote });
+  });
+
+  dom.btnIdeaToWizard?.addEventListener('click', () => {
+    const carryTopic = [dom.ideaTitle?.value, dom.ideaHowAdapt?.value, dom.ideaInsight?.value]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .join('\n');
+    closeIdeaModal();
+    openWizardModal({ topic: carryTopic });
   });
 
   dom.btnSwitchToIdea?.addEventListener('click', async () => {
@@ -5548,178 +5808,48 @@ function bindEvents() {
     const carryPlatform = dom.inputPlatform?.value || '';
     const carryNote = (dom.inputNote?.value || '').trim();
     closeCaptureModal();
-    await openIdeaModal({
-      prefillUrl: carryUrl,
-      prefillPlatform: carryPlatform,
-      prefillInsight: carryNote,
-    });
+    await openIdeaModal({ prefillUrl: carryUrl, prefillPlatform: carryPlatform, prefillInsight: carryNote });
   });
 
-  // Client Switcher Modal triggers
-  dom.btnClientSwitcher?.addEventListener('click', openClientsModal);
-  dom.btnCloseClients?.addEventListener('click', closeClientsModal);
-  dom.modalClients?.addEventListener('click', (event) => {
-    if (event.target === dom.modalClients) closeClientsModal();
+  dom.btnCaptureToWizard?.addEventListener('click', () => {
+    const carryTopic = (dom.inputNote?.value || '').trim();
+    closeCaptureModal();
+    openWizardModal({ topic: carryTopic });
   });
 
-  // Clients list delegation
-  dom.clientsList?.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-action]');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    const clientId = btn.dataset.clientId || '';
-
-    if (action === 'select-client' && clientId) {
-      await setActiveClient(clientId, { announce: true });
-      closeClientsModal();
-      return;
-    }
-
-    if (action === 'request-delete-client' && clientId) {
-      state.pendingDeleteClientId = clientId;
-      renderClientsList();
-      return;
-    }
-
-    if (action === 'cancel-delete-client') {
-      state.pendingDeleteClientId = null;
-      renderClientsList();
-      return;
-    }
-
-    if (action === 'confirm-delete-client' && clientId) {
-      try {
-        await deleteClient(clientId);
-        state.pendingDeleteClientId = null;
-        await ensureActiveClientLoaded();
-        await refreshWorkspaceData();
-        showToast('تم حذف مساحة العميل وكل ملاحظاتها', 'info');
-      } catch (err) {
-        showToast(err?.message || 'تعذر حذف العميل', 'error');
-      }
-    }
-  });
-
-  // Add new client form
-  dom.formAddClient?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const name = (dom.inputClientName?.value || '').trim();
-    const niche = (dom.inputClientNiche?.value || '').trim();
-
-    if (!name) {
-      showToast('اكتب اسم العميل أو البراند الأول', 'error');
-      dom.inputClientName?.focus();
-      return;
-    }
-
-    try {
-      const created = await saveClient({ name, niche, competitors: [] });
-      state.clients = await listClients();
-      if (dom.formAddClient) dom.formAddClient.reset();
-      await setActiveClient(created.id, { announce: false });
-      closeClientsModal();
-      showToast(`تم إنشاء وتفعيل مساحة: ${created.name}`, 'success');
-    } catch (err) {
-      showToast(err?.message || 'تعذر إنشاء العميل الجديد', 'error');
-    }
-  });
-
-  // Missing SOP Dimension pill -> Quick Capture
-  dom.sopMissingPills?.addEventListener('click', (event) => {
-    const pill = event.target.closest('[data-missing-dim]');
-    if (!pill) return;
-    const dimId = pill.dataset.missingDim || '';
-    if (dimId) {
-      openCaptureModal({ prefillDimension: dimId });
-    }
-  });
-
-  // Board Dimension Filter chips
-  dom.filterDimensions?.addEventListener('click', async (event) => {
-    const chip = event.target.closest('[data-filter-dim]');
-    if (!chip) return;
-    const dimId = chip.dataset.filterDim || '';
-    state.filters.dimensionId = state.filters.dimensionId === dimId && dimId !== '' ? '' : dimId;
-    renderFilterDimensions();
-    await applyEntryFiltersAndRender();
-  });
-
-  // Board Competitor dropdown filter
-  dom.filterCompetitor?.addEventListener('change', async () => {
-    state.filters.competitorName = dom.filterCompetitor.value || '';
-    await applyEntryFiltersAndRender();
-  });
-
-  // Board live text search
-  dom.searchEntries?.addEventListener('input', () => {
-    const val = dom.searchEntries.value || '';
-    if (dom.btnClearSearch) dom.btnClearSearch.hidden = !val.trim();
-    if (searchDebounceTimer) window.clearTimeout(searchDebounceTimer);
-    searchDebounceTimer = window.setTimeout(async () => {
-      state.filters.query = val.trim();
-      await applyEntryFiltersAndRender();
-    }, 100);
-  });
-
-  dom.btnClearSearch?.addEventListener('click', async () => {
-    if (dom.searchEntries) {
-      dom.searchEntries.value = '';
-      dom.searchEntries.focus();
-    }
-    dom.btnClearSearch.hidden = true;
-    state.filters.query = '';
-    await applyEntryFiltersAndRender();
-  });
-
-  // Entries list delegation
-  dom.entriesList?.addEventListener('click', async (event) => {
-    const trigger = event.target.closest('[data-action]');
-    if (!trigger) return;
-    const action = trigger.dataset.action;
-
-    if (action === 'open-lightbox') {
-      const mediaId = trigger.dataset.mediaId || '';
-      const img = trigger.querySelector('img');
-      await openLightboxByMediaId(mediaId, img?.src || '');
-      return;
-    }
-
-    const entryId = trigger.dataset.entryId || '';
-    if (!entryId) return;
-
-    if (action === 'edit-entry') {
-      await openCaptureModal({ editEntryId: entryId });
-      return;
-    }
-
-    if (action === 'request-delete-entry') {
-      state.pendingDeleteEntryId = entryId;
-      await renderEntriesList();
-      return;
-    }
-
-    if (action === 'cancel-delete-entry') {
-      state.pendingDeleteEntryId = null;
-      await renderEntriesList();
-      return;
-    }
-
-    if (action === 'confirm-delete-entry') {
-      try {
-        await deleteEntry(entryId);
-        state.pendingDeleteEntryId = null;
-        await refreshWorkspaceData();
-        showToast('تم حذف الملاحظة', 'info');
-      } catch (err) {
-        showToast(err?.message || 'تعذر حذف الملاحظة', 'error');
-      }
-    }
-  });
-
-  /* ---------- AUTO-RADAR INBOX EVENTS (NEW v6) ---------- */
+  /* ---------- VIEW 3: RADAR & LIVE INSTANT SYNC EVENTS ---------- */
 
   dom.btnSyncAutoFeed?.addEventListener('click', async () => {
-    await syncAutoFeedNow({ silent: false });
+    await syncAutoFeedNow({ silent: false, liveBrowserRss: true });
+  });
+
+  dom.btnSaveWorkerUrl?.addEventListener('click', () => {
+    const raw = (dom.inputWorkerUrl?.value || '').trim();
+    try {
+      const saved = setLiveWorkerUrl(raw);
+      initWorkerUrlUI();
+      showToast(
+        saved ? 'تم حفظ رابط Cloudflare Worker بنجاح' : 'تم مسح رابط Worker — يعمل على التغذية الافتراضية',
+        'success'
+      );
+    } catch (err) {
+      showToast(err?.message || 'رابط Worker غير صالح — يجب أن يبدأ بـ https://', 'error');
+    }
+  });
+
+  dom.btnClearWorkerUrl?.addEventListener('click', () => {
+    setLiveWorkerUrl('');
+    initWorkerUrlUI();
+    showToast('تم مسح رابط Cloudflare Worker', 'info');
+  });
+
+  dom.autoPersonaFilters?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-auto-persona]');
+    if (!btn) return;
+    const nextPersona = btn.dataset.autoPersona || '';
+    state.autoInboxFilters.personaTag =
+      state.autoInboxFilters.personaTag === nextPersona && nextPersona !== '' ? '' : nextPersona;
+    await refreshAutoInboxData();
   });
 
   dom.autoNicheFilters?.addEventListener('click', async (event) => {
@@ -5762,6 +5892,7 @@ function bindEvents() {
   });
 
   dom.btnResetAutoFilters?.addEventListener('click', async () => {
+    state.autoInboxFilters.personaTag = '';
     state.autoInboxFilters.nicheId = '';
     state.autoInboxFilters.clientId = '';
     state.autoInboxFilters.status = '';
@@ -5780,38 +5911,35 @@ function bindEvents() {
     const autoId = trigger.dataset.autoId || '';
     if (!autoId) return;
 
+    if (action === 'wizard-from-auto') {
+      const item = state.allAutoInbox.find((x) => x.id === autoId);
+      if (item) openWizardModal({ liveItem: item });
+      return;
+    }
     if (action === 'promote-auto-item') {
       await handlePromoteAutoItem(autoId, trigger);
       return;
     }
-
     if (action === 'open-promoted-idea') {
       switchView('ideas');
       dom.ideasPanel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-
     if (action === 'dismiss-auto-item') {
       const cardEl = trigger.closest('.auto-inbox-card');
       await handleDismissAutoItem(autoId, cardEl);
     }
   });
 
-  /* ---------- RADAR HUB EVENTS ---------- */
-
-  dom.btnOpenRadarModal?.addEventListener('click', () => {
-    openRadarModal();
-  });
-  dom.btnEmptyRadar?.addEventListener('click', () => {
-    openRadarModal();
-  });
+  // Manual 6Ps Radar Events
+  dom.btnOpenRadarModal?.addEventListener('click', () => openRadarModal());
+  dom.btnEmptyRadar?.addEventListener('click', () => openRadarModal());
 
   dom.radarChannelChips?.addEventListener('click', async (event) => {
     const chip = event.target.closest('[data-radar-channel]');
     if (!chip) return;
     const chId = chip.dataset.radarChannel || '';
-    state.radarFilters.channelId =
-      state.radarFilters.channelId === chId && chId !== '' ? '' : chId;
+    state.radarFilters.channelId = state.radarFilters.channelId === chId && chId !== '' ? '' : chId;
     await refreshRadarData();
   });
 
@@ -5819,12 +5947,10 @@ function bindEvents() {
     state.radarFilters.urgency = dom.filterRadarUrgency.value || '';
     await refreshRadarData();
   });
-
   dom.filterRadarStatus?.addEventListener('change', async () => {
     state.radarFilters.status = dom.filterRadarStatus.value || '';
     await refreshRadarData();
   });
-
   dom.searchRadar?.addEventListener('input', () => {
     const val = dom.searchRadar.value || '';
     if (dom.btnClearRadarSearch) dom.btnClearRadarSearch.hidden = !val.trim();
@@ -5834,7 +5960,6 @@ function bindEvents() {
       await refreshRadarData();
     }, 100);
   });
-
   dom.btnClearRadarSearch?.addEventListener('click', async () => {
     if (dom.searchRadar) {
       dom.searchRadar.value = '';
@@ -5845,14 +5970,34 @@ function bindEvents() {
     await refreshRadarData();
   });
 
-  // Radar Signals Feed delegation
   dom.radarList?.addEventListener('click', async (event) => {
     const trigger = event.target.closest('[data-action]');
     if (!trigger) return;
     const action = trigger.dataset.action;
     const radarId = trigger.dataset.radarId || '';
+    if (!radarId) return;
 
-    if (action === 'set-radar-status' && radarId) {
+    if (action === 'wizard-from-signal') {
+      const sig = state.allRadarSignals.find((s) => s.id === radarId);
+      if (sig) {
+        const isClient = sig.clientId && sig.clientId !== 'client-mahmoud-workshop';
+        openWizardModal({
+          personaMode: isClient ? 'client' : 'mahmoud_pro',
+          clientId: isClient ? sig.clientId : '',
+          liveItem: {
+            title: sig.title,
+            sourceName: sig.source,
+            url: sig.url,
+            suggestedAngle: sig.angle,
+            note: sig.note,
+            suggestedSeries: sig.targetSeries,
+          },
+        });
+      }
+      return;
+    }
+
+    if (action === 'set-radar-status') {
       const nextStatus = trigger.dataset.status || 'new';
       try {
         await saveRadarSignal({ id: radarId, status: nextStatus });
@@ -5865,37 +6010,30 @@ function bindEvents() {
       return;
     }
 
-    if (action === 'copy-radar-prompt' && radarId) {
+    if (action === 'copy-radar-prompt') {
       const signal = state.allRadarSignals.find((s) => s.id === radarId);
       if (!signal) return;
       const linkedClient = getClientById(signal.clientId) || getActiveClient();
-      const promptText = buildRadarSignalPrompt(signal, linkedClient, MAHMOUD_PROFILE);
-      const ok = await copyTextToClipboard(promptText);
-      showToast(
-        ok ? 'تم نسخ برومبت البوست الجاهز لـ Hoda / Gemini' : 'تعذر النسخ التلقائي للحافظة',
-        ok ? 'success' : 'error'
-      );
+      const ok = await copyTextToClipboard(buildRadarSignalPrompt(signal, linkedClient, MAHMOUD_PROFILE));
+      showToast(ok ? 'تم نسخ برومبت البوست الجاهز لـ Hoda / Gemini' : 'تعذر النسخ التلقائي للحافظة', ok ? 'success' : 'error');
       return;
     }
 
-    if (action === 'edit-radar' && radarId) {
+    if (action === 'edit-radar') {
       await openRadarModal(radarId);
       return;
     }
-
-    if (action === 'request-delete-radar' && radarId) {
+    if (action === 'request-delete-radar') {
       state.pendingDeleteRadarId = radarId;
       renderRadarSignalsList();
       return;
     }
-
     if (action === 'cancel-delete-radar') {
       state.pendingDeleteRadarId = null;
       renderRadarSignalsList();
       return;
     }
-
-    if (action === 'confirm-delete-radar' && radarId) {
+    if (action === 'confirm-delete-radar') {
       try {
         await deleteRadarSignal(radarId);
         state.pendingDeleteRadarId = null;
@@ -5914,14 +6052,12 @@ function bindEvents() {
     if (event.target === dom.modalRadar) closeRadarModal();
   });
   dom.formRadar?.addEventListener('submit', handleSaveRadarSubmit);
-
   dom.radarUrgencyGroup?.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-urgency]');
     if (!btn) return;
     radarModalState.urgency = btn.dataset.urgency || 'soon';
     renderRadarUrgencyButtons();
   });
-
   dom.btnPasteRadarUrl?.addEventListener('click', async () => {
     if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
       dom.inputRadarUrl?.focus();
@@ -5934,8 +6070,7 @@ function bindEvents() {
         showToast('الحافظة فاضية حالياً', 'info');
         return;
       }
-      const extracted = extractFirstUrlFromText(text) || text;
-      if (dom.inputRadarUrl) dom.inputRadarUrl.value = extracted;
+      if (dom.inputRadarUrl) dom.inputRadarUrl.value = extractFirstUrlFromText(text) || text;
       showToast('تم لصق رابط الرادار بنجاح', 'success');
     } catch {
       dom.inputRadarUrl?.focus();
@@ -5943,19 +6078,92 @@ function bindEvents() {
     }
   });
 
-  /* ---------- MASTER BRIEF & COMPETITORS EVENTS ---------- */
+  /* ---------- VIEW 4: CLIENTS HUB EVENTS ---------- */
+
+  dom.btnClientSwitcher?.addEventListener('click', openClientsModal);
+  dom.btnCloseClients?.addEventListener('click', closeClientsModal);
+  dom.modalClients?.addEventListener('click', (event) => {
+    if (event.target === dom.modalClients) closeClientsModal();
+  });
+
+  dom.clientsList?.addEventListener('click', async (event) => {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const clientId = btn.dataset.clientId || '';
+
+    if (action === 'select-client' && clientId) {
+      await setActiveClient(clientId, { announce: true });
+      closeClientsModal();
+      return;
+    }
+    if (action === 'request-delete-client' && clientId) {
+      state.pendingDeleteClientId = clientId;
+      renderClientsList();
+      return;
+    }
+    if (action === 'cancel-delete-client') {
+      state.pendingDeleteClientId = null;
+      renderClientsList();
+      return;
+    }
+    if (action === 'confirm-delete-client' && clientId) {
+      try {
+        await deleteClient(clientId);
+        state.pendingDeleteClientId = null;
+        await ensureActiveClientLoaded();
+        await refreshWorkspaceData();
+        showToast('تم حذف مساحة العميل وكل ملاحظاتها', 'info');
+      } catch (err) {
+        showToast(err?.message || 'تعذر حذف العميل', 'error');
+      }
+    }
+  });
+
+  dom.formAddClient?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = (dom.inputClientName?.value || '').trim();
+    const niche = (dom.inputClientNiche?.value || '').trim();
+    if (!name) {
+      showToast('اكتب اسم العميل أو البراند الأول', 'error');
+      dom.inputClientName?.focus();
+      return;
+    }
+    try {
+      const created = await saveClient({ name, niche, competitors: [] });
+      state.clients = await listClients();
+      if (dom.formAddClient) dom.formAddClient.reset();
+      await setActiveClient(created.id, { announce: false });
+      closeClientsModal();
+      showToast(`تم إنشاء وتفعيل مساحة: ${created.name}`, 'success');
+    } catch (err) {
+      showToast(err?.message || 'تعذر إنشاء العميل الجديد', 'error');
+    }
+  });
 
   dom.clientBriefCard?.addEventListener('click', async (event) => {
-    const btn = event.target.closest('[data-action="copy-client-brief"]');
+    const btn = event.target.closest('[data-action]');
     if (!btn) return;
+    const action = btn.dataset.action;
     const activeClient = getActiveClient();
     if (!activeClient) return;
-    const briefMd = buildClientBriefMarkdown(activeClient);
-    const ok = await copyTextToClipboard(briefMd);
-    showToast(
-      ok ? `تم نسخ بريف ${activeClient.name} جاهز لـ Gemini / Hoda` : 'تعذر النسخ التلقائي للحافظة',
-      ok ? 'success' : 'error'
-    );
+
+    if (action === 'wizard-for-active-client') {
+      const isPersonal = activeClient.id === 'client-mahmoud-workshop';
+      openWizardModal({
+        personaMode: isPersonal ? 'mahmoud_pro' : 'client',
+        clientId: activeClient.id,
+      });
+      return;
+    }
+
+    if (action === 'copy-client-brief') {
+      const ok = await copyTextToClipboard(buildClientBriefMarkdown(activeClient));
+      showToast(
+        ok ? `تم نسخ بريف ${activeClient.name} جاهز لـ Gemini / Hoda` : 'تعذر النسخ التلقائي للحافظة',
+        ok ? 'success' : 'error'
+      );
+    }
   });
 
   dom.formAddCompetitor?.addEventListener('submit', async (event) => {
@@ -5966,23 +6174,15 @@ function bindEvents() {
       dom.inputNewCompetitor?.focus();
       return;
     }
-
     const activeClient = getActiveClient();
     if (!activeClient) return;
-
-    const existing = Array.isArray(activeClient.competitors)
-      ? activeClient.competitors
-      : [];
+    const existing = Array.isArray(activeClient.competitors) ? activeClient.competitors : [];
     if (existing.some((c) => normalizeArabicKey(c) === normalizeArabicKey(newName))) {
       showToast('المنافس ده مضاف بالفعل في المساحة الحالية', 'info');
       return;
     }
-
     try {
-      await saveClient({
-        ...activeClient,
-        competitors: [...existing, newName],
-      });
+      await saveClient({ ...activeClient, competitors: [...existing, newName] });
       if (dom.inputNewCompetitor) dom.inputNewCompetitor.value = '';
       await refreshWorkspaceData();
       showToast(`تمت إضافة المنافس: ${newName}`, 'success');
@@ -6001,76 +6201,199 @@ function bindEvents() {
       await openCaptureModal({ prefillCompetitor: competitor });
       return;
     }
-
     if (action === 'filter-by-competitor' && competitor) {
       state.filters.competitorName = competitor;
       if (dom.filterCompetitor) dom.filterCompetitor.value = competitor;
-      switchView('board');
+      switchClientsSubtab('sop');
       await applyEntryFiltersAndRender();
     }
   });
 
-  /* ---------- BRAIN OS VAULT EVENTS (IDENTITY, CHECKLIST, GUIDE, EXPORT) ---------- */
+  // SOP Board Events
+  dom.sopMissingPills?.addEventListener('click', (event) => {
+    const pill = event.target.closest('[data-missing-dim]');
+    if (!pill) return;
+    const dimId = pill.dataset.missingDim || '';
+    if (dimId) openCaptureModal({ prefillDimension: dimId });
+  });
 
-  dom.subtabIdentity?.addEventListener('click', async (event) => {
+  dom.filterDimensions?.addEventListener('click', async (event) => {
+    const chip = event.target.closest('[data-filter-dim]');
+    if (!chip) return;
+    const dimId = chip.dataset.filterDim || '';
+    state.filters.dimensionId = state.filters.dimensionId === dimId && dimId !== '' ? '' : dimId;
+    renderFilterDimensions();
+    await applyEntryFiltersAndRender();
+  });
+
+  dom.filterCompetitor?.addEventListener('change', async () => {
+    state.filters.competitorName = dom.filterCompetitor.value || '';
+    await applyEntryFiltersAndRender();
+  });
+
+  dom.searchEntries?.addEventListener('input', () => {
+    const val = dom.searchEntries.value || '';
+    if (dom.btnClearSearch) dom.btnClearSearch.hidden = !val.trim();
+    if (searchDebounceTimer) window.clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = window.setTimeout(async () => {
+      state.filters.query = val.trim();
+      await applyEntryFiltersAndRender();
+    }, 100);
+  });
+
+  dom.btnClearSearch?.addEventListener('click', async () => {
+    if (dom.searchEntries) {
+      dom.searchEntries.value = '';
+      dom.searchEntries.focus();
+    }
+    dom.btnClearSearch.hidden = true;
+    state.filters.query = '';
+    await applyEntryFiltersAndRender();
+  });
+
+  dom.entriesList?.addEventListener('click', async (event) => {
+    const trigger = event.target.closest('[data-action]');
+    if (!trigger) return;
+    const action = trigger.dataset.action;
+
+    if (action === 'open-lightbox') {
+      const mediaId = trigger.dataset.mediaId || '';
+      const img = trigger.querySelector('img');
+      await openLightboxByMediaId(mediaId, img?.src || '');
+      return;
+    }
+
+    const entryId = trigger.dataset.entryId || '';
+    if (!entryId) return;
+
+    if (action === 'edit-entry') {
+      await openCaptureModal({ editEntryId: entryId });
+      return;
+    }
+    if (action === 'request-delete-entry') {
+      state.pendingDeleteEntryId = entryId;
+      await renderEntriesList();
+      return;
+    }
+    if (action === 'cancel-delete-entry') {
+      state.pendingDeleteEntryId = null;
+      await renderEntriesList();
+      return;
+    }
+    if (action === 'confirm-delete-entry') {
+      try {
+        await deleteEntry(entryId);
+        state.pendingDeleteEntryId = null;
+        await refreshWorkspaceData();
+        showToast('تم حذف الملاحظة', 'info');
+      } catch (err) {
+        showToast(err?.message || 'تعذر حذف الملاحظة', 'error');
+      }
+    }
+  });
+
+  /* ---------- VIEW 5: LIBRARY EVENTS (COURSES, PERSONA, STYLES, CHECKLIST, EXPORT) ---------- */
+
+  dom.libraryFrameworks?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action="wizard-with-framework"]');
+    if (!btn) return;
+    const frameworkId = btn.dataset.frameworkId || '';
+    openWizardModal({ frameworkId, initialStep: 1 });
+  });
+
+  dom.dualPersonaGrid?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action="wizard-with-persona"]');
+    if (!btn) return;
+    const personaMode = btn.dataset.personaMode || 'mahmoud_pro';
+    openWizardModal({ personaMode, initialStep: 2 });
+  });
+
+  dom.followedStylesGrid?.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action="wizard-with-style"]');
+    if (!btn) return;
+    const styleId = btn.dataset.styleId || '';
+    const personaMode = btn.dataset.personaMode || 'mahmoud_pro';
+    openWizardModal({ styleId, personaMode, initialStep: 2 });
+  });
+
+  dom.libraryPanelPersona?.addEventListener('click', async (event) => {
     const btn = event.target.closest('[data-action]');
     if (!btn) return;
     const action = btn.dataset.action;
 
     if (action === 'copy-wa-pitch') {
       const ok = await copyTextToClipboard(MAHMOUD_PROFILE.whatsappPitchAr);
-      showToast(
-        ok ? 'تم نسخ رسالة التعريف والإغلاق لواتساب' : 'تعذر النسخ التلقائي للحافظة',
-        ok ? 'success' : 'error'
-      );
+      showToast(ok ? 'تم نسخ رسالة التعريف والإغلاق لواتساب' : 'تعذر النسخ التلقائي للحافظة', ok ? 'success' : 'error');
       return;
     }
-
     if (action === 'copy-bio') {
       const ok = await copyTextToClipboard(MAHMOUD_PROFILE.bioShortAr);
-      showToast(
-        ok ? 'تم نسخ البايو التعريفي لمحمود متولي' : 'تعذر النسخ التلقائي للحافظة',
-        ok ? 'success' : 'error'
-      );
+      showToast(ok ? 'تم نسخ البايو التعريفي لمحمود متولي' : 'تعذر النسخ التلقائي للحافظة', ok ? 'success' : 'error');
       return;
     }
-
     if (action === 'copy-profile-link') {
-      const url = btn.dataset.url || '';
-      const label = btn.dataset.label || 'الرابط';
-      const ok = await copyTextToClipboard(url);
-      showToast(
-        ok ? `تم نسخ رابط ${label}` : 'تعذر النسخ التلقائي للحافظة',
-        ok ? 'success' : 'error'
-      );
+      const ok = await copyTextToClipboard(btn.dataset.url || '');
+      showToast(ok ? `تم نسخ رابط ${btn.dataset.label || 'الرابط'}` : 'تعذر النسخ التلقائي للحافظة', ok ? 'success' : 'error');
       return;
     }
-
     if (action === 'copy-proof-item') {
-      const proofId = btn.dataset.proofId || '';
-      const item = (MAHMOUD_PROFILE.verifiedProof || []).find((p) => p.id === proofId);
+      const item = (MAHMOUD_PROFILE.verifiedProof || []).find((p) => p.id === btn.dataset.proofId);
       if (!item) return;
       const snippet = `${item.title}\n${item.metric}\n${item.context}\nملاحظة الإثبات: ${item.boundary}`;
       const ok = await copyTextToClipboard(snippet);
-      showToast(
-        ok ? `تم نسخ إثبات ${item.title}` : 'تعذر النسخ التلقائي للحافظة',
-        ok ? 'success' : 'error'
-      );
+      showToast(ok ? `تم نسخ إثبات ${item.title}` : 'تعذر النسخ التلقائي للحافظة', ok ? 'success' : 'error');
+      return;
+    }
+    if (action === 'remove-following') {
+      const id = btn.dataset.id;
+      saveCustomFollowing(loadCustomFollowing().filter((x) => x.id !== id));
+      renderThinkingAndFollowing();
+      showToast('تم الحذف من قائمتك', 'info');
     }
   });
 
-  // Checklist toggle & reset
+  dom.formAddFollowing?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const nameAr = (dom.inputFollowingName?.value || '').trim();
+    const itemType = dom.inputFollowingType?.value || 'person';
+    const url = (dom.inputFollowingUrl?.value || '').trim();
+    const whyFollowAr = (dom.inputFollowingWhy?.value || '').trim();
+    if (!nameAr) {
+      showToast('اكتب الاسم أو الاهتمام أولاً', 'error');
+      return;
+    }
+    if (itemType === 'interest') {
+      const list = loadCustomInterests();
+      if (!list.includes(nameAr)) {
+        list.push(nameAr);
+        saveCustomInterests(list);
+      }
+      showToast(`تمت إضافة الاهتمام: ${nameAr}`, 'success');
+    } else {
+      const list = loadCustomFollowing();
+      list.unshift({
+        id: generateId('fol'),
+        nameAr,
+        platform: 'متابعة خاصة',
+        category: 'متابعاتي',
+        url,
+        whyFollowAr,
+      });
+      saveCustomFollowing(list);
+      showToast(`تمت إضافة ${nameAr} لقائمة متابعاتك`, 'success');
+    }
+    dom.formAddFollowing.reset();
+    renderThinkingAndFollowing();
+  });
+
+  // Checklist & Export Hub Events
   dom.checklistItems?.addEventListener('click', (event) => {
     const itemBtn = event.target.closest('[data-check-id]');
     if (!itemBtn) return;
     const id = itemBtn.dataset.checkId || '';
     if (!id) return;
-
-    if (state.checkedChecklistIds.has(id)) {
-      state.checkedChecklistIds.delete(id);
-    } else {
-      state.checkedChecklistIds.add(id);
-    }
+    if (state.checkedChecklistIds.has(id)) state.checkedChecklistIds.delete(id);
+    else state.checkedChecklistIds.add(id);
     saveChecklistState();
     renderChecklistView();
   });
@@ -6082,23 +6405,16 @@ function bindEvents() {
     showToast('تم تصفير قائمة الفحص لبوست جديد', 'info');
   });
 
-  // Mobile Guide quick jumps
   dom.mobileGuideRoutines?.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-action="guide-jump"]');
     if (!btn) return;
     const routineId = btn.dataset.routineId || '';
-    if (routineId === 'morning_radar') {
-      switchView('radar');
-    } else if (routineId === 'scroll_capture') {
-      openCaptureModal();
-    } else if (routineId === 'mobile_writing_factory') {
-      switchView('brain', { subtab: 'export' });
-    } else if (routineId === 'whatsapp_closing') {
-      switchView('brain', { subtab: 'identity' });
-    }
+    if (routineId === 'morning_radar') switchView('radar', { subtab: 'auto' });
+    else if (routineId === 'scroll_capture') openCaptureModal();
+    else if (routineId === 'mobile_writing_factory') openWizardModal();
+    else if (routineId === 'whatsapp_closing') switchView('library', { subtab: 'persona' });
   });
 
-  // Export preview mode switcher
   dom.exportPreviewTabs?.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-preview-mode]');
     if (!btn) return;
@@ -6106,65 +6422,48 @@ function bindEvents() {
     renderExportPreview();
   });
 
-  // Super Export & v1 Export Hub actions
   dom.btnCopySuperPrompt?.addEventListener('click', async () => {
     const activeClient = getActiveClient();
-    const superText = buildSuperHodaPrompt(
-      activeClient,
-      state.allClientEntries,
-      getActiveClientRadarSignals(),
-      MAHMOUD_PROFILE
+    const ok = await copyTextToClipboard(
+      buildSuperHodaPrompt(activeClient, state.allClientEntries, getActiveClientRadarSignals(), MAHMOUD_PROFILE)
     );
-    const ok = await copyTextToClipboard(superText);
-    if (ok) {
-      showToast('تم نسخ السوبر برومبت الكامل جاهز لـ Hoda OS / Gemini', 'success');
-    } else {
-      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
-    }
+    showToast(ok ? 'تم نسخ السوبر برومبت الكامل جاهز لـ Hoda OS / Gemini' : 'تعذر النسخ التلقائي — يمكنك التحديد من المعاينة', ok ? 'success' : 'error');
   });
 
   dom.btnCopyMd?.addEventListener('click', async () => {
-    const activeClient = getActiveClient();
-    const md = buildHodaMarkdown(activeClient, state.allClientEntries);
-    const ok = await copyTextToClipboard(md);
-    if (ok) {
-      showToast('تم نسخ ملف Markdown التحليل جاهز لـ Hoda OS / Gemini', 'success');
-    } else {
-      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
-    }
+    const ok = await copyTextToClipboard(buildHodaMarkdown(getActiveClient(), state.allClientEntries));
+    showToast(ok ? 'تم نسخ ملف Markdown التحليل جاهز لـ Hoda OS / Gemini' : 'تعذر النسخ التلقائي', ok ? 'success' : 'error');
   });
 
   dom.btnCopyRadarMd?.addEventListener('click', async () => {
-    const radarMd = buildRadarDigestMarkdown(state.allRadarSignals, state.clients);
-    const ok = await copyTextToClipboard(radarMd);
-    if (ok) {
-      showToast('تم نسخ ملخص الرادار الكامل Markdown', 'success');
-    } else {
-      showToast('تعذر النسخ التلقائي — يمكنك التحديد من المعاينة بالأسفل', 'error');
-    }
+    const ok = await copyTextToClipboard(buildRadarDigestMarkdown(state.allRadarSignals, state.clients));
+    showToast(ok ? 'تم نسخ ملخص الرادار الكامل Markdown' : 'تعذر النسخ التلقائي', ok ? 'success' : 'error');
   });
 
   dom.btnDownloadMd?.addEventListener('click', () => {
     const activeClient = getActiveClient();
-    const md = buildHodaMarkdown(activeClient, state.allClientEntries);
-    const filename = buildSafeExportFilename(activeClient?.name || 'workshop', 'md');
-    downloadTextFile(filename, md, 'text/markdown;charset=utf-8');
+    downloadTextFile(
+      buildSafeExportFilename(activeClient?.name || 'workshop', 'md'),
+      buildHodaMarkdown(activeClient, state.allClientEntries),
+      'text/markdown;charset=utf-8'
+    );
     showToast('تم تحميل ملف Markdown بنجاح', 'success');
   });
 
   dom.btnDownloadCsv?.addEventListener('click', () => {
     const activeClient = getActiveClient();
-    const csv = buildNotionCSV(activeClient, state.allClientEntries);
-    const filename = buildSafeExportFilename(activeClient?.name || 'notion', 'csv');
-    downloadTextFile(filename, csv, 'text/csv;charset=utf-8');
+    downloadTextFile(
+      buildSafeExportFilename(activeClient?.name || 'notion', 'csv'),
+      buildNotionCSV(activeClient, state.allClientEntries),
+      'text/csv;charset=utf-8'
+    );
     showToast('تم تصدير ملف CSV جاهز لـ Notion', 'success');
   });
 
   dom.btnBackupJson?.addEventListener('click', async () => {
     try {
       const json = await exportFullBackupJSON();
-      const filename = buildSafeExportFilename('full-backup', 'json');
-      downloadTextFile(filename, json, 'application/json;charset=utf-8');
+      downloadTextFile(buildSafeExportFilename('full-backup', 'json'), json, 'application/json;charset=utf-8');
       showToast('تم تحميل النسخة الاحتياطية الكاملة بالصور والصوتيات والرادار', 'success');
     } catch (err) {
       showToast(err?.message || 'تعذر إنشاء النسخة الاحتياطية', 'error');
@@ -6181,18 +6480,13 @@ function bindEvents() {
   dom.inputRestoreJson?.addEventListener('change', async () => {
     const file = dom.inputRestoreJson.files?.[0];
     if (!file) return;
-
     try {
-      const jsonText = await file.text();
-      const summary = await importFullBackupJSON(jsonText, 'merge');
+      const summary = await importFullBackupJSON(await file.text(), 'merge');
       await ensureActiveClientLoaded();
       await refreshWorkspaceData();
-      const radarCount = Number(summary.importedRadarSignals || 0);
-      const ideasCount = Number(summary.importedIdeas || 0);
-      const autoCount = Number(summary.importedAutoInbox || 0);
-      const autoBit = autoCount > 0 ? ` · ${autoCount} فكرة رادار` : '';
+      const autoBit = Number(summary.importedAutoInbox || 0) > 0 ? ` · ${summary.importedAutoInbox} فرصة رادار` : '';
       showToast(
-        `تمت الاستعادة: ${summary.importedClients} عميل · ${ideasCount} فكرة · ${summary.importedEntries} ملاحظة · ${radarCount} إشارة رادار${autoBit} · ${summary.importedMedia} مرفق`,
+        `تمت الاستعادة: ${summary.importedClients} عميل · ${Number(summary.importedIdeas || 0)} فكرة · ${summary.importedEntries} ملاحظة · ${Number(summary.importedRadarSignals || 0)} إشارة${autoBit}`,
         'success',
         4500
       );
@@ -6210,7 +6504,6 @@ function bindEvents() {
   dom.modalCapture?.addEventListener('click', (event) => {
     if (event.target === dom.modalCapture) closeCaptureModal();
   });
-
   dom.formCapture?.addEventListener('submit', handleSaveCaptureSubmit);
 
   dom.captureDimensions?.addEventListener('click', (event) => {
@@ -6218,10 +6511,8 @@ function bindEvents() {
     if (!chip) return;
     const dimId = chip.dataset.captureDim || '';
     if (!dimId) return;
-
-    if (captureState.selectedDimensions.has(dimId)) {
-      captureState.selectedDimensions.delete(dimId);
-    } else {
+    if (captureState.selectedDimensions.has(dimId)) captureState.selectedDimensions.delete(dimId);
+    else {
       captureState.selectedDimensions.add(dimId);
       captureState.lastSelectedDimensionId = dimId;
     }
@@ -6230,13 +6521,9 @@ function bindEvents() {
 
   dom.inputUrl?.addEventListener('change', () => {
     const detected = detectPlatformFromUrl(dom.inputUrl.value);
-    if (detected && dom.inputPlatform) {
-      dom.inputPlatform.value = detected;
-    }
+    if (detected && dom.inputPlatform) dom.inputPlatform.value = detected;
     scheduleCaptureAutoClassify({ immediate: true });
   });
-
-  // Smart Live Auto-Classifier listeners inside #modal-capture (debounced 200ms)
   for (const el of [dom.inputCompetitor, dom.inputUrl, dom.inputNote]) {
     el?.addEventListener('input', () => scheduleCaptureAutoClassify());
   }
@@ -6272,17 +6559,13 @@ function bindEvents() {
   dom.btnDictateAr?.addEventListener('click', toggleArabicDictation);
 
   dom.audioPreviewWrap?.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-action="remove-capture-audio"]');
-    if (!btn) return;
-    if (captureState.audio && captureState.audio.objectUrl) {
-      try {
-        URL.revokeObjectURL(captureState.audio.objectUrl);
-      } catch {
-        // Ignore
-      }
-    }
+    if (!event.target.closest('[data-action="remove-capture-audio"]')) return;
+    const previousAudioUrl = captureState.audio?.objectUrl || '';
     captureState.audio = null;
     renderCaptureAudioPreview();
+    if (previousAudioUrl) {
+      try { URL.revokeObjectURL(previousAudioUrl); } catch { /* ignore */ }
+    }
     setVoiceRecordUI({ recording: false, statusText: 'جاهز', durationSec: 0 });
     showToast('تم حذف التسجيل الصوتي', 'info');
   });
@@ -6291,29 +6574,22 @@ function bindEvents() {
     await handleAddScreenshotFiles(dom.inputScreenshots.files);
     dom.inputScreenshots.value = '';
   });
-
   dom.screenshotsDropzone?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       dom.inputScreenshots?.click();
     }
   });
-
   dom.screenshotsPreview?.addEventListener('click', (event) => {
     const btn = event.target.closest('[data-action="remove-capture-shot"]');
     if (!btn) return;
-    const key = btn.dataset.shotKey;
-    const idx = captureState.screenshots.findIndex((s) => s.key === key);
+    const idx = captureState.screenshots.findIndex((s) => s.key === btn.dataset.shotKey);
     if (idx === -1) return;
     const [removed] = captureState.screenshots.splice(idx, 1);
-    if (removed && removed.objectUrl) {
-      try {
-        URL.revokeObjectURL(removed.objectUrl);
-      } catch {
-        // Ignore
-      }
-    }
     renderCaptureScreenshots();
+    if (removed && removed.objectUrl) {
+      try { URL.revokeObjectURL(removed.objectUrl); } catch { /* ignore */ }
+    }
   });
 
   window.addEventListener('paste', async (event) => {
@@ -6327,122 +6603,35 @@ function bindEvents() {
       .filter(Boolean);
     if (imageFiles.length > 0) {
       event.preventDefault();
-      if (ideaOpen) {
-        await handleIdeaScreenshotFile(imageFiles[0]);
-      } else {
-        await handleAddScreenshotFiles(imageFiles);
-      }
+      if (ideaOpen) await handleIdeaScreenshotFile(imageFiles[0]);
+      else await handleAddScreenshotFiles(imageFiles);
       showToast('تم إرفاق الصورة من الحافظة', 'success');
     }
   });
 
-  // Brand Factory + Custom Following & Interests
-  dom.btnCopyBrandFactory?.addEventListener('click', async () => {
-    const seriesId = dom.factorySeries?.value || 'warshat_ellaham';
-    const platformMode = dom.factoryPlatform?.value || 'all_4';
-    const topic = dom.factoryTopic?.value || '';
-    const sigId = dom.factoryRadarSignal?.value || '';
-    const radarSignal = sigId
-      ? (state.allRadarSignals || []).find((s) => s.id === sigId) || null
-      : null;
-
-    const promptText = buildPersonalBrandPostAndDesignPrompt({
-      seriesId,
-      platformMode,
-      topic,
-      radarSignal,
-      customFollowing: loadCustomFollowing(),
-      customInterests: loadCustomInterests(),
-    });
-    const ok = await copyTextToClipboard(promptText);
-    showToast(
-      ok
-        ? 'تم نسخ برومبت البوست + Design Brief — الصقه في Gemini / Hoda OS فوراً'
-        : 'تعذر النسخ التلقائي — حاول مرة أخرى',
-      ok ? 'success' : 'error'
-    );
-  });
-
-  dom.formAddFollowing?.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const nameAr = (dom.inputFollowingName?.value || '').trim();
-    const itemType = dom.inputFollowingType?.value || 'person';
-    const url = (dom.inputFollowingUrl?.value || '').trim();
-    const whyFollowAr = (dom.inputFollowingWhy?.value || '').trim();
-    if (!nameAr) {
-      showToast('اكتب الاسم أو الاهتمام أولاً', 'error');
-      return;
-    }
-
-    if (itemType === 'interest') {
-      const list = loadCustomInterests();
-      if (!list.includes(nameAr)) {
-        list.push(nameAr);
-        saveCustomInterests(list);
-      }
-      showToast(`تمت إضافة الاهتمام: ${nameAr}`, 'success');
-    } else {
-      const list = loadCustomFollowing();
-      list.unshift({
-        id: generateId('fol'),
-        nameAr,
-        platform: 'متابعة خاصة',
-        category: 'متابعاتي',
-        url,
-        whyFollowAr,
-      });
-      saveCustomFollowing(list);
-      showToast(`تمت إضافة ${nameAr} لقائمة متابعاتك`, 'success');
-    }
-
-    dom.formAddFollowing.reset();
-    renderThinkingAndFollowing();
-  });
-
-  dom.mahmoudFollowingList?.addEventListener('click', (event) => {
-    const btn = event.target.closest('button[data-action="remove-following"]');
-    if (!btn) return;
-    const id = btn.dataset.id;
-    const next = loadCustomFollowing().filter((x) => x.id !== id);
-    saveCustomFollowing(next);
-    renderThinkingAndFollowing();
-    showToast('تم الحذف من قائمتك', 'info');
-  });
-
-  // Lightbox controls
+  // Lightbox & Escape key
   dom.lightboxClose?.addEventListener('click', closeLightbox);
   dom.modalLightbox?.addEventListener('click', (event) => {
     if (event.target === dom.modalLightbox) closeLightbox();
   });
 
-  // Global Escape key handler (closes topmost modal cleanly)
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    if (dom.modalLightbox && !dom.modalLightbox.hidden) {
-      closeLightbox();
-    } else if (dom.modalIdea && !dom.modalIdea.hidden) {
-      closeIdeaModal();
-    } else if (dom.modalCapture && !dom.modalCapture.hidden) {
-      closeCaptureModal();
-    } else if (dom.modalRadar && !dom.modalRadar.hidden) {
-      closeRadarModal();
-    } else if (dom.modalClients && !dom.modalClients.hidden) {
-      closeClientsModal();
-    }
+    if (dom.modalLightbox && !dom.modalLightbox.hidden) closeLightbox();
+    else if (dom.modalWizard && !dom.modalWizard.hidden) closeWizardModal();
+    else if (dom.modalIdea && !dom.modalIdea.hidden) closeIdeaModal();
+    else if (dom.modalCapture && !dom.modalCapture.hidden) closeCaptureModal();
+    else if (dom.modalRadar && !dom.modalRadar.hidden) closeRadarModal();
+    else if (dom.modalClients && !dom.modalClients.hidden) closeClientsModal();
   });
 
-  // Clean up object URLs on page unload
   window.addEventListener('beforeunload', () => {
     revokeBoardObjectUrls();
     revokeIdeaListObjectUrls();
     clearCaptureMediaUrls();
     clearIdeaModalMedia();
     if (lightboxObjectUrl) {
-      try {
-        URL.revokeObjectURL(lightboxObjectUrl);
-      } catch {
-        // Ignore
-      }
+      try { URL.revokeObjectURL(lightboxObjectUrl); } catch { /* ignore */ }
     }
   });
 }
@@ -6453,11 +6642,13 @@ function bindEvents() {
 
 async function boot() {
   initPwaLifecycle();
+  populateWizardStaticControls();
   populateIdeaStaticSelects();
   populateCaptureStaticSelects();
   populateRadarStaticControls();
   renderCaptureDimensions();
   loadChecklistState();
+  initWorkerUrlUI();
   renderMahmoudIdentityVault();
   renderChecklistView();
   renderMobileWorkflowGuide();
@@ -6472,15 +6663,13 @@ async function boot() {
     await seedStarterIdeas();
     await ensureActiveClientLoaded();
     await refreshWorkspaceData();
-    switchView('ideas');
+    switchView('today');
 
-    // Silent background auto-sync on boot so fresh GitHub Actions harvests always appear immediately
-    void syncAutoFeedNow({ silent: true });
+    // Fast silent sync on boot (Worker if configured + local auto_feed.json, zero stall)
+    void syncAutoFeedNow({ silent: true, liveBrowserRss: false });
 
     if (sharedPayload) {
-      const combinedSharedText = [sharedPayload.title, sharedPayload.note]
-        .filter(Boolean)
-        .join(' ');
+      const combinedSharedText = [sharedPayload.title, sharedPayload.note].filter(Boolean).join(' ');
       const shareClassified = classifyTextToBrandAndNiche(
         combinedSharedText,
         sharedPayload.url,
@@ -6491,18 +6680,13 @@ async function boot() {
       );
       const firstLineTitle =
         sharedPayload.title ||
-        String(sharedPayload.note || '')
-          .split(/\r?\n/)[0]
-          .trim()
-          .slice(0, 120);
+        String(sharedPayload.note || '').split(/\r?\n/)[0].trim().slice(0, 120);
 
       await openIdeaModal({
         prefillTitle: firstLineTitle,
         prefillUrl: sharedPayload.url,
         prefillInsight: sharedPayload.note,
-        prefillPlatform:
-          (hasAutoMatch && shareClassified.suggestedPlatform) ||
-          sharedPayload.platform,
+        prefillPlatform: (hasAutoMatch && shareClassified.suggestedPlatform) || sharedPayload.platform,
         prefillClientId: hasAutoMatch ? shareClassified.matchedClientId : '',
         prefillPillar: hasAutoMatch ? shareClassified.suggestedSeries : '',
         prefillFormat: hasAutoMatch ? shareClassified.suggestedFormat : '',
@@ -6511,25 +6695,16 @@ async function boot() {
         autoClassifyApplied: hasAutoMatch,
       });
 
-      if (hasAutoMatch) {
-        showToast(
-          `تم التصنيف التلقائي للمشاركة: ${shareClassified.matchedClientName} · ${shareClassified.matchedNicheLabel} (${shareClassified.confidence}%)`,
-          'success',
-          4200
-        );
-      } else {
-        showToast(
-          'تم استلام المشاركة — احفظها في بنك الأفكار أو بدّل لرصد منافس SOP بضغطة',
-          'info'
-        );
-      }
+      showToast(
+        hasAutoMatch
+          ? `تم التصنيف التلقائي للمشاركة: ${shareClassified.matchedClientName} · ${shareClassified.matchedNicheLabel} (${shareClassified.confidence}%)`
+          : 'تم استلام المشاركة — احفظها في بنك الأفكار أو بدّل لرصد SOP بضغطة',
+        hasAutoMatch ? 'success' : 'info',
+        4200
+      );
     }
   } catch (err) {
-    showToast(
-      err?.message || 'تعذر تهيئة قاعدة البيانات المحلية في هذا المتصفح',
-      'error',
-      5000
-    );
+    showToast(err?.message || 'تعذر تهيئة قاعدة البيانات المحلية في هذا المتصفح', 'error', 5000);
   }
 }
 

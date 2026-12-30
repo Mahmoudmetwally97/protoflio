@@ -1,11 +1,15 @@
 /**
- * مسطرة الورشة v6 — Client-Side Auto-Classifier & Auto-Feed Sync Engine
+ * مسطرة الورشة v7 — Client-Side Auto-Classifier, Egypt Trends & Live Instant Sync Engine
  * Pure ES module (zero external dependencies)
- * Matches shared taxonomy with `scripts/harvest_ideas.py` 100% and dynamically
- * adapts to any custom client workspace added by the user.
+ * Matches shared 7-niche taxonomy with `scripts/harvest_ideas.py` & Cloudflare Worker 100%
+ * and dynamically adapts to any custom client workspace added by the user.
  */
 
-import { PRELOADED_CLIENTS } from './mahmoud-vault.js';
+import {
+  PRELOADED_CLIENTS,
+  FOLLOWED_VOICE_STYLES,
+  FOLLOWED_VOICE_STYLE_MAP,
+} from './mahmoud-vault.js';
 import {
   listAutoInbox,
   listClients,
@@ -13,12 +17,77 @@ import {
 } from './db.js';
 
 export const AUTO_FEED_SYNC_STORAGE_KEY = 'mastara_auto_feed_last_sync';
+export const WORKER_URL_STORAGE_KEY = 'mastara_live_worker_url_v1';
+
+const AUTO_ITEM_META_STORAGE_KEY = 'mastara_auto_item_meta_v7';
+const RSS2JSON_ENDPOINT = 'https://api.rss2json.com/v1/api.json?rss_url=';
+const LIVE_BROWSER_RSS_FEEDS = [
+  {
+    id: 'gtrends_eg_live',
+    sourceLabel: 'Google Trends مصر (مباشر)',
+    rssUrl: 'https://trends.google.com/trending/rss?geo=EG',
+    hintNiche: 'niche_egypt_trends',
+    isGoogleTrends: true,
+  },
+  {
+    id: 'gnews_marketing_eg_live',
+    sourceLabel: 'Google News مصر — تسويق وتريندات (مباشر)',
+    rssUrl: `https://news.google.com/rss/search?q=${encodeURIComponent(
+      '("التسويق الرقمي" OR "صناعة المحتوى" OR "ترند" OR "الذكاء الاصطناعي") مصر when:14d'
+    )}&hl=ar&gl=EG&ceid=EG:ar`,
+    hintNiche: 'niche_marketing',
+    isGoogleTrends: false,
+  },
+];
+
+const BLOCKED_LIVE_NOISE_TOKENS = [
+  'تصادم',
+  'حريق',
+  'مصرع',
+  'مقتل',
+  'انتحار',
+  'اغتيال',
+  'انفجار',
+  'جريمه قتل',
+  'مذبحه',
+  'حادث سير',
+  'وفاه',
+  'جنازه',
+  'مواجهات واعتقالات',
+  'القبض علي',
+  'سقوط عصابه',
+  'القوائم الماليه',
+  'طرح اسهمها في البورصه',
+  'انتاج الاسمده',
+  'الاسلاموفوبيا',
+  'الاسلام السياسي',
+  'رئاسه مجلس الوزراء',
+  'المركز الاعلامي لمجلس الوزراء',
+  'licensable picture',
+  'voetbal',
+];
+
+const VALID_PERSONA_TAGS = new Set([
+  'mahmoud_pro',
+  'mahmoud_human',
+  'client_work',
+]);
+
+let _memoryWorkerUrl = '';
+let _memoryItemMetaMap = {};
 
 /* ==========================================================================
-   1. SHARED NICHE TAXONOMY (100% PARITY WITH harvest_ideas.py)
+   1. SHARED 7-NICHE TAXONOMY (100% PARITY WITH harvest_ideas.py & Worker)
    ========================================================================== */
 
 export const NICHES = [
+  {
+    id: 'niche_egypt_trends',
+    labelAr: 'تريندات مصر والشارع',
+    labelEn: 'Egypt & Street Trends',
+    color: '#EF4444',
+    defaultClientId: 'client-mahmoud-workshop',
+  },
   {
     id: 'niche_marketing',
     labelAr: 'تسويق وكوبي وAI',
@@ -244,7 +313,7 @@ function parseUrlParts(rawUrl = '') {
 }
 
 /* ==========================================================================
-   3. WEIGHTED RULES FOR BUILT-IN BRANDS, DOMAINS & 6 NICHES
+   3. WEIGHTED RULES FOR BUILT-IN BRANDS, DOMAINS & 7 NICHES
    ========================================================================== */
 
 const BUILTIN_BRAND_TO_NICHE = {
@@ -267,6 +336,14 @@ const BUILTIN_CLIENT_NAMES = Object.fromEntries(
  * so explicit brand/niche text (e.g., "إعلان برجر شيش بيف") cleanly overrides them!
  */
 const URL_SIGNAL_RULES = [
+  {
+    match: (u) => u.host.includes('trends.google.com'),
+    brandId: 'client-mahmoud-workshop',
+    nicheId: 'niche_egypt_trends',
+    brandWeight: 32,
+    nicheWeight: 48,
+    keyword: 'google-trends-eg',
+  },
   {
     match: (u) => u.host.includes('ragegames.net'),
     brandId: 'client-rage',
@@ -592,13 +669,54 @@ const BRAND_KEYWORD_RULES = {
     ['facebook ads', 22],
     ['google ads', 20],
     ['tiktok ads', 20],
+    ['تريند جوجل مصر', 24],
+    ['ترند جوجل مصر', 24],
+    ['تريندات مصر', 22],
+    ['ترندات مصر', 22],
+    ['الشارع المصري', 18],
+    ['نبض الشارع', 18],
   ],
 };
 
 /**
- * Niche keyword rules covering all 6 canonical niches.
+ * Niche keyword rules covering all 7 canonical niches.
  */
 const NICHE_KEYWORD_RULES = {
+  niche_egypt_trends: [
+    ['تريند جوجل مصر', 44],
+    ['ترند جوجل مصر', 44],
+    ['تريندات مصر', 40],
+    ['ترندات مصر', 40],
+    ['تريند', 28],
+    ['ترند', 28],
+    ['تتصدر الترند', 36],
+    ['تصدر الترند', 36],
+    ['تصدرت الترند', 36],
+    ['رواد مواقع التواصل', 32],
+    ['اشعلت مواقع التواصل', 32],
+    ['مواقع التواصل', 24],
+    ['الشارع المصري', 32],
+    ['نبض الشارع', 30],
+    ['سوشيال ميديا مصر', 28],
+    ['جدل السوشيال', 30],
+    ['فيديو يشغل', 26],
+    ['حجم بحث', 28],
+    ['google trends', 34],
+    ['trending', 22],
+    ['viral', 20],
+    ['سعر الذهب', 26],
+    ['سعر الدهب', 26],
+    ['اسعار الذهب', 26],
+    ['سعر الدولار', 26],
+    ['الدولار', 16],
+    ['البنزين', 18],
+    ['سولار', 18],
+    ['طقس مصر', 24],
+    ['الطقس اليوم', 22],
+    ['سائق مصري', 24],
+    ['جيميل', 16],
+    ['راس السنه', 18],
+  ],
   niche_marketing: [
     ['كوبي رايتنج', 30],
     ['كوبيرايتر', 30],
@@ -1131,13 +1249,199 @@ function detectSuggestedDimensionId(normalizedText) {
   return 'brand_opportunity';
 }
 
+const EGYPT_TREND_PRO_SIGNALS = [
+  'ذهب',
+  'دهب',
+  'دولار',
+  'اسعار',
+  'سعر',
+  'بنزين',
+  'سولار',
+  'جيميل',
+  'gmail',
+  'تطبيق',
+  'تحديث',
+  'اقتصاد',
+  'فجوه سعريه',
+  'بورصه',
+  'ضرائب',
+  'شركات',
+  'وظائف',
+  'ذكاء اصطناعي',
+  'سوق',
+  'بنك',
+  'تسويق',
+  'اعلان',
+  'مبيعات',
+];
+
+const MAHMOUD_HUMAN_SIGNALS = [
+  'كواليس',
+  'تجربه',
+  'قصه',
+  'غلطه',
+  'تعلم',
+  'سهر',
+  'موبايل',
+  'رحلتي',
+  'build in public',
+  'بناء',
+  'صناعه المحتوي',
+  'creator',
+  'مؤثرين',
+  'مسار',
+  'وظائف',
+  'لحام معادن',
+  'شغل حر',
+  'فريلانس',
+];
+
+const MAHMOUD_DIRECT_RESPONSE_SIGNALS = [
+  'اعلان',
+  'اعلانات',
+  'meta',
+  'ads',
+  'conversion',
+  'campaign',
+  'كوبي',
+  'copy',
+  'عرض',
+  'offer',
+  'مبيعات',
+  'roi',
+  'هوك',
+  'hook',
+  'خصم',
+  'تسعير',
+  'ورشه اللحام',
+];
+
+function hasAnyNormalizedSignal(normalizedText, signals) {
+  if (!normalizedText) return false;
+  for (const sig of signals) {
+    if (termMatchesText(normalizedText, sig)) return true;
+  }
+  return false;
+}
+
+function validateStyleHookId(candidate, fallback = 'style-ontrack-marwa') {
+  const key = String(candidate || '').trim();
+  if (key && FOLLOWED_VOICE_STYLE_MAP && FOLLOWED_VOICE_STYLE_MAP[key]) {
+    return key;
+  }
+  return FOLLOWED_VOICE_STYLE_MAP && FOLLOWED_VOICE_STYLE_MAP[fallback]
+    ? fallback
+    : FOLLOWED_VOICE_STYLES[0]?.id || 'style-ontrack-marwa';
+}
+
+function detectPersonaAndStyle(clientId, nicheId, normalizedText, suggestedSeries) {
+  if (clientId && clientId !== 'client-mahmoud-workshop') {
+    let styleHookId = 'style-egypt-street';
+    if (clientId === 'client-rage') {
+      styleHookId = 'style-egypt-street';
+    } else if (clientId === 'client-eleven11') {
+      styleHookId = 'style-hozaifa-dr';
+    } else if (clientId === 'client-shish-beef') {
+      const drHit = hasAnyNormalizedSignal(normalizedText, [
+        'رقاب',
+        'تضبط',
+        'لحوم',
+        'مجهول',
+        'صحه',
+        'خطر',
+        'اسعار',
+        'فاتوره',
+        'غلاء',
+        'تكاليف',
+        'سعر',
+        'عرض',
+        'خصم',
+      ]);
+      styleHookId = drHit ? 'style-hozaifa-dr' : 'style-egypt-street';
+    } else if (clientId === 'client-qatma-fino') {
+      const drHit = hasAnyNormalizedSignal(normalizedText, [
+        'لحوم',
+        'تموين',
+        'رقاب',
+        'اسعار',
+        'سعر',
+      ]);
+      styleHookId = drHit ? 'style-hozaifa-dr' : 'style-egypt-street';
+    } else if (
+      clientId === 'client-ajyal' ||
+      clientId === 'client-english-bloom'
+    ) {
+      styleHookId = 'style-ontrack-marwa';
+    } else if (nicheId === 'niche_fashion') {
+      styleHookId = 'style-hozaifa-dr';
+    } else if (nicheId === 'niche_edtech' || nicheId === 'niche_marketing') {
+      styleHookId = 'style-ontrack-marwa';
+    } else {
+      styleHookId = 'style-egypt-street';
+    }
+
+    return {
+      personaTag: 'client_work',
+      styleHookId: validateStyleHookId(styleHookId),
+    };
+  }
+
+  // Mahmoud personal brand (dual persona: mahmoud_pro vs mahmoud_human)
+  if (nicheId === 'niche_egypt_trends') {
+    const isProTrend =
+      suggestedSeries === '#تحت_البرواز' ||
+      suggestedSeries === '#ورشة_اللحام' ||
+      hasAnyNormalizedSignal(normalizedText, EGYPT_TREND_PRO_SIGNALS);
+    return {
+      personaTag: isProTrend ? 'mahmoud_pro' : 'mahmoud_human',
+      styleHookId: validateStyleHookId('style-egypt-street'),
+    };
+  }
+
+  const hasDrSignal = hasAnyNormalizedSignal(
+    normalizedText,
+    MAHMOUD_DIRECT_RESPONSE_SIGNALS
+  );
+  const hasHumanSignal = hasAnyNormalizedSignal(
+    normalizedText,
+    MAHMOUD_HUMAN_SIGNALS
+  );
+
+  if (suggestedSeries === '#كواليس_الورشة' || (hasHumanSignal && !hasDrSignal)) {
+    return {
+      personaTag: 'mahmoud_human',
+      styleHookId: validateStyleHookId('style-kareem-builder'),
+    };
+  }
+
+  if (suggestedSeries === '#ورشة_اللحام' || hasDrSignal) {
+    return {
+      personaTag: 'mahmoud_pro',
+      styleHookId: validateStyleHookId('style-hozaifa-dr'),
+    };
+  }
+
+  return {
+    personaTag: 'mahmoud_pro',
+    styleHookId: validateStyleHookId('style-ontrack-marwa'),
+  };
+}
+
 function detectSuggestedSeries(clientId, nicheId, normalizedText, clientRecord) {
   if (clientId === 'client-mahmoud-workshop') {
+    if (nicheId === 'niche_egypt_trends') {
+      return hasAnyNormalizedSignal(normalizedText, EGYPT_TREND_PRO_SIGNALS)
+        ? '#تحت_البرواز'
+        : '#كواليس_الورشة';
+    }
     if (
       termMatchesText(normalizedText, 'كواليس') ||
       termMatchesText(normalizedText, 'تجربه') ||
       termMatchesText(normalizedText, 'شغل') ||
-      termMatchesText(normalizedText, 'عميل')
+      termMatchesText(normalizedText, 'صناعه المحتوي') ||
+      termMatchesText(normalizedText, 'مؤثرين') ||
+      termMatchesText(normalizedText, 'رحلتي') ||
+      termMatchesText(normalizedText, 'غلطه')
     ) {
       return '#كواليس_الورشة';
     }
@@ -1194,6 +1498,12 @@ function detectSuggestedSeries(clientId, nicheId, normalizedText, clientRecord) 
 function buildSuggestedAngle(clientId, nicheId, clientName, series) {
   switch (clientId) {
     case 'client-mahmoud-workshop':
+      if (nicheId === 'niche_egypt_trends') {
+        if (series === '#كواليس_الورشة') {
+          return 'التقط نبض الشارع المصري في التريند ده واحكيه بروح #كواليس_الورشة القريبة من الناس اربط الموقف الإنساني البسيط بعين صاحب الورشة اللي بيفهم دماغ المستهلك المصري قبل ما يكتب كلمة باستخدام Double Meaning نظيف وصدق تام بدون بيع فج';
+        }
+        return 'اربط تريند مصر ده بقرار الشراء عند المستهلك المصري تحت ضغط الأسعار أو تغيّر العادات اشرح لصاحب البيزنس في #تحت_البرواز إزاي التغيير ده يأثر على Offer وتوقيت الشراء واختم بقاعدة تسويقية واضحة لفيسبوك ولينكدإن';
+      }
       if (series === '#ورشة_اللحام') {
         return 'شرّح الإعلان أو الفكرة بعين المشتري الشكاك وطلّع اللحام البارد في أول سطرين واكتب النسخة البديلة اللي تفتح المحفظة بدون Copy&Paste';
       }
@@ -1223,6 +1533,7 @@ function buildSuggestedAngle(clientId, nicheId, clientName, series) {
     default: {
       const label = clientName || 'البراند';
       const nicheAngles = {
+        niche_egypt_trends: `اربط تريند الشارع المصري ده بصوت ووجع جمهور ${label} بزاوية ذكية وقريبة من الناس بدون ركوب تريند مفتعل`,
         niche_fb: `اربط الفكرة بزاوية الطعم والنظافة وإثبات الحجم على الطبيعة لبراند ${label} عشان تقفل تردد المشتري قبل الطلب`,
         niche_gaming: `حوّل الفكرة لتحدي مجتمع أو ميم جيمرز أصلي يخص ${label} يشعل التاج والشير بدون نسخ حرفي`,
         niche_suez: `اربط الخبر بواقع الشارع المحلي وحوّله لزاوية قريبة من زبون ${label} تفتح نقاش حقيقي في الكومنتات`,
@@ -1249,7 +1560,7 @@ function buildSuggestedAngle(clientId, nicheId, clientName, series) {
  * @param {string} [text='']
  * @param {string} [url='']
  * @param {Array<object>} [clients=[]]
- * @returns {{ matchedClientId: string, matchedClientName: string, matchedNicheId: string, matchedNicheLabel: string, confidence: number, suggestedSeries: string, suggestedFormat: string, suggestedPlatform: string, suggestedAngle: string, suggestedDimensionId: string, matchedKeywords: string[] }}
+ * @returns {{ matchedClientId: string, matchedClientName: string, matchedNicheId: string, matchedNicheLabel: string, confidence: number, personaTag: 'mahmoud_pro'|'mahmoud_human'|'client_work'|'', styleHookId: string, suggestedSeries: string, suggestedFormat: string, suggestedPlatform: string, suggestedAngle: string, suggestedDimensionId: string, matchedKeywords: string[] }}
  */
 export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
   const rawText = String(text || '').trim();
@@ -1262,6 +1573,8 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
       matchedNicheId: '',
       matchedNicheLabel: '',
       confidence: 0,
+      personaTag: '',
+      styleHookId: '',
       suggestedSeries: '',
       suggestedFormat: 'text',
       suggestedPlatform: 'facebook',
@@ -1326,7 +1639,7 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
     }
   }
 
-  // 3. Score canonical 6 niches
+  // 3. Score canonical 7 niches
   for (const [nicheId, rules] of Object.entries(NICHE_KEYWORD_RULES)) {
     for (const [term, weight] of rules) {
       if (termMatchesText(combinedText, term)) {
@@ -1371,6 +1684,8 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
       matchedNicheId: '',
       matchedNicheLabel: '',
       confidence: 0,
+      personaTag: '',
+      styleHookId: '',
       suggestedSeries: '',
       suggestedFormat: 'text',
       suggestedPlatform: 'facebook',
@@ -1416,8 +1731,16 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
     } else {
       // Built-in brand won — align niche cleanly
       const brandDefaultNiche = BUILTIN_BRAND_TO_NICHE[matchedClientId];
-      // Special nuanced case: Qatma Fino can pair with niche_suez (default) or niche_fb when only food/crepe matched
+      // Special nuanced case 1: Mahmoud Workshop owns BOTH niche_egypt_trends AND niche_marketing
       if (
+        matchedClientId === 'client-mahmoud-workshop' &&
+        (topNicheEntry?.[0] === 'niche_egypt_trends' ||
+          ((nicheScores.niche_egypt_trends || 0) > 0 &&
+            (nicheScores.niche_egypt_trends || 0) >= (nicheScores.niche_marketing || 0)))
+      ) {
+        matchedNicheId = 'niche_egypt_trends';
+      } else if (
+        // Special nuanced case 2: Qatma Fino can pair with niche_suez (default) or niche_fb when only food/crepe matched
         matchedClientId === 'client-qatma-fino' &&
         (nicheScores.niche_suez || 0) === 0 &&
         (nicheScores.niche_fb || 0) > 0
@@ -1464,7 +1787,8 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
     BUILTIN_CLIENT_NAMES[matchedClientId] ||
     matchedClientId;
 
-  const matchedNicheRecord = getNicheById(matchedNicheId) || NICHES[0];
+  const matchedNicheRecord =
+    getNicheById(matchedNicheId) || getNicheById('niche_marketing') || NICHES[0];
   matchedNicheId = matchedNicheRecord.id;
   const matchedNicheLabel = matchedNicheRecord.labelAr;
 
@@ -1494,6 +1818,12 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
     combinedText,
     matchedClientRecord
   );
+  const { personaTag, styleHookId } = detectPersonaAndStyle(
+    matchedClientId,
+    matchedNicheId,
+    combinedText,
+    suggestedSeries
+  );
   const suggestedPlatform = detectSuggestedPlatform(
     combinedText,
     urlParts,
@@ -1521,6 +1851,8 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
     matchedNicheId,
     matchedNicheLabel,
     confidence,
+    personaTag,
+    styleHookId,
     suggestedSeries,
     suggestedFormat,
     suggestedPlatform,
@@ -1531,7 +1863,211 @@ export function classifyTextToBrandAndNiche(text = '', url = '', clients = []) {
 }
 
 /* ==========================================================================
-   7. AUTO-FEED SYNC ENGINE (fetchAndSyncAutoFeed)
+   7. CUSTOM CLOUDFLARE WORKER URL & PERSONA/STYLE METADATA HELPERS (v7)
+   ========================================================================== */
+
+function normalizeValidatedWorkerUrl(rawUrl) {
+  const trimmed = String(rawUrl ?? '').trim();
+  if (!trimmed) return '';
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname) {
+    return null;
+  }
+  // Reject credentials or whitespace inside URL
+  if (parsed.username || parsed.password) {
+    return null;
+  }
+  let cleanPath = parsed.pathname.replace(/\/+$/, '');
+  if (cleanPath.toLowerCase().endsWith('/live-feed')) {
+    cleanPath = cleanPath.slice(0, -'/live-feed'.length);
+  }
+  return `${parsed.origin}${cleanPath}`;
+}
+
+/**
+ * Returns the validated custom Cloudflare Worker base URL (`https://...`)
+ * from `localStorage`, or `''` if unset or invalid.
+ * @returns {string}
+ */
+export function getLiveWorkerUrl() {
+  let raw = '';
+  try {
+    if (typeof localStorage !== 'undefined') {
+      raw = localStorage.getItem(WORKER_URL_STORAGE_KEY) || '';
+    } else {
+      raw = _memoryWorkerUrl;
+    }
+  } catch {
+    raw = _memoryWorkerUrl;
+  }
+  const normalized = normalizeValidatedWorkerUrl(raw);
+  return normalized || '';
+}
+
+/**
+ * Validates and persists a custom Cloudflare Worker URL (`https://...` or `''` to clear).
+ * Throws an Error if given a non-empty URL that is not a valid `https://` URL.
+ * @param {string} url
+ * @returns {string}
+ */
+export function setLiveWorkerUrl(url) {
+  const trimmed = String(url ?? '').trim();
+  if (!trimmed) {
+    _memoryWorkerUrl = '';
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(WORKER_URL_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return '';
+  }
+
+  const normalized = normalizeValidatedWorkerUrl(trimmed);
+  if (!normalized) {
+    throw new Error('رابط Cloudflare Worker غير صالح — لازم يبدأ بـ https:// ويكون رابط سليم');
+  }
+
+  _memoryWorkerUrl = normalized;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(WORKER_URL_STORAGE_KEY, normalized);
+    }
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+  return normalized;
+}
+
+function safeReadItemMetaMap() {
+  try {
+    if (typeof localStorage === 'undefined') return { ..._memoryItemMetaMap };
+    const raw = localStorage.getItem(AUTO_ITEM_META_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return { ..._memoryItemMetaMap };
+  }
+}
+
+function safeSaveItemMetaEntries(items) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const current = safeReadItemMetaMap();
+  const now = Date.now();
+
+  for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
+    const personaTag = VALID_PERSONA_TAGS.has(item.personaTag)
+      ? item.personaTag
+      : '';
+    const styleHookId = item.styleHookId
+      ? validateStyleHookId(item.styleHookId)
+      : '';
+    if (!personaTag && !styleHookId) continue;
+    const entry = { personaTag, styleHookId, t: now };
+    if (item.id) current[String(item.id)] = entry;
+    if (item.urlHash) current[`h:${String(item.urlHash)}`] = entry;
+  }
+
+  // Cap map size cleanly to the most recent 400 entries so localStorage stays tiny
+  const entries = Object.entries(current);
+  let trimmed = current;
+  if (entries.length > 400) {
+    entries.sort((a, b) => (Number(b[1]?.t) || 0) - (Number(a[1]?.t) || 0));
+    trimmed = Object.fromEntries(entries.slice(0, 400));
+  }
+
+  _memoryItemMetaMap = trimmed;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(AUTO_ITEM_META_STORAGE_KEY, JSON.stringify(trimmed));
+    }
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+/**
+ * Resolves guaranteed `personaTag` (`'mahmoud_pro' | 'mahmoud_human' | 'client_work'`)
+ * and `styleHookId` (matching `FOLLOWED_VOICE_STYLES`) for any `auto_inbox` record
+ * even after IndexedDB persistence.
+ * @param {object} item
+ * @returns {{ personaTag: 'mahmoud_pro'|'mahmoud_human'|'client_work', styleHookId: string }}
+ */
+export function resolveAutoItemPersonaAndStyle(item) {
+  const safeItem = item && typeof item === 'object' ? item : {};
+  const existingPersona = VALID_PERSONA_TAGS.has(safeItem.personaTag)
+    ? safeItem.personaTag
+    : '';
+  const existingStyle =
+    safeItem.styleHookId &&
+    FOLLOWED_VOICE_STYLE_MAP &&
+    FOLLOWED_VOICE_STYLE_MAP[safeItem.styleHookId]
+      ? safeItem.styleHookId
+      : '';
+
+  if (existingPersona && existingStyle) {
+    return { personaTag: existingPersona, styleHookId: existingStyle };
+  }
+
+  const metaMap = safeReadItemMetaMap();
+  const cached =
+    (safeItem.id ? metaMap[String(safeItem.id)] : null) ||
+    (safeItem.urlHash ? metaMap[`h:${String(safeItem.urlHash)}`] : null) ||
+    null;
+
+  const normText = normalizeClassifierText(
+    `${safeItem.title || ''} ${safeItem.summary || ''} ${safeItem.sourceName || ''}`
+  );
+  const derived = detectPersonaAndStyle(
+    String(safeItem.matchedClientId || '').trim(),
+    String(safeItem.matchedNicheId || '').trim(),
+    normText,
+    String(safeItem.suggestedSeries || '').trim()
+  );
+
+  return {
+    personaTag:
+      existingPersona ||
+      (VALID_PERSONA_TAGS.has(cached?.personaTag) ? cached.personaTag : '') ||
+      derived.personaTag,
+    styleHookId:
+      existingStyle ||
+      (cached?.styleHookId && FOLLOWED_VOICE_STYLE_MAP?.[cached.styleHookId]
+        ? cached.styleHookId
+        : '') ||
+      derived.styleHookId,
+  };
+}
+
+/**
+ * Hydrates an array of `auto_inbox` records (e.g. straight from `listAutoInbox()`)
+ * with guaranteed `personaTag` and `styleHookId` fields.
+ * @param {Array<object>} [items=[]]
+ * @returns {Array<object>}
+ */
+export function hydrateAutoInboxItems(items = []) {
+  if (!Array.isArray(items)) return [];
+  return items.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const { personaTag, styleHookId } = resolveAutoItemPersonaAndStyle(item);
+    return {
+      ...item,
+      personaTag,
+      styleHookId,
+    };
+  });
+}
+
+/* ==========================================================================
+   8. AUTO-FEED & LIVE INSTANT SYNC ENGINE (fetchAndSyncAutoFeed & fetchLiveInstantFeed)
    ========================================================================== */
 
 function safeReadLastSyncMeta() {
@@ -1563,6 +2099,400 @@ export function getLastAutoFeedSyncMeta() {
   return safeReadLastSyncMeta();
 }
 
+function computeClientSideUrlHash(rawUrl, fallbackTitle = '') {
+  const trimmed = String(rawUrl || '').trim();
+  let seed = '';
+  if (trimmed) {
+    try {
+      const parsed = new URL(trimmed);
+      const dropParams = new Set([
+        'utm_source',
+        'utm_medium',
+        'utm_campaign',
+        'utm_term',
+        'utm_content',
+        'fbclid',
+        'gclid',
+        'ref',
+        'oc',
+      ]);
+      const kept = [];
+      for (const [k, v] of parsed.searchParams.entries()) {
+        if (!dropParams.has(k.toLowerCase())) {
+          kept.push(`${k}=${v}`);
+        }
+      }
+      kept.sort();
+      seed = `${parsed.protocol}//${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/+$/, '')}${
+        kept.length ? `?${kept.join('&')}` : ''
+      }`;
+    } catch {
+      seed = trimmed.toLowerCase();
+    }
+  } else {
+    seed = normalizeClassifierText(fallbackTitle);
+  }
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < seed.length; i += 1) {
+    const ch = seed.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (
+    (h1 >>> 0).toString(16).padStart(8, '0') +
+    (h2 >>> 0).toString(16).padStart(4, '0').slice(0, 4)
+  );
+}
+
+function stripLiveHtml(raw) {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeHttpUrl(rawUrl) {
+  const trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+function isBlockedLiveNoise(title, summary) {
+  const norm = normalizeClassifierText(`${title} ${summary}`);
+  if (!norm) return false;
+  for (const token of BLOCKED_LIVE_NOISE_TOKENS) {
+    if (norm.includes(token)) return true;
+  }
+  return false;
+}
+
+function normalizeIsoTimestamp(rawDate, fallbackIso) {
+  if (!rawDate) return fallbackIso;
+  const parsed = Date.parse(String(rawDate).trim());
+  if (!Number.isFinite(parsed)) return fallbackIso;
+  return new Date(parsed).toISOString();
+}
+
+async function fetchJsonWithTimeout(fetchImpl, url, timeoutMs = 8000) {
+  const hasAbort = typeof AbortController === 'function';
+  const controller = hasAbort ? new AbortController() : null;
+  let timerId = null;
+
+  try {
+    if (controller && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timerId = setTimeout(() => {
+        try {
+          controller.abort();
+        } catch {
+          // ignore
+        }
+      }, timeoutMs);
+    }
+
+    const response = await fetchImpl(url, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+      },
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+
+    if (!response || !response.ok) {
+      return {
+        ok: false,
+        status: response ? response.status : 0,
+        data: null,
+        error: `HTTP ${response ? response.status : 0}`,
+      };
+    }
+
+    const data = await response.json();
+    return { ok: true, status: response.status, data, error: '' };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      error: err instanceof Error ? err.message : String(err || 'Fetch failed'),
+    };
+  } finally {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+    }
+  }
+}
+
+function normalizeRss2JsonItems(payload, feedCfg, nowIso) {
+  if (
+    !payload ||
+    typeof payload !== 'object' ||
+    payload.status !== 'ok' ||
+    !Array.isArray(payload.items)
+  ) {
+    return [];
+  }
+
+  const out = [];
+  for (const entry of payload.items.slice(0, 12)) {
+    if (!entry || typeof entry !== 'object') continue;
+    let title = stripLiveHtml(entry.title || '');
+    const url = sanitizeHttpUrl(entry.link || entry.guid || '');
+    if (!title || !url) continue;
+
+    if (
+      feedCfg.isGoogleTrends &&
+      !title.startsWith('تريند جوجل مصر')
+    ) {
+      title = `تريند جوجل مصر · ${title}`;
+    }
+    if (title.length > 140) {
+      title = `${title.slice(0, 137).trimEnd()}...`;
+    }
+
+    let summary = stripLiveHtml(entry.description || entry.content || '');
+    if (
+      !summary ||
+      normalizeClassifierText(summary) === normalizeClassifierText(title)
+    ) {
+      summary = feedCfg.isGoogleTrends
+        ? 'تريند بحث لحظي مباشر من Google Trends مصر — اربطه بزاوية تحليلية في #تحت_البرواز أو ملاحظة إنسانية في #كواليس_الورشة'
+        : 'رصد حي مباشر من أخبار السوق المصري — راجع المصدر الأصلي للتفاصيل قبل كتابة البوست';
+    } else if (summary.length > 220) {
+      summary = `${summary.slice(0, 217).trimEnd()}...`;
+    }
+
+    if (isBlockedLiveNoise(title, summary)) continue;
+
+    const urlHash = computeClientSideUrlHash(url, title);
+    out.push({
+      id: `auto-${urlHash}`,
+      urlHash,
+      title,
+      summary,
+      sourceName: stripLiveHtml(entry.author || '') || feedCfg.sourceLabel,
+      url,
+      publishedAt: normalizeIsoTimestamp(entry.pubDate, nowIso),
+      matchedNicheId: feedCfg.isGoogleTrends ? 'niche_egypt_trends' : '',
+      matchedClientId: feedCfg.isGoogleTrends ? 'client-mahmoud-workshop' : '',
+      _isLiveBrowserRss: true,
+    });
+  }
+  return out;
+}
+
+function prepareAndClassifyFeedItems(rawItems, clients, nowIso) {
+  const clientNameMap = new Map();
+  for (const pre of PRELOADED_CLIENTS) {
+    clientNameMap.set(pre.id, pre.name);
+  }
+  for (const c of clients) {
+    if (c && c.id && c.name) clientNameMap.set(c.id, c.name);
+  }
+
+  const customClients = clients.filter(
+    (c) =>
+      c &&
+      c.id &&
+      !Object.prototype.hasOwnProperty.call(BUILTIN_BRAND_TO_NICHE, c.id)
+  );
+
+  const seenHashes = new Set();
+  const seenTitleKeys = new Set();
+  const preparedItems = [];
+
+  for (const rawItem of rawItems) {
+    if (!rawItem || typeof rawItem !== 'object') continue;
+    const title = String(rawItem.title || '').trim();
+    const url = String(rawItem.url || '').trim();
+    if (!title && !url) continue;
+
+    const urlHash =
+      String(rawItem.urlHash || '').trim() ||
+      computeClientSideUrlHash(url, title);
+    const titleKey = normalizeClassifierText(title).slice(0, 72);
+
+    if (
+      (urlHash && seenHashes.has(urlHash)) ||
+      (titleKey && seenTitleKeys.has(titleKey))
+    ) {
+      continue;
+    }
+    if (urlHash) seenHashes.add(urlHash);
+    if (titleKey) seenTitleKeys.add(titleKey);
+
+    const summary = String(rawItem.summary || '').trim();
+    const combinedText = `${title} ${summary} ${rawItem.sourceName || ''}`.trim();
+    const normalizedCombined = normalizeClassifierText(combinedText);
+
+    const hasValidNiche = Boolean(getNicheById(rawItem.matchedNicheId));
+    const hasValidClient = Boolean(String(rawItem.matchedClientId || '').trim());
+    const hasValidPersona = VALID_PERSONA_TAGS.has(rawItem.personaTag);
+    const hasValidStyle = Boolean(
+      rawItem.styleHookId &&
+        FOLLOWED_VOICE_STYLE_MAP &&
+        FOLLOWED_VOICE_STYLE_MAP[rawItem.styleHookId]
+    );
+    const needsReclassify =
+      Boolean(rawItem._isLiveBrowserRss) ||
+      !hasValidNiche ||
+      !hasValidClient ||
+      !hasValidPersona ||
+      !hasValidStyle ||
+      !String(rawItem.matchedClientName || '').trim() ||
+      !String(rawItem.matchedNicheLabel || '').trim() ||
+      !String(rawItem.suggestedAngle || '').trim() ||
+      customClients.length > 0;
+
+    let classified = null;
+    if (needsReclassify) {
+      classified = classifyTextToBrandAndNiche(combinedText, url, clients);
+    }
+
+    // Allow strong custom client match to override built-in default if user added a matching brand
+    const customOverride =
+      classified &&
+      classified.matchedClientId &&
+      !Object.prototype.hasOwnProperty.call(
+        BUILTIN_BRAND_TO_NICHE,
+        classified.matchedClientId
+      ) &&
+      classified.confidence >= 75;
+
+    let matchedNicheId = hasValidNiche
+      ? String(rawItem.matchedNicheId).trim()
+      : classified?.matchedNicheId || 'niche_marketing';
+    if (customOverride && classified.matchedNicheId) {
+      matchedNicheId = classified.matchedNicheId;
+    }
+    const nicheMeta =
+      getNicheById(matchedNicheId) ||
+      getNicheById('niche_marketing') ||
+      NICHES[0];
+    matchedNicheId = nicheMeta.id;
+
+    let matchedClientId = customOverride
+      ? classified.matchedClientId
+      : hasValidClient
+      ? String(rawItem.matchedClientId).trim()
+      : classified?.matchedClientId || nicheMeta.defaultClientId;
+
+    const matchedClientName =
+      clientNameMap.get(matchedClientId) ||
+      String(rawItem.matchedClientName || '').trim() ||
+      classified?.matchedClientName ||
+      matchedClientId;
+
+    const matchedNicheLabel =
+      nicheMeta.labelAr ||
+      String(rawItem.matchedNicheLabel || '').trim() ||
+      classified?.matchedNicheLabel ||
+      'تسويق وكوبي وAI';
+
+    const rawConf = Number(rawItem.confidence);
+    const confidence =
+      customOverride && classified?.confidence
+        ? classified.confidence
+        : Number.isFinite(rawConf) && rawConf > 0
+        ? Math.max(55, Math.min(98, Math.round(rawConf)))
+        : classified?.confidence || 62;
+
+    const suggestedSeries =
+      (customOverride ? classified?.suggestedSeries : '') ||
+      String(rawItem.suggestedSeries || '').trim() ||
+      classified?.suggestedSeries ||
+      (matchedNicheId === 'niche_egypt_trends' ? '#كواليس_الورشة' : '#تحت_البرواز');
+
+    const fallbackPersonaStyle = detectPersonaAndStyle(
+      matchedClientId,
+      matchedNicheId,
+      normalizedCombined,
+      suggestedSeries
+    );
+
+    const personaTag = customOverride
+      ? 'client_work'
+      : hasValidPersona
+      ? String(rawItem.personaTag).trim()
+      : VALID_PERSONA_TAGS.has(classified?.personaTag)
+      ? classified.personaTag
+      : fallbackPersonaStyle.personaTag;
+
+    const styleHookId =
+      !customOverride && hasValidStyle
+        ? String(rawItem.styleHookId).trim()
+        : validateStyleHookId(
+            classified?.styleHookId || fallbackPersonaStyle.styleHookId
+          );
+
+    const suggestedAngle =
+      (customOverride ? classified?.suggestedAngle : '') ||
+      String(rawItem.suggestedAngle || '').trim() ||
+      classified?.suggestedAngle ||
+      buildSuggestedAngle(
+        matchedClientId,
+        matchedNicheId,
+        matchedClientName,
+        suggestedSeries
+      );
+
+    preparedItems.push({
+      id: String(rawItem.id || '').trim() || `auto-${urlHash}`,
+      urlHash,
+      title,
+      summary,
+      sourceName: String(rawItem.sourceName || '').trim(),
+      url,
+      publishedAt: String(rawItem.publishedAt || '').trim() || nowIso,
+      fetchedAt: nowIso,
+      matchedClientId,
+      matchedClientName,
+      matchedNicheId,
+      matchedNicheLabel,
+      confidence,
+      personaTag,
+      styleHookId,
+      suggestedSeries,
+      suggestedFormat:
+        String(rawItem.suggestedFormat || '').trim() ||
+        classified?.suggestedFormat ||
+        undefined,
+      suggestedPlatform:
+        String(rawItem.suggestedPlatform || '').trim() ||
+        classified?.suggestedPlatform ||
+        undefined,
+      suggestedAngle,
+      suggestedDimensionId:
+        String(rawItem.suggestedDimensionId || '').trim() ||
+        classified?.suggestedDimensionId ||
+        undefined,
+      matchedKeywords: Array.isArray(rawItem.matchedKeywords)
+        ? rawItem.matchedKeywords
+        : classified?.matchedKeywords || [],
+      status: 'new',
+    });
+  }
+
+  return preparedItems;
+}
+
 /**
  * Fetches `./data/auto_feed.json?t=<timestamp>` (`cache: 'no-store'`), validates
  * the payload, re-classifies any unmapped item (or custom-client match) through
@@ -1574,7 +2504,7 @@ export function getLastAutoFeedSyncMeta() {
  * @param {string} [options.feedUrl='./data/auto_feed.json']
  * @param {Array<object>} [options.clients]
  * @param {typeof fetch} [options.fetchFn]
- * @returns {Promise<{ synced: boolean, generatedAt: string|null, totalInFeed: number, newlyAdded: number, updated: number, skipped: number, totalInbox: number, syncedAt?: string, offline?: boolean, error?: string }>}
+ * @returns {Promise<{ synced: boolean, sourceMode: string, generatedAt: string|null, totalInFeed: number, newlyAdded: number, updated: number, skipped: number, totalInbox: number, syncedAt?: string, offline?: boolean, error?: string }>}
  */
 export async function fetchAndSyncAutoFeed(options = {}) {
   const safeOpts = options && typeof options === 'object' ? options : {};
@@ -1587,12 +2517,20 @@ export async function fetchAndSyncAutoFeed(options = {}) {
       : typeof fetch === 'function'
       ? fetch
       : null;
+  const upsertImpl =
+    typeof safeOpts.upsertFn === 'function'
+      ? safeOpts.upsertFn
+      : upsertAutoInboxItems;
+  const listInboxImpl =
+    typeof safeOpts.listInboxFn === 'function'
+      ? safeOpts.listInboxFn
+      : listAutoInbox;
 
   const lastMeta = safeReadLastSyncMeta();
 
   const readTotalInboxSafe = async () => {
     try {
-      const activeItems = await listAutoInbox();
+      const activeItems = await listInboxImpl();
       return Array.isArray(activeItems) ? activeItems.length : 0;
     } catch {
       return Number(lastMeta?.totalInbox) || 0;
@@ -1604,6 +2542,7 @@ export async function fetchAndSyncAutoFeed(options = {}) {
     return {
       synced: false,
       offline: true,
+      sourceMode: 'offline_cache',
       error: 'Fetch API is unavailable in this environment.',
       generatedAt: lastMeta?.generatedAt || null,
       totalInFeed: 0,
@@ -1618,21 +2557,14 @@ export async function fetchAndSyncAutoFeed(options = {}) {
     const separator = baseFeedUrl.includes('?') ? '&' : '?';
     const requestUrl = `${baseFeedUrl}${separator}t=${Date.now()}`;
 
-    const response = await fetchImpl(requestUrl, {
-      method: 'GET',
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-      },
-    });
-
-    if (!response || !response.ok) {
-      const statusCode = response ? response.status : 0;
+    const feedRes = await fetchJsonWithTimeout(fetchImpl, requestUrl, 8000);
+    if (!feedRes.ok) {
       const totalInbox = await readTotalInboxSafe();
       return {
         synced: false,
-        offline: statusCode === 0,
-        error: `Auto-feed HTTP error (${statusCode || 'network'}).`,
+        offline: feedRes.status === 0,
+        sourceMode: 'offline_cache',
+        error: `Auto-feed HTTP error (${feedRes.status || 'network'}).`,
         generatedAt: lastMeta?.generatedAt || null,
         totalInFeed: 0,
         newlyAdded: 0,
@@ -1642,29 +2574,13 @@ export async function fetchAndSyncAutoFeed(options = {}) {
       };
     }
 
-    let payload;
-    try {
-      payload = await response.json();
-    } catch {
-      const totalInbox = await readTotalInboxSafe();
-      return {
-        synced: false,
-        offline: false,
-        error: 'Invalid JSON payload in auto_feed.json.',
-        generatedAt: lastMeta?.generatedAt || null,
-        totalInFeed: 0,
-        newlyAdded: 0,
-        updated: 0,
-        skipped: 0,
-        totalInbox,
-      };
-    }
-
+    const payload = feedRes.data;
     if (!payload || typeof payload !== 'object' || !Array.isArray(payload.items)) {
       const totalInbox = await readTotalInboxSafe();
       return {
         synced: false,
         offline: false,
+        sourceMode: 'offline_cache',
         error: 'Malformed auto_feed.json payload: missing items array.',
         generatedAt: lastMeta?.generatedAt || null,
         totalInFeed: 0,
@@ -1675,7 +2591,6 @@ export async function fetchAndSyncAutoFeed(options = {}) {
       };
     }
 
-    // Load live clients so custom user brands can also classify incoming feed items
     let clients = Array.isArray(safeOpts.clients) ? safeOpts.clients : null;
     if (!clients) {
       try {
@@ -1685,146 +2600,15 @@ export async function fetchAndSyncAutoFeed(options = {}) {
       }
     }
 
-    const clientNameMap = new Map();
-    for (const pre of PRELOADED_CLIENTS) {
-      clientNameMap.set(pre.id, pre.name);
-    }
-    for (const c of clients) {
-      if (c && c.id && c.name) clientNameMap.set(c.id, c.name);
-    }
-
-    const customClients = clients.filter(
-      (c) =>
-        c &&
-        c.id &&
-        !Object.prototype.hasOwnProperty.call(BUILTIN_BRAND_TO_NICHE, c.id)
+    const nowIso = new Date().toISOString();
+    const preparedItems = prepareAndClassifyFeedItems(
+      payload.items,
+      clients,
+      nowIso
     );
 
-    const nowIso = new Date().toISOString();
-    const preparedItems = [];
-
-    for (const rawItem of payload.items) {
-      if (!rawItem || typeof rawItem !== 'object') continue;
-      const title = String(rawItem.title || '').trim();
-      const url = String(rawItem.url || '').trim();
-      if (!title && !url) continue;
-
-      const summary = String(rawItem.summary || '').trim();
-      const combinedText = `${title} ${summary} ${rawItem.sourceName || ''}`.trim();
-
-      const hasValidNiche = Boolean(getNicheById(rawItem.matchedNicheId));
-      const hasValidClient = Boolean(String(rawItem.matchedClientId || '').trim());
-      const needsReclassify =
-        !hasValidNiche ||
-        !hasValidClient ||
-        !String(rawItem.matchedClientName || '').trim() ||
-        !String(rawItem.matchedNicheLabel || '').trim() ||
-        !String(rawItem.suggestedAngle || '').trim() ||
-        customClients.length > 0;
-
-      let classified = null;
-      if (needsReclassify) {
-        classified = classifyTextToBrandAndNiche(combinedText, url, clients);
-      }
-
-      // Allow strong custom client match to override built-in default if user added a matching brand
-      const customOverride =
-        classified &&
-        classified.matchedClientId &&
-        !Object.prototype.hasOwnProperty.call(
-          BUILTIN_BRAND_TO_NICHE,
-          classified.matchedClientId
-        ) &&
-        classified.confidence >= 75;
-
-      let matchedNicheId = hasValidNiche
-        ? String(rawItem.matchedNicheId).trim()
-        : classified?.matchedNicheId || 'niche_marketing';
-      if (customOverride && classified.matchedNicheId) {
-        matchedNicheId = classified.matchedNicheId;
-      }
-      const nicheMeta = getNicheById(matchedNicheId) || NICHES[0];
-      matchedNicheId = nicheMeta.id;
-
-      let matchedClientId = customOverride
-        ? classified.matchedClientId
-        : hasValidClient
-        ? String(rawItem.matchedClientId).trim()
-        : classified?.matchedClientId || nicheMeta.defaultClientId;
-
-      const matchedClientName =
-        clientNameMap.get(matchedClientId) ||
-        String(rawItem.matchedClientName || '').trim() ||
-        classified?.matchedClientName ||
-        matchedClientId;
-
-      const matchedNicheLabel =
-        nicheMeta.labelAr ||
-        String(rawItem.matchedNicheLabel || '').trim() ||
-        classified?.matchedNicheLabel ||
-        NICHES[0].labelAr;
-
-      const rawConf = Number(rawItem.confidence);
-      const confidence =
-        customOverride && classified?.confidence
-          ? classified.confidence
-          : Number.isFinite(rawConf) && rawConf > 0
-          ? Math.max(55, Math.min(98, Math.round(rawConf)))
-          : classified?.confidence || 58;
-
-      const suggestedSeries =
-        (customOverride ? classified?.suggestedSeries : '') ||
-        String(rawItem.suggestedSeries || '').trim() ||
-        classified?.suggestedSeries ||
-        '#تحت_البرواز';
-
-      const suggestedAngle =
-        (customOverride ? classified?.suggestedAngle : '') ||
-        String(rawItem.suggestedAngle || '').trim() ||
-        classified?.suggestedAngle ||
-        buildSuggestedAngle(
-          matchedClientId,
-          matchedNicheId,
-          matchedClientName,
-          suggestedSeries
-        );
-
-      preparedItems.push({
-        id: String(rawItem.id || '').trim() || undefined,
-        urlHash: String(rawItem.urlHash || '').trim() || undefined,
-        title,
-        summary,
-        sourceName: String(rawItem.sourceName || '').trim(),
-        url,
-        publishedAt: String(rawItem.publishedAt || '').trim() || nowIso,
-        fetchedAt: nowIso,
-        matchedClientId,
-        matchedClientName,
-        matchedNicheId,
-        matchedNicheLabel,
-        confidence,
-        suggestedSeries,
-        suggestedFormat:
-          String(rawItem.suggestedFormat || '').trim() ||
-          classified?.suggestedFormat ||
-          undefined,
-        suggestedPlatform:
-          String(rawItem.suggestedPlatform || '').trim() ||
-          classified?.suggestedPlatform ||
-          undefined,
-        suggestedAngle,
-        suggestedDimensionId:
-          String(rawItem.suggestedDimensionId || '').trim() ||
-          classified?.suggestedDimensionId ||
-          undefined,
-        matchedKeywords: Array.isArray(rawItem.matchedKeywords)
-          ? rawItem.matchedKeywords
-          : classified?.matchedKeywords || [],
-        status: 'new',
-      });
-    }
-
-    const upsertSummary = await upsertAutoInboxItems(preparedItems);
+    safeSaveItemMetaEntries(preparedItems);
+    const upsertSummary = await upsertImpl(preparedItems);
     const totalInbox = await readTotalInboxSafe();
     const generatedAt = String(payload.generatedAt || '').trim() || nowIso;
     const syncedAt = new Date().toISOString();
@@ -1832,6 +2616,7 @@ export async function fetchAndSyncAutoFeed(options = {}) {
     const syncMeta = {
       syncedAt,
       generatedAt,
+      sourceMode: 'auto_feed_json',
       sourceCount: Number(payload.sourceCount) || 0,
       totalInFeed: preparedItems.length,
       newlyAdded: upsertSummary.inserted,
@@ -1843,6 +2628,7 @@ export async function fetchAndSyncAutoFeed(options = {}) {
 
     return {
       synced: true,
+      sourceMode: 'auto_feed_json',
       generatedAt,
       syncedAt,
       totalInFeed: preparedItems.length,
@@ -1853,11 +2639,10 @@ export async function fetchAndSyncAutoFeed(options = {}) {
     };
   } catch (err) {
     const totalInbox = await readTotalInboxSafe();
-    const isOffline =
-      typeof navigator !== 'undefined' && navigator.onLine === false;
     return {
       synced: false,
-      offline: isOffline || true,
+      offline: true,
+      sourceMode: 'offline_cache',
       error: err instanceof Error ? err.message : String(err || 'Sync failed'),
       generatedAt: lastMeta?.generatedAt || null,
       totalInFeed: 0,
@@ -1865,6 +2650,309 @@ export async function fetchAndSyncAutoFeed(options = {}) {
       updated: 0,
       skipped: 0,
       totalInbox,
+    };
+  }
+}
+
+/**
+ * Real-time Instant Sync Engine (v7):
+ * Step 1: If a custom Cloudflare Worker URL (`getLiveWorkerUrl()`) is configured,
+ *         fetches `<workerUrl>/live-feed?t=<ts>` first (`timeout 8s`).
+ * Step 2: Always fetches `./data/auto_feed.json?t=<ts>` (`cache: 'no-store'`).
+ * Step 3: If `liveBrowserRss !== false` and no custom worker returned fresh data,
+ *         attempts parallel browser-safe public RSS-to-JSON live fetch via
+ *         `https://api.rss2json.com/v1/api.json?rss_url=...` (Google Trends EG +
+ *         Egypt Marketing Google News RSS, 6s timeout, completely fault-tolerant
+ *         with ZERO console errors on rate-limit/offline/block).
+ * Deduplicates, classifies every live item via `classifyTextToBrandAndNiche`,
+ * persists into IndexedDB via `upsertAutoInboxItems`, updates
+ * `mastara_auto_feed_last_sync`, and returns a structured status summary.
+ *
+ * @param {object} [options={}]
+ * @param {string} [options.workerUrl]
+ * @param {string} [options.feedUrl='./data/auto_feed.json']
+ * @param {boolean} [options.liveBrowserRss=true]
+ * @param {Array<object>} [options.clients]
+ * @param {typeof fetch} [options.fetchFn]
+ * @param {number} [options.workerTimeoutMs=8000]
+ * @param {number} [options.rssTimeoutMs=6000]
+ * @param {number} [options.feedTimeoutMs=8000]
+ * @returns {Promise<{ synced: boolean, sourceMode: 'cloudflare_worker'|'live_rss_plus_feed'|'auto_feed_json'|'offline_cache', generatedAt: string|null, syncedAt: string|null, totalInFeed: number, liveItemsCount: number, newlyAdded: number, updated: number, skipped: number, totalInbox: number, offline?: boolean, error?: string }>}
+ */
+export async function fetchLiveInstantFeed(options = {}) {
+  const safeOpts = options && typeof options === 'object' ? options : {};
+  const baseFeedUrl = String(
+    safeOpts.feedUrl || './data/auto_feed.json'
+  ).trim();
+  const liveBrowserRss = safeOpts.liveBrowserRss !== false;
+  const workerTimeoutMs = Number(safeOpts.workerTimeoutMs) || 8000;
+  const rssTimeoutMs = Number(safeOpts.rssTimeoutMs) || 6000;
+  const feedTimeoutMs = Number(safeOpts.feedTimeoutMs) || 8000;
+
+  const fetchImpl =
+    typeof safeOpts.fetchFn === 'function'
+      ? safeOpts.fetchFn
+      : typeof fetch === 'function'
+      ? fetch
+      : null;
+  const upsertImpl =
+    typeof safeOpts.upsertFn === 'function'
+      ? safeOpts.upsertFn
+      : upsertAutoInboxItems;
+  const listInboxImpl =
+    typeof safeOpts.listInboxFn === 'function'
+      ? safeOpts.listInboxFn
+      : listAutoInbox;
+
+  const lastMeta = safeReadLastSyncMeta();
+
+  const readTotalInboxSafe = async () => {
+    try {
+      const activeItems = await listInboxImpl();
+      return Array.isArray(activeItems) ? activeItems.length : 0;
+    } catch {
+      return Number(lastMeta?.totalInbox) || 0;
+    }
+  };
+
+  if (!fetchImpl) {
+    const totalInbox = await readTotalInboxSafe();
+    return {
+      synced: false,
+      offline: true,
+      sourceMode: 'offline_cache',
+      generatedAt: lastMeta?.generatedAt || null,
+      syncedAt: lastMeta?.syncedAt || null,
+      totalInFeed: 0,
+      liveItemsCount: 0,
+      newlyAdded: 0,
+      updated: 0,
+      skipped: 0,
+      totalInbox,
+      error: 'Fetch API is unavailable in this environment.',
+    };
+  }
+
+  try {
+    const nowTs = Date.now();
+    const nowIso = new Date(nowTs).toISOString();
+    const browserOffline =
+      typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    const configuredWorkerUrl =
+      safeOpts.workerUrl !== undefined
+        ? normalizeValidatedWorkerUrl(safeOpts.workerUrl) || ''
+        : getLiveWorkerUrl();
+
+    const feedSep = baseFeedUrl.includes('?') ? '&' : '?';
+    const staticFeedRequestUrl = `${baseFeedUrl}${feedSep}t=${nowTs}`;
+
+    let workerItems = [];
+    let workerGeneratedAt = '';
+    let workerSucceeded = false;
+
+    let staticItems = [];
+    let staticGeneratedAt = '';
+    let staticSucceeded = false;
+
+    let liveRssItems = [];
+
+    // Step 1 (Custom Cloudflare Worker if configured) + Step 2 (Always fetch auto_feed.json)
+    const staticPromise = fetchJsonWithTimeout(
+      fetchImpl,
+      staticFeedRequestUrl,
+      feedTimeoutMs
+    );
+
+    if (configuredWorkerUrl && !browserOffline) {
+      const workerRequestUrl = `${configuredWorkerUrl}/live-feed?t=${nowTs}`;
+      const [workerRes, staticRes] = await Promise.all([
+        fetchJsonWithTimeout(fetchImpl, workerRequestUrl, workerTimeoutMs),
+        staticPromise,
+      ]);
+
+      if (
+        workerRes.ok &&
+        workerRes.data &&
+        typeof workerRes.data === 'object' &&
+        Array.isArray(workerRes.data.items) &&
+        workerRes.data.items.length > 0
+      ) {
+        workerItems = workerRes.data.items;
+        workerGeneratedAt = String(workerRes.data.generatedAt || '').trim() || nowIso;
+        workerSucceeded = true;
+      }
+
+      if (
+        staticRes.ok &&
+        staticRes.data &&
+        typeof staticRes.data === 'object' &&
+        Array.isArray(staticRes.data.items)
+      ) {
+        staticItems = staticRes.data.items;
+        staticGeneratedAt = String(staticRes.data.generatedAt || '').trim() || nowIso;
+        staticSucceeded = true;
+      }
+
+      // Step 3 fallback: if configured worker failed and liveBrowserRss !== false, try public RSS-to-JSON
+      if (!workerSucceeded && liveBrowserRss && !browserOffline) {
+        const rssResults = await Promise.all(
+          LIVE_BROWSER_RSS_FEEDS.map((cfg) =>
+            fetchJsonWithTimeout(
+              fetchImpl,
+              `${RSS2JSON_ENDPOINT}${encodeURIComponent(cfg.rssUrl)}`,
+              rssTimeoutMs
+            ).then((res) =>
+              res.ok ? normalizeRss2JsonItems(res.data, cfg, nowIso) : []
+            )
+          )
+        );
+        for (const batch of rssResults) {
+          liveRssItems.push(...batch);
+        }
+      }
+    } else if (liveBrowserRss && !browserOffline) {
+      // No custom worker -> run Step 2 (auto_feed.json) and Step 3 (live RSS-to-JSON) in parallel!
+      const rssPromises = LIVE_BROWSER_RSS_FEEDS.map((cfg) =>
+        fetchJsonWithTimeout(
+          fetchImpl,
+          `${RSS2JSON_ENDPOINT}${encodeURIComponent(cfg.rssUrl)}`,
+          rssTimeoutMs
+        ).then((res) =>
+          res.ok ? normalizeRss2JsonItems(res.data, cfg, nowIso) : []
+        )
+      );
+
+      const [staticRes, ...rssResults] = await Promise.all([
+        staticPromise,
+        ...rssPromises,
+      ]);
+
+      if (
+        staticRes.ok &&
+        staticRes.data &&
+        typeof staticRes.data === 'object' &&
+        Array.isArray(staticRes.data.items)
+      ) {
+        staticItems = staticRes.data.items;
+        staticGeneratedAt = String(staticRes.data.generatedAt || '').trim() || nowIso;
+        staticSucceeded = true;
+      }
+
+      for (const batch of rssResults) {
+        liveRssItems.push(...batch);
+      }
+    } else {
+      const staticRes = await staticPromise;
+      if (
+        staticRes.ok &&
+        staticRes.data &&
+        typeof staticRes.data === 'object' &&
+        Array.isArray(staticRes.data.items)
+      ) {
+        staticItems = staticRes.data.items;
+        staticGeneratedAt = String(staticRes.data.generatedAt || '').trim() || nowIso;
+        staticSucceeded = true;
+      }
+    }
+
+    const mergedRawItems = [...workerItems, ...liveRssItems, ...staticItems];
+    const sourceMode = workerSucceeded
+      ? 'cloudflare_worker'
+      : liveRssItems.length > 0
+      ? 'live_rss_plus_feed'
+      : staticSucceeded
+      ? 'auto_feed_json'
+      : 'offline_cache';
+
+    if (sourceMode === 'offline_cache' || mergedRawItems.length === 0) {
+      const totalInbox = await readTotalInboxSafe();
+      return {
+        synced: false,
+        offline: true,
+        sourceMode: 'offline_cache',
+        generatedAt: lastMeta?.generatedAt || null,
+        syncedAt: lastMeta?.syncedAt || null,
+        totalInFeed: 0,
+        liveItemsCount: 0,
+        newlyAdded: 0,
+        updated: 0,
+        skipped: 0,
+        totalInbox,
+        error: 'تعذر جلب تحديثات جديدة الآن — يتم عرض المخزون المحفوظ محلياً',
+      };
+    }
+
+    let clients = Array.isArray(safeOpts.clients) ? safeOpts.clients : null;
+    if (!clients) {
+      try {
+        clients = await listClients();
+      } catch {
+        clients = PRELOADED_CLIENTS;
+      }
+    }
+
+    const preparedItems = prepareAndClassifyFeedItems(
+      mergedRawItems,
+      clients,
+      nowIso
+    );
+
+    safeSaveItemMetaEntries(preparedItems);
+    const upsertSummary = await upsertImpl(preparedItems);
+    const totalInbox = await readTotalInboxSafe();
+
+    const generatedAt = workerSucceeded
+      ? workerGeneratedAt || nowIso
+      : liveRssItems.length > 0
+      ? nowIso
+      : staticGeneratedAt || nowIso;
+    const syncedAt = new Date().toISOString();
+    const liveItemsCount = workerSucceeded
+      ? workerItems.length
+      : liveRssItems.length;
+
+    const syncMeta = {
+      syncedAt,
+      generatedAt,
+      sourceMode,
+      workerUsed: workerSucceeded,
+      liveItemsCount,
+      totalInFeed: preparedItems.length,
+      newlyAdded: upsertSummary.inserted,
+      updated: upsertSummary.updated,
+      skipped: upsertSummary.skipped,
+      totalInbox,
+    };
+    safeWriteLastSyncMeta(syncMeta);
+
+    return {
+      synced: true,
+      sourceMode,
+      generatedAt,
+      syncedAt,
+      totalInFeed: preparedItems.length,
+      liveItemsCount,
+      newlyAdded: upsertSummary.inserted,
+      updated: upsertSummary.updated,
+      skipped: upsertSummary.skipped,
+      totalInbox,
+    };
+  } catch (err) {
+    const totalInbox = await readTotalInboxSafe();
+    return {
+      synced: false,
+      offline: true,
+      sourceMode: 'offline_cache',
+      generatedAt: lastMeta?.generatedAt || null,
+      syncedAt: lastMeta?.syncedAt || null,
+      totalInFeed: 0,
+      liveItemsCount: 0,
+      newlyAdded: 0,
+      updated: 0,
+      skipped: 0,
+      totalInbox,
+      error: err instanceof Error ? err.message : String(err || 'Live sync failed'),
     };
   }
 }

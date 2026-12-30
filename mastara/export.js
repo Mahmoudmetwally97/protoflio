@@ -1,6 +1,7 @@
 /**
- * مسطرة الورشة v3 — Hoda OS Super Prompt, Monthly Content Calendar Prompt,
- * Client Master Brief, Radar Prompt/Digest, Markdown Dossier, Notion CSV & Mobile Export Utilities.
+ * مسطرة الورشة v7 — Guided 3-Step Post Wizard Prompt Builder, Hoda OS Super Prompt,
+ * Monthly Content Calendar Prompt, Client Master Brief, Radar Prompt/Digest,
+ * Markdown Dossier, Notion CSV & Mobile Export Utilities.
  * Pure ES module (zero external dependencies)
  */
 
@@ -21,8 +22,15 @@ import {
   MY_FOLLOWING_AND_INTERESTS,
   WORKSHOP_CHEATSHEET,
   RADAR_URGENCY_LEVELS,
+  MAHMOUD_COURSES_AND_TOOLKIT,
+  MAHMOUD_DUAL_PERSONA,
+  FOLLOWED_VOICE_STYLES,
   getRadarChannelById,
   getRadarUrgencyById,
+  getPreloadedClientById,
+  getFollowedVoiceStyleById,
+  getFrameworkById,
+  getMahmoudPersonaById,
 } from './mahmoud-vault.js';
 
 const RADAR_STATUS_LABELS_AR = {
@@ -1688,4 +1696,386 @@ export function buildIdeaBankNotionCSV(client, ideas = []) {
   }
 
   return '\uFEFF' + rows.join('\r\n') + '\r\n';
+}
+
+/* ==========================================================================
+   v7 GUIDED 3-STEP POST WIZARD PROMPT BUILDER (buildGuidedWizardPrompt)
+   ========================================================================== */
+
+function normalizeWizardPersonaMode(rawMode) {
+  const mode = String(rawMode || 'mahmoud_pro').trim().toLowerCase();
+  if (mode === 'mahmoud_human' || mode === 'human') return 'mahmoud_human';
+  if (mode === 'client' || mode === 'client_work') return 'client';
+  return 'mahmoud_pro';
+}
+
+function resolveWizardSeries(seriesId, personaMode, liveItem) {
+  const seriesList = Array.isArray(WORKSHOP_CHEATSHEET?.series)
+    ? WORKSHOP_CHEATSHEET.series
+    : [];
+  const raw = String(seriesId || liveItem?.suggestedSeries || '').trim();
+  const lower = raw.toLowerCase();
+
+  const aliasMap = {
+    warshat_ellaham: seriesList[0],
+    'weld-workshop': seriesList[0],
+    '#ورشة_اللحام': seriesList[0],
+    taht_elberwaz: seriesList[1],
+    'under-frame': seriesList[1],
+    '#تحت_البرواز': seriesList[1],
+    kawalees_elwarsha: seriesList[2],
+    'workshop-bts': seriesList[2],
+    '#كواليس_الورشة': seriesList[2],
+  };
+
+  if (raw && aliasMap[raw]) return aliasMap[raw];
+  if (lower && aliasMap[lower]) return aliasMap[lower];
+
+  const matched = findMatchingWorkshopSeries(raw);
+  if (matched) return matched;
+
+  if (personaMode === 'mahmoud_human') {
+    return seriesList[2] || {
+      tag: '#كواليس_الورشة',
+      titleAr: 'بنوّري الناس الصنعة وهي بتحصل',
+      homeTurf: 'Facebook',
+      secondary: 'LinkedIn',
+      kpi: 'Meaningful Comments + Trust + Brand Equity',
+      format: 'صور موبايل Candid حقيقية أو سكرين شوت شغل فعلي',
+      voice: 'عامية مصرية دافئة + Pratfall Effect على FB',
+    };
+  }
+
+  return seriesList[0] || {
+    tag: '#ورشة_اللحام',
+    titleAr: 'بنصلّح الكلام اللي مش بيبيع',
+    homeTurf: 'Facebook',
+    secondary: 'LinkedIn',
+    kpi: 'Shares + Comments + Proof of Craft',
+    format: 'ألبوم 3 صور 4:5 (قبل ← عطل #FF6A00 ← بعد)',
+    voice: 'صاحب ورشة حاد وواضح على FB · Boardroom Teardown على LI',
+  };
+}
+
+function sanitizePromptProseArrows(text) {
+  if (!text) return '';
+  return String(text).replace(/(\s)->(\s)/g, '$1←$2');
+}
+
+function resolveWizardPlatformList(platformMode) {
+  const mode = String(platformMode || 'all_4').trim().toLowerCase();
+  const allPlatforms = Array.isArray(WORKSHOP_CHEATSHEET?.platforms)
+    ? WORKSHOP_CHEATSHEET.platforms
+    : [];
+  if (mode === 'all_4' || !mode) return { mode: 'all_4', list: allPlatforms };
+  const filtered = allPlatforms.filter((p) => p.id === mode);
+  return {
+    mode,
+    list: filtered.length > 0 ? filtered : allPlatforms.slice(0, 1),
+  };
+}
+
+/**
+ * Guided 3-Step Post Wizard Prompt Builder (v7).
+ * Produces a laser-focused, clutter-free Hoda OS / Gemini prompt calibrated to:
+ * - Dual Persona (`mahmoud_pro` | `mahmoud_human`) OR Selected Client Master Brief (`client`)
+ * - Optional Followed Voice Style Mechanism («اسرق الميكانيزم مش الشكل»)
+ * - Optional Course / Core Framework Formula (`MAHMOUD_COURSES_AND_TOOLKIT.frameworks`)
+ * - Optional Live Egypt Trend / Radar Item OR raw user topic
+ * - Strict Copy DNA (0 `.`, 0 `,`/`،`, 0 `()`, 0 Arabic definite prefix on English, `READY FOR MAHMOUD REVIEW`)
+ * - 2026 Platform-Native Algorithm Rules + Turnkey 4:5 Dark Luxury Design Brief / Gemini Nano Banana prompt
+ *   (or Authentic Candid Mobile Photo direction for `mahmoud_human`).
+ *
+ * @param {object} [options={}]
+ * @param {'mahmoud_pro'|'mahmoud_human'|'client'} [options.personaMode='mahmoud_pro']
+ * @param {object|string|null} [options.client=null]
+ * @param {'all_4'|'facebook'|'linkedin'|'instagram'|'x'} [options.platformMode='all_4']
+ * @param {string} [options.seriesId='']
+ * @param {string} [options.styleId='']
+ * @param {string} [options.frameworkId='']
+ * @param {string} [options.topic='']
+ * @param {object|null} [options.liveItem=null]
+ * @param {Array<object|string>} [options.customFollowing=[]]
+ * @param {Array<string>} [options.customInterests=[]]
+ * @returns {string}
+ */
+export function buildGuidedWizardPrompt(options = {}) {
+  const safeOpts = options && typeof options === 'object' ? options : {};
+  const personaMode = normalizeWizardPersonaMode(safeOpts.personaMode);
+  const resolvedClient =
+    typeof safeOpts.client === 'string'
+      ? getPreloadedClientById(safeOpts.client.trim())
+      : safeOpts.client && typeof safeOpts.client === 'object'
+      ? safeOpts.client
+      : null;
+
+  const { mode: resolvedPlatformMode, list: targetPlatforms } =
+    resolveWizardPlatformList(safeOpts.platformMode);
+
+  const chosenStyle = safeOpts.styleId
+    ? getFollowedVoiceStyleById(String(safeOpts.styleId).trim()) ||
+      FOLLOWED_VOICE_STYLES.find((s) => s.id === String(safeOpts.styleId).trim()) ||
+      null
+    : null;
+
+  const chosenFramework = safeOpts.frameworkId
+    ? getFrameworkById(String(safeOpts.frameworkId).trim()) ||
+      (MAHMOUD_COURSES_AND_TOOLKIT?.frameworks || []).find(
+        (fw) => fw.id === String(safeOpts.frameworkId).trim()
+      ) ||
+      null
+    : null;
+
+  const liveItem =
+    safeOpts.liveItem && typeof safeOpts.liveItem === 'object'
+      ? safeOpts.liveItem
+      : null;
+  const rawTopic = String(safeOpts.topic || '').trim();
+  const customFollowing = Array.isArray(safeOpts.customFollowing)
+    ? safeOpts.customFollowing.filter(Boolean)
+    : [];
+  const customInterests = Array.isArray(safeOpts.customInterests)
+    ? safeOpts.customInterests.map((x) => String(x || '').trim()).filter(Boolean)
+    : [];
+
+  const proPersona =
+    getMahmoudPersonaById('mahmoud_pro') || MAHMOUD_DUAL_PERSONA.professional;
+  const humanPersona =
+    getMahmoudPersonaById('mahmoud_human') || MAHMOUD_DUAL_PERSONA.human;
+
+  const chosenSeries =
+    personaMode === 'client'
+      ? null
+      : resolveWizardSeries(safeOpts.seriesId, personaMode, liveItem);
+
+  const lines = [];
+  let sectionNum = 1;
+
+  // Header
+  if (personaMode === 'mahmoud_human') {
+    lines.push('# برومبت مسطرة الورشة v7 — محمود الإنسان (#كواليس_الورشة)');
+  } else if (personaMode === 'client') {
+    const clientHeaderName = resolvedClient?.name || 'عميل مختار';
+    lines.push(`# برومبت مسطرة الورشة v7 — محتوى عميل: ${clientHeaderName}`);
+  } else {
+    lines.push(
+      `# برومبت مسطرة الورشة v7 — محمود المهني (${chosenSeries?.tag || '#ورشة_اللحام'})`
+    );
+  }
+  lines.push('');
+  lines.push(
+    `أنت الآن تعمل كـ **Hoda (حودة)** — Junior Strategist & Conversion Copywriter تحت قيادة **${MAHMOUD_PROFILE.nameAr}** (${MAHMOUD_PROFILE.title}).`
+  );
+  lines.push(
+    'نفّذ المهمة بدقة جراحية وبدون حشو: التزم بالهوية النشطة تحت وبقواعد Copy DNA وخوارزميات 2026 وجدار الحقائق Fact-To-Copy Firewall.'
+  );
+  lines.push('');
+
+  // Section 1: Active Persona OR Client Master Brief
+  if (personaMode === 'mahmoud_pro') {
+    lines.push(`## ${sectionNum}. الهوية النشطة الآن — ${proPersona.labelAr} (${proPersona.roleTitleAr})`);
+    sectionNum += 1;
+    lines.push(`- **الشعار الحاكم:** ${proPersona.taglineAr}`);
+    lines.push(`- **الطبقة الصوتية:** ${proPersona.voiceTierAr}`);
+    lines.push(`- **الجمهور المستهدف:** ${proPersona.targetAudienceAr}`);
+    lines.push(
+      `- **السلسلة النشطة:** ${chosenSeries.tag} — ${chosenSeries.titleAr} (السلاسل المهنية: ${(proPersona.seriesTags || ['#ورشة_اللحام', '#تحت_البرواز']).join(' · ')})`
+    );
+    if (chosenSeries.kpi) {
+      lines.push(`- **أهم KPI للسلسلة:** ${chosenSeries.kpi}`);
+    }
+    lines.push('- **زوايا القوة المعتمدة:**');
+    for (const angle of proPersona.contentAnglesAr || []) {
+      lines.push(`  - ${sanitizePromptProseArrows(angle)}`);
+    }
+    lines.push('- **ممنوعات هذه الشخصية:**');
+    for (const avoid of proPersona.avoidAr || []) {
+      lines.push(`  - ${sanitizePromptProseArrows(avoid)}`);
+    }
+    lines.push('');
+  } else if (personaMode === 'mahmoud_human') {
+    lines.push(`## ${sectionNum}. الهوية النشطة الآن — ${humanPersona.labelAr} (${humanPersona.roleTitleAr})`);
+    sectionNum += 1;
+    lines.push(`- **الشعار الحاكم:** ${humanPersona.taglineAr}`);
+    lines.push(`- **الطبقة الصوتية:** ${humanPersona.voiceTierAr}`);
+    lines.push(`- **الجمهور المستهدف:** ${humanPersona.targetAudienceAr}`);
+    lines.push(
+      `- **السلسلة النشطة:** ${(humanPersona.seriesTags || ['#كواليس_الورشة']).join(' · ')} — صوت بشري صادق من واقع الشغل عن بُعد بين السويس والقاهرة`
+    );
+    lines.push('- **زوايا الكواليس الحقيقية (Pratfall Effect بلا تمثيل):**');
+    for (const angle of humanPersona.contentAnglesAr || []) {
+      lines.push(`  - ${sanitizePromptProseArrows(angle)}`);
+    }
+    lines.push('- **خطوط حمراء صارمة لمحمود الإنسان:**');
+    for (const avoid of humanPersona.avoidAr || []) {
+      lines.push(`  - ${sanitizePromptProseArrows(avoid)}`);
+    }
+    lines.push('');
+  } else {
+    const clientName = resolvedClient?.name || 'عميل غير محدد';
+    lines.push(`## ${sectionNum}. بريف العميل النشط وحدود الإثبات — ${clientName}`);
+    sectionNum += 1;
+    if (resolvedClient) {
+      appendClientStructuredSummaryLines(lines, resolvedClient);
+      if (resolvedClient.masterBriefMd) {
+        lines.push('');
+        lines.push('### المرجع التشغيلي التفصيلي للعميل (التزم به حرفياً)');
+        lines.push(sanitizePromptProseArrows(String(resolvedClient.masterBriefMd).trim()));
+      }
+    } else {
+      lines.push(
+        '- **تنبيه:** لم يتم اختيار ملف عميل محدد — التزم بالحقائق الموجودة في الموضوع أدناه فقط ونبّهني لأي معلومة ناقصة قبل النشر.'
+      );
+    }
+    lines.push('');
+  }
+
+  // Optional Section: Followed Voice Style Mechanism («اسرق الميكانيزم مش الشكل»)
+  if (chosenStyle) {
+    lines.push(
+      `## ${sectionNum}. ميكانيزم الأسلوب المختار — «اسرق الميكانيزم مش الشكل» (${chosenStyle.sourceNameAr})`
+    );
+    sectionNum += 1;
+    lines.push(`- **الآلية المستهدفة:** ${chosenStyle.mechanismNameEn}`);
+    lines.push('- **استخدم الميكانيزم ده (Steal This):**');
+    for (const s of chosenStyle.stealThisAr || []) {
+      lines.push(`  - ${sanitizePromptProseArrows(s)}`);
+    }
+    lines.push('- **امنع ده نهائياً (Avoid This):**');
+    for (const a of chosenStyle.avoidThisAr || []) {
+      lines.push(`  - ${sanitizePromptProseArrows(a)}`);
+    }
+    if (chosenStyle.mahmoudTwistAr) {
+      lines.push(
+        `- **تطويع وبصمة محمود الخاصة:** ${sanitizePromptProseArrows(chosenStyle.mahmoudTwistAr)}`
+      );
+    }
+    lines.push('');
+  }
+
+  // Optional Section: Chosen Course / Core Framework Formula
+  if (chosenFramework) {
+    lines.push(
+      `## ${sectionNum}. إطار العمل التطبيقي المختار — ${chosenFramework.nameAr} (${chosenFramework.nameEn})`
+    );
+    sectionNum += 1;
+    lines.push(`- **متى يُستخدم:** ${sanitizePromptProseArrows(chosenFramework.whenToUseAr)}`);
+    lines.push(
+      `- **المعادلة التشغيلية:** ${sanitizePromptProseArrows(chosenFramework.oneLineFormulaAr)}`
+    );
+    lines.push(
+      '- **شرط التنفيذ:** طبّق خطوات الإطار جوه تسلسل البوست بذكاء غير مرئي بدون ذكر أسماء أكاديمية جامدة جوه النص النهائي.'
+    );
+    lines.push('');
+  }
+
+  // Section: Live Egypt Trend / Radar Signal OR Raw Topic
+  lines.push(`## ${sectionNum}. الفكرة أو التريند المطلوب تحويله الآن`);
+  sectionNum += 1;
+  if (liveItem) {
+    lines.push(`- **العنوان المرصود:** ${sanitizePromptProseArrows(liveItem.title || 'إشارة حية')}`);
+    const metaParts = [
+      liveItem.sourceName ? `المصدر: ${liveItem.sourceName}` : '',
+      liveItem.matchedNicheLabel ? `التصنيف: ${liveItem.matchedNicheLabel}` : '',
+      liveItem.publishedAt ? `التوقيت: ${formatDateTime(liveItem.publishedAt)}` : '',
+    ].filter(Boolean);
+    if (metaParts.length > 0) {
+      lines.push(`- **بيانات الرصد:** ${metaParts.join(' · ')}`);
+    }
+    if (liveItem.summary) {
+      lines.push(`- **ملخص الإشارة:** ${sanitizePromptProseArrows(liveItem.summary)}`);
+    }
+    if (liveItem.url) {
+      lines.push(`- **الرابط المرجعي:** ${liveItem.url}`);
+    }
+    const itemAngle = String(liveItem.suggestedAngle || liveItem.angle || '').trim();
+    if (itemAngle) {
+      lines.push(`- **زاوية المعالجة المقترحة:** ${sanitizePromptProseArrows(itemAngle)}`);
+    }
+    if (liveItem.note) {
+      lines.push(`- **ملاحظة إضافية:** ${sanitizePromptProseArrows(liveItem.note)}`);
+    }
+    lines.push(
+      '- **قاعدة الصدق:** لا تخترع أي تفصيلة خبرية أو رقم مش موجود في المصدر المرفق — حوّل الفكرة لزاوية أصلية مش تلخيص خبر.'
+    );
+  }
+  if (rawTopic) {
+    lines.push(`- **توجيه وموضوع محمود:** ${sanitizePromptProseArrows(rawTopic)}`);
+  }
+  if (!liveItem && !rawTopic) {
+    lines.push(
+      '- **توجيه عام:** اقترح زاوية واحدة حادة وغير مكررة من تقاطع السوق المصري والهوية النشطة فوق ثم اكتب المسودة فوراً.'
+    );
+  }
+
+  if (personaMode !== 'client' && (customFollowing.length > 0 || customInterests.length > 0)) {
+    const customNames = customFollowing
+      .map((item) => (typeof item === 'string' ? item : item?.nameAr || item?.name || ''))
+      .map((s) => String(s || '').trim())
+      .filter(Boolean);
+    if (customNames.length > 0) {
+      lines.push(`- **مصادر إضافية يتابعها محمود:** ${customNames.join(' · ')}`);
+    }
+    if (customInterests.length > 0) {
+      lines.push(`- **اهتمامات إضافية:** ${customInterests.join(' · ')}`);
+    }
+  }
+  lines.push('');
+
+  // Section: 2026 Platform Algorithm Rules
+  lines.push(`## ${sectionNum}. قواعد خوارزميات 2026 للمنصات المستهدفة`);
+  sectionNum += 1;
+  for (const p of targetPlatforms) {
+    lines.push(
+      `- **${p.nameAr}:** إشارة التوزيع (${p.topSignal}) · الصوت (${p.voice}) · الفورمات (${p.format}) · القيود (${p.limits})`
+    );
+  }
+  if (resolvedPlatformMode === 'all_4') {
+    lines.push(
+      '- **قاعدة المنصات الأربعة:** كل منصة تتكتب من الصفر بصوتها وطولها وإيقاعها — صفر نسخ ولصق بين المنصات.'
+    );
+  }
+  lines.push('');
+
+  // Section: Strict Copy DNA & Fact-To-Copy Firewall
+  lines.push(`## ${sectionNum}. قواعد Copy DNA وجدار الحقائق — خط أحمر لا يُكسر`);
+  sectionNum += 1;
+  lines.push('1. عامية مصرية طبيعية صافية بلا خلط مع الفصحى إلا في الاقتباسات الحرفية.');
+  lines.push('2. صفر نقط (.) وصفر فواصل (, أو ،) وصفر أقواس () داخل النص التسويقي — استخدم سطور قصيرة للتنفس وفتح See more.');
+  lines.push('3. صفر ربط أداة التعريف العربية قبل أي كلمة إنجليزية — اكتب المصطلح الإنجليزي نظيفاً لوحده مثل Hook أو Copy أو Offer أو استخدم بديله العربي.');
+  lines.push('4. صفر عناوين Bold أو Bullets أو حشو AI أو إيموجيز مبالغ فيها جوه نص البوست نفسه.');
+  lines.push('5. التزام مطلق بـ Fact-To-Copy Firewall — ممنوع اختراع أرقام أو قصص شخصية غير حقيقية أو عروض أو كسر حدود الإثبات.');
+  lines.push('6. مرّر المسودة على اختبار جزمة المشتري Buyer-Shoes ومحاكاة القارئ المصري KNOW-0107 ثم اختم المسودة بـ `READY FOR MAHMOUD REVIEW`.');
+  lines.push('');
+
+  // Section: Final Deliverables + Mode-Specific Visual / Design Brief
+  lines.push(`## ${sectionNum}. المطلوب تسليمه الآن — النص + التوجيه البصري`);
+  lines.push(
+    resolvedPlatformMode === 'all_4'
+      ? '1. اكتب **4 نسخ Platform-Native مستقلة تماماً** (فيسبوك ← لينكدإن ← إنستجرام ← إكس <=210 حرفاً للرد) متفصّلة على الهوية النشطة وتنتهي كل نسخة بـ `READY FOR MAHMOUD REVIEW`.'
+      : `1. اكتب **نسخة Platform-Native جاهزة للنشر على ${targetPlatforms[0]?.nameAr || resolvedPlatformMode}** متفصّلة على الهوية النشطة وتنتهي بـ \`READY FOR MAHMOUD REVIEW\`.`
+  );
+
+  if (personaMode === 'mahmoud_human') {
+    lines.push('2. اكتب بعدها **توجيه صورة موبايل حقيقية Candid لكواليس الورشة (ممنوع صور AI نهائياً!):**');
+    lines.push('   - اقترح لقطة طبيعية حقيقية بالموبايل من مكتب الشغل أو الشاشة أو ورقة ملاحظات أو كوباية قهوة في السويس أو القاهرة.');
+    lines.push('   - حدّد زاوية الكادر والإضاءة الطبيعية والعنصر البصري اللي يكمّل صدق الحكاية بدون استعراض.');
+    lines.push('   - حدّد سطر خفيف واحد للستوري إن لزم — وممنوع تماماً توليد صور مصطنعة أو استخدام fal.ai.');
+  } else if (personaMode === 'mahmoud_pro') {
+    lines.push('2. اكتب بعدها **Design Brief كامل 4:5 Dark Luxury + برومبت Gemini Nano Banana جاهز للنسخ:**');
+    lines.push(`   - **المقاس:** ${MAHMOUD_THINKING_OS.designBriefSpec.ratio}`);
+    lines.push(`   - **الألوان:** ${MAHMOUD_THINKING_OS.designBriefSpec.palette}`);
+    lines.push(`   - **الخطوط:** ${MAHMOUD_THINKING_OS.designBriefSpec.typography}`);
+    lines.push(`   - **توزيع الكتل المعتمد:** ${MAHMOUD_THINKING_OS.designBriefSpec.signatureLayout}`);
+    lines.push('   - **النص الحرفي جوه الصورة (OCR-Matched):** جملة الهوك + الكلمة البطلة بالهايلايتر البرتقالي `#FF6A00` + نص شرائح Carousel لو مناسب مع Slide 2 كخطاف مستقل.');
+    lines.push('   - **برومبت جاهز للنسخ مباشرة في Gemini Nano Banana** (محرك Gemini Nano Banana أو HTML فقط — ممنوع fal.ai نهائياً).');
+  } else {
+    const clientLabel = resolvedClient?.name || 'العميل';
+    lines.push(`2. اكتب بعدها **Design Brief مخصص لهوية ${clientLabel} + برومبت Gemini Nano Banana جاهز للنسخ:**`);
+    lines.push('   - المقاس المناسب للمنصة (4:5 Portrait للثابت والكاروسيل أو 9:16 للريلز) بهوية وألوان العميل الحقيقية فقط (ممنوع استخدام قالب براند محمود الشخصي في تصميم عميل!).');
+    lines.push('   - حدّد النص الحرفي جوه الصورة (OCR-Matched) والكلمة المحورية، أو توجيه تصوير موبايل Lo-Fi UGC طبيعي لو أنسب للقطاع.');
+    lines.push('   - اكتب **برومبت جاهز للنسخ مباشرة في Gemini Nano Banana** (ممنوع fal.ai نهائياً).');
+  }
+
+  return lines.join('\n').trim() + '\n';
 }

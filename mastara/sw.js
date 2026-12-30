@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'mastara-warsha-v6';
+const CACHE_VERSION = 'mastara-warsha-v7';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -52,18 +52,15 @@ self.addEventListener('fetch', (event) => {
   // Always resolve cleanly to cached ./index.html so offline launch and Share Target never break.
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match('./index.html').then((cachedShell) => {
-        if (cachedShell) return cachedShell;
-        return fetch(request)
-          .then((networkRes) => {
-            if (networkRes && networkRes.ok) {
-              const clone = networkRes.clone();
-              caches.open(CACHE_VERSION).then((cache) => cache.put('./index.html', clone));
-            }
-            return networkRes;
-          })
-          .catch(() => caches.match('./'));
-      })
+      fetch(request)
+        .then((networkRes) => {
+          if (networkRes && networkRes.ok) {
+            const clone = networkRes.clone();
+            caches.open(CACHE_VERSION).then((cache) => cache.put('./index.html', clone));
+          }
+          return networkRes;
+        })
+        .catch(() => caches.match('./index.html').then((cached) => cached || caches.match('./')))
     );
     return;
   }
@@ -141,5 +138,9 @@ self.addEventListener('fetch', (event) => {
           .catch(() => new Response('', { status: 204 }));
       })
     );
+    return;
   }
+
+  // All other external origins (Live RSS APIs, custom Cloudflare Workers):
+  // Pass directly through to the network without Service Worker interception.
 });
